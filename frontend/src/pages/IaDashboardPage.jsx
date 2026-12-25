@@ -1,0 +1,484 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Activity,
+  AlertCircle,
+  Brain,
+  Bug,
+  CloudSun,
+  Droplets,
+  Lock,
+  TrendingUp,
+  Upload
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext.jsx';
+import { apiRequest } from '../services/apiClient.js';
+
+const CROPS = ['MAIS', 'MIL', 'RIZ', 'ARACHIDE', 'TOMATE', 'OIGNON', 'MANGUE'];
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_BYTES = 5 * 1024 * 1024;
+
+const TABS = [
+  { id: 'rendements', label: 'Rendements ML', icon: Brain },
+  { id: 'maladies', label: 'Maladies Photo MinIO', icon: Bug },
+  { id: 'prix', label: 'Prix Marchés', icon: TrendingUp },
+  { id: 'irrigation', label: 'Irrigation', icon: Droplets }
+];
+
+export function IaDashboardPage({ onRequireAuth }) {
+  const { user, token } = useAuth();
+  const [activeTab, setActiveTab] = useState('rendements');
+  const [errorBanner, setErrorBanner] = useState(null);
+
+  // Onglet 1 : Rendements ML
+  const [cultureYield, setCultureYield] = useState('MAIS');
+  const [superficieHa, setSuperficieHa] = useState('2.5');
+  const [regionYield, setRegionYield] = useState('Thiès');
+  const [latYield, setLatYield] = useState('14.7886');
+  const [lonYield, setLonYield] = useState('-16.9260');
+  const [submittingYield, setSubmittingYield] = useState(false);
+  const [latestPrediction, setLatestPrediction] = useState(null);
+  const [predictions, setPredictions] = useState([]);
+
+  // Onglet 2 : Maladies Photo MinIO
+  const [cultureDisease, setCultureDisease] = useState('TOMATE');
+  const [regionDisease, setRegionDisease] = useState('Thiès');
+  const [uploadedKey, setUploadedKey] = useState('');
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [submittingDisease, setSubmittingDisease] = useState(false);
+  const [latestDiagnostic, setLatestDiagnostic] = useState(null);
+  const [diagnostics, setDiagnostics] = useState([]);
+
+  async function loadHistory() {
+    if (!token) return;
+    try {
+      const [yRes, dRes] = await Promise.all([
+        apiRequest('/api/ia/rendements', { token }),
+        apiRequest('/api/ia/maladies', { token })
+      ]);
+      setPredictions(yRes.predictions || []);
+      setDiagnostics(dRes.diagnostics || []);
+    } catch (err) {
+      setErrorBanner({ status: err.status || 500, message: err.message });
+    }
+  }
+
+  useEffect(() => {
+    if (user && (user.role === 'AGRICULTEUR' || user.role === 'ADMIN')) {
+      loadHistory();
+    }
+  }, [token, user?.role]);
+
+  if (!user) {
+    return (
+      <section className="card">
+        <h2>Suite IA &amp; Aide à la Décision</h2>
+        <p style={{ color: 'var(--text-secondary)' }}>
+          Connectez-vous avec un compte Agriculteur pour accéder aux prédictions de rendement et diagnostics phytosanitaires.
+        </p>
+        <button type="button" className="btn btn-primary" onClick={onRequireAuth}>
+          <Lock size={16} aria-hidden="true" />
+          <span>Se connecter</span>
+        </button>
+      </section>
+    );
+  }
+
+  if (user.role !== 'AGRICULTEUR' && user.role !== 'ADMIN') {
+    return (
+      <section className="card" role="alert">
+        <h2>Accès restreint (RBAC)</h2>
+        <p style={{ color: 'var(--text-secondary)' }}>
+          La suite IA Rendements &amp; Maladies est réservée aux rôles AGRICULTEUR et ADMIN.
+        </p>
+      </section>
+    );
+  }
+
+  async function handlePredictYield(e) {
+    e.preventDefault();
+    setErrorBanner(null);
+    setSubmittingYield(true);
+    try {
+      const data = await apiRequest('/api/ia/rendements', {
+        method: 'POST',
+        token,
+        body: {
+          culture: cultureYield,
+          superficie_ha: Number(superficieHa),
+          region: regionYield,
+          latitude: Number(latYield),
+          longitude: Number(lonYield)
+        }
+      });
+      setLatestPrediction(data.prediction);
+      setPredictions((prev) => [data.prediction, ...prev]);
+    } catch (err) {
+      setErrorBanner({ status: err.status || 400, message: err.message });
+    } finally {
+      setSubmittingYield(false);
+    }
+  }
+
+  async function handleDiseaseFileChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorBanner(null);
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      setErrorBanner({ status: 400, message: 'Format non autorisé : JPEG, PNG ou WEBP uniquement' });
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      setErrorBanner({ status: 400, message: 'Fichier trop volumineux : maximum 5 Mo' });
+      return;
+    }
+
+    setPreviewUrl(URL.createObjectURL(file));
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('bucket', 'diagnostics');
+      formData.append('file', file);
+      const res = await apiRequest('/api/images/upload', {
+        method: 'POST',
+        token,
+        body: formData,
+        isFormData: true
+      });
+      setUploadedKey(res.objectKey);
+    } catch (err) {
+      setErrorBanner({ status: err.status || 400, message: err.message });
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleDiagnoseDisease(e) {
+    e.preventDefault();
+    if (!uploadedKey) {
+      setErrorBanner({ status: 400, message: 'Veuillez d’abord téléverser une photo de la plante.' });
+      return;
+    }
+    setErrorBanner(null);
+    setSubmittingDisease(true);
+    try {
+      const data = await apiRequest('/api/ia/maladies', {
+        method: 'POST',
+        token,
+        body: {
+          culture: cultureDisease,
+          region: regionDisease,
+          image_key: uploadedKey,
+          latitude: Number(latYield),
+          longitude: Number(lonYield)
+        }
+      });
+      setLatestDiagnostic(data.diagnostic);
+      setDiagnostics((prev) => [data.diagnostic, ...prev]);
+    } catch (err) {
+      setErrorBanner({ status: err.status || 400, message: err.message });
+    } finally {
+      setSubmittingDisease(false);
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+      <header>
+        <h1 style={{ margin: 0 }}>Suite IA &amp; Aide à la Décision</h1>
+        <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)' }}>
+          Prédiction des rendements ML (Open-Meteo résilient) &amp; diagnostic phytosanitaire par vision MinIO.
+        </p>
+      </header>
+
+      {errorBanner && (
+        <div className="alert alert-error" role="alert" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <AlertCircle size={18} aria-hidden="true" />
+          <span>
+            [{errorBanner.status}] {errorBanner.message}
+          </span>
+        </div>
+      )}
+
+      <div
+        role="tablist"
+        aria-label="Modules IA Agricole"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', borderBottom: '1px solid var(--border-default)', paddingBottom: '0.5rem' }}
+      >
+        {TABS.map((tab) => {
+          const Icon = tab.icon;
+          const isSelected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              id={`tab-${tab.id}`}
+              role="tab"
+              type="button"
+              aria-selected={isSelected}
+              aria-controls={`panel-${tab.id}`}
+              className={`btn ${isSelected ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              <Icon size={16} aria-hidden="true" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === 'rendements' && (
+        <div id="panel-rendements" role="tabpanel" aria-labelledby="tab-rendements" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <section className="card">
+            <h2>Estimer le rendement d’une parcelle</h2>
+            <form onSubmit={handlePredictYield} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.9rem' }}>
+              <label className="form-field">
+                <span>Culture</span>
+                <select value={cultureYield} onChange={(e) => setCultureYield(e.target.value)}>
+                  {CROPS.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="form-field">
+                <span>Superficie (ha)</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  required
+                  value={superficieHa}
+                  onChange={(e) => setSuperficieHa(e.target.value)}
+                />
+              </label>
+
+              <label className="form-field">
+                <span>Région</span>
+                <input type="text" required value={regionYield} onChange={(e) => setRegionYield(e.target.value)} />
+              </label>
+
+              <label className="form-field">
+                <span>Latitude</span>
+                <input type="number" step="0.0001" required value={latYield} onChange={(e) => setLatYield(e.target.value)} />
+              </label>
+
+              <label className="form-field">
+                <span>Longitude</span>
+                <input type="number" step="0.0001" required value={lonYield} onChange={(e) => setLonYield(e.target.value)} />
+              </label>
+
+              <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+                <button type="submit" className="btn btn-primary" disabled={submittingYield}>
+                  <Activity size={16} aria-hidden="true" />
+                  <span>{submittingYield ? 'Calcul en cours...' : 'Calculer la prédiction'}</span>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {latestPrediction && (
+            <section className="card" aria-live="polite">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <h3 style={{ margin: 0 }}>Résultat : {latestPrediction.culture} ({latestPrediction.region})</h3>
+                <span
+                  className="badge"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.25rem 0.65rem',
+                    borderRadius: '999px',
+                    fontWeight: 700,
+                    background: latestPrediction.meteo_snapshot?.source === 'live' ? 'var(--color-success-bg, #dcfce7)' : 'var(--color-warning-bg, #fef3c7)',
+                    color: latestPrediction.meteo_snapshot?.source === 'live' ? '#166534' : '#92400e'
+                  }}
+                >
+                  <CloudSun size={14} aria-hidden="true" />
+                  <span>Météo: {latestPrediction.meteo_snapshot?.source === 'live' ? 'Live' : 'Fallback'}</span>
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginTop: '1rem' }}>
+                <div className="kpi-box">
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Rendement unitaire</div>
+                  <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{latestPrediction.rendement_unitaire_tha} t/ha</div>
+                </div>
+                <div className="kpi-box">
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Production estimée</div>
+                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--color-primary)' }}>{latestPrediction.rendement_estime_t} tonnes</div>
+                </div>
+                <div className="kpi-box">
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Intervalle de confiance</div>
+                  <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>
+                    [{latestPrediction.confiance_min_t} ; {latestPrediction.confiance_max_t}] t
+                  </div>
+                </div>
+              </div>
+
+              <table style={{ width: '100%', marginTop: '1rem', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Facteur</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Valeur</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Impact</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(latestPrediction.facteurs || []).map((f, idx) => (
+                    <tr key={idx}>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{f.nom}</td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{f.valeur}</td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{f.impact}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
+          <section className="card">
+            <h3>Historique des prédictions ({predictions.length})</h3>
+            {predictions.length === 0 ? (
+              <p style={{ color: 'var(--text-secondary)' }}>Aucune prédiction enregistrée pour le moment.</p>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Culture</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Région</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Surface</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Estimation</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Météo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {predictions.map((p) => (
+                    <tr key={p.id}>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.culture}</td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.region}</td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.superficie_ha} ha</td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>
+                        <strong>{p.rendement_estime_t} t</strong> [{p.confiance_min_t}–{p.confiance_max_t}]
+                      </td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>
+                        Météo: {p.meteo_snapshot?.source === 'live' ? 'Live' : 'Fallback'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </div>
+      )}
+
+      {activeTab === 'maladies' && (
+        <div id="panel-maladies" role="tabpanel" aria-labelledby="tab-maladies" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <section className="card">
+            <h2>Diagnostic phytosanitaire par photo MinIO</h2>
+            <form onSubmit={handleDiagnoseDisease} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.9rem' }}>
+                <label className="form-field">
+                  <span>Culture observée</span>
+                  <select value={cultureDisease} onChange={(e) => setCultureDisease(e.target.value)}>
+                    {CROPS.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="form-field">
+                  <span>Région</span>
+                  <input type="text" value={regionDisease} onChange={(e) => setRegionDisease(e.target.value)} />
+                </label>
+
+                <label className="form-field">
+                  <span>Photo de la feuille/plante (JPEG/PNG/WEBP ≤ 5 Mo)</span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleDiseaseFileChange} />
+                </label>
+              </div>
+
+              {previewUrl && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                  <img src={previewUrl} alt="Aperçu diagnostic" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 8 }} />
+                  <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                    {uploading ? 'Téléversement sécurisé vers MinIO (bucket diagnostics)...' : `Clé MinIO : ${uploadedKey}`}
+                  </span>
+                </div>
+              )}
+
+              <div>
+                <button type="submit" className="btn btn-primary" disabled={uploading || submittingDisease || !uploadedKey}>
+                  <Upload size={16} aria-hidden="true" />
+                  <span>{submittingDisease ? 'Analyse CV en cours...' : 'Lancer le diagnostic'}</span>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {latestDiagnostic && (
+            <section className="card" aria-live="polite">
+              <h3>Résultat du diagnostic : {latestDiagnostic.maladie_detectee}</h3>
+              <p>
+                Culture : <strong>{latestDiagnostic.culture}</strong> — Indice de confiance :{' '}
+                <strong>{Math.round(latestDiagnostic.score_confiance * 100)}%</strong>
+              </p>
+              <h4>Recommandations phytosanitaires</h4>
+              <ul>
+                {(latestDiagnostic.recommandations || []).map((rec, idx) => (
+                  <li key={idx}>{rec}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section className="card">
+            <h3>Historique des diagnostics ({diagnostics.length})</h3>
+            {diagnostics.length === 0 ? (
+              <p style={{ color: 'var(--text-secondary)' }}>Aucun diagnostic enregistré pour le moment.</p>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Culture</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Maladie détectée</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Confiance</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Région</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {diagnostics.map((d) => (
+                    <tr key={d.id}>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{d.culture}</td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}><strong>{d.maladie_detectee}</strong></td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{Math.round(d.score_confiance * 100)}%</td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{d.region || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </div>
+      )}
+
+      {activeTab === 'prix' && (
+        <section id="panel-prix" role="tabpanel" aria-labelledby="tab-prix" className="card">
+          <h2>Prédiction des Prix des Marchés (Lot 4)</h2>
+          <p style={{ color: 'var(--text-secondary)' }}>
+            Module de prévision des tendances de prix par séries temporelles et fenêtre de vente favorable — disponible au Lot 4.
+          </p>
+        </section>
+      )}
+
+      {activeTab === 'irrigation' && (
+        <section id="panel-irrigation" role="tabpanel" aria-labelledby="tab-irrigation" className="card">
+          <h2>Recommandation d’Irrigation &amp; Alertes Intelligentes (Lot 4)</h2>
+          <p style={{ color: 'var(--text-secondary)' }}>
+            Calcul des besoins hydriques (mm / litres) et alertes sécheresse/maladie — disponible au Lot 4.
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}

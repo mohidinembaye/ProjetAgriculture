@@ -9,6 +9,9 @@ import { createBoutiqueService } from './services/boutiqueService.js';
 import { createStockService } from './services/stockService.js';
 import { createCommandeService } from './services/commandeService.js';
 import { createAdminService } from './services/adminService.js';
+import { createIaService } from './services/iaService.js';
+import { createWeatherAdapter } from './adapters/weatherAdapter.js';
+import { createDiseaseDetector } from './ai/diseaseDetector.js';
 import { createHealthRouter } from './routes/healthRoutes.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createImageRouter } from './routes/imageRoutes.js';
@@ -17,8 +20,16 @@ import { createBoutiqueRouter } from './routes/boutiqueRoutes.js';
 import { createStockRouter } from './routes/stockRoutes.js';
 import { createCommandeRouter } from './routes/commandeRoutes.js';
 import { createAdminRouter } from './routes/adminRoutes.js';
+import { createIaRouter } from './routes/iaRoutes.js';
 
-export function createApp({ config, stores, minioAdapter, dbHealthCheck }) {
+export function createApp({
+  config,
+  stores,
+  minioAdapter,
+  dbHealthCheck,
+  weatherAdapter = createWeatherAdapter(),
+  diseaseDetector = createDiseaseDetector()
+}) {
   if (!config?.jwtSecret) {
     throw new Error('JWT_SECRET est obligatoire pour démarrer l\'application');
   }
@@ -71,6 +82,15 @@ export function createApp({ config, stores, minioAdapter, dbHealthCheck }) {
     configStore: stores.configStore
   });
 
+  const iaService = createIaService({
+    iaStore: stores.iaStore,
+    weatherAdapter,
+    diseaseDetector,
+    minioAdapter,
+    imageMetaStore: stores.imageMetaStore,
+    auditStore: stores.auditStore
+  });
+
   app.use('/api/health', createHealthRouter({ dbHealthCheck, minioAdapter }));
   app.use('/api/auth', createAuthRouter({ authService, authMiddleware }));
   app.use('/api/images', createImageRouter({ imageService, authMiddleware }));
@@ -79,6 +99,7 @@ export function createApp({ config, stores, minioAdapter, dbHealthCheck }) {
   app.use('/api/stock', createStockRouter({ stockService, authMiddleware }));
   app.use('/api/commandes', createCommandeRouter({ commandeService, authMiddleware }));
   app.use('/api/admin', createAdminRouter({ adminService, authMiddleware }));
+  app.use('/api/ia', createIaRouter({ iaService, authMiddleware }));
 
   // Endpoint public de configuration UI non-sensible (indique si mode démo actif)
   app.get('/api/config/public', (_req, res) => {
