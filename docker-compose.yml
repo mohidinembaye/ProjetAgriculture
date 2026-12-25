@@ -19,7 +19,7 @@ services:
       - app_net
 
   minio:
-    image: minio/minio:latest
+    image: pgsty/minio:latest
     container_name: projetagricole-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -41,7 +41,7 @@ services:
       - app_net
 
   minio-init:
-    image: minio/mc:latest
+    image: pgsty/mc:latest
     container_name: projetagricole-minio-init
     depends_on:
       minio:
