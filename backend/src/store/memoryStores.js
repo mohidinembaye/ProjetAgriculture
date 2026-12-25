@@ -29,6 +29,8 @@ export function createMemoryStores() {
   const mouvements = [];
   const commandes = new Map();
   const audits = [];
+  const predictions = new Map();
+  const diagnostics = new Map();
   const imageRecords = new Map(); // key: `${bucket}/${objectKey}`
   const seuils = new Map(
     DEFAULT_SEUILS.map((s) => [s.cle, { ...s, updated_by: null, updated_at: new Date().toISOString() }])
@@ -548,7 +550,110 @@ export function createMemoryStores() {
           }
         }
         const rec = imageRecords.get(`${bucket}/${objectKey}`);
-        return rec ? { ...rec } : null;
+        if (rec) return { ...rec };
+        for (const d of diagnostics.values()) {
+          if (d.image_bucket === bucket && d.image_object_key === objectKey) {
+            return {
+              bucket,
+              objectKey,
+              ownerId: d.user_id,
+              isPublic: false
+            };
+          }
+        }
+        return null;
+      }
+    },
+
+    iaStore: {
+      async createPrediction({
+        userId,
+        culture,
+        region,
+        latitude,
+        longitude,
+        superficieHa,
+        rendementUnitaireTha,
+        rendementEstimeT,
+        confianceMinT,
+        confianceMaxT,
+        meteoSnapshot,
+        facteurs
+      }) {
+        const id = crypto.randomUUID();
+        const record = {
+          id,
+          user_id: userId,
+          culture,
+          region,
+          latitude: Number(latitude),
+          longitude: Number(longitude),
+          superficie_ha: Number(superficieHa),
+          rendement_unitaire_tha:
+            rendementUnitaireTha !== undefined
+              ? Number(rendementUnitaireTha)
+              : Math.round((Number(rendementEstimeT) / Math.max(Number(superficieHa), 0.0001)) * 1000) / 1000,
+          rendement_estime_t: Number(rendementEstimeT),
+          confiance_min_t: Number(confianceMinT),
+          confiance_max_t: Number(confianceMaxT),
+          meteo_snapshot: meteoSnapshot,
+          facteurs,
+          created_at: new Date().toISOString()
+        };
+        predictions.set(id, record);
+        return { ...record };
+      },
+
+      async listPredictions({ userId, isAdmin = false }) {
+        const list = Array.from(predictions.values()).filter((p) => isAdmin || p.user_id === userId);
+        return list.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((p) => ({ ...p }));
+      },
+
+      async findPredictionById(id) {
+        const p = predictions.get(id);
+        return p ? { ...p } : null;
+      },
+
+      async createDiagnostic({
+        userId,
+        culture,
+        region = null,
+        latitude = null,
+        longitude = null,
+        imageBucket,
+        imageObjectKey,
+        maladieDetectee,
+        scoreConfiance,
+        recommandations
+      }) {
+        const id = crypto.randomUUID();
+        const record = {
+          id,
+          user_id: userId,
+          culture,
+          region,
+          latitude: latitude !== null && latitude !== undefined ? Number(latitude) : null,
+          longitude: longitude !== null && longitude !== undefined ? Number(longitude) : null,
+          image_bucket: imageBucket,
+          image_object_key: imageObjectKey,
+          image_url: `/api/images/${imageBucket}/${imageObjectKey}`,
+          maladie_detectee: maladieDetectee,
+          score_confiance: Number(scoreConfiance),
+          recommandations: [...recommandations],
+          created_at: new Date().toISOString()
+        };
+        diagnostics.set(id, record);
+        return { ...record };
+      },
+
+      async listDiagnostics({ userId, isAdmin = false }) {
+        const list = Array.from(diagnostics.values()).filter((d) => isAdmin || d.user_id === userId);
+        return list.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((d) => ({ ...d }));
+      },
+
+      async findDiagnosticById(id) {
+        const d = diagnostics.get(id);
+        return d ? { ...d } : null;
       }
     }
   };

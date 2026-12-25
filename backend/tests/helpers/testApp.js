@@ -31,7 +31,9 @@ export async function createTestServer(overrides = {}) {
     config: { ...TEST_CONFIG, ...(overrides.config || {}) },
     stores,
     minioAdapter,
-    dbHealthCheck
+    dbHealthCheck,
+    ...(overrides.weatherAdapter ? { weatherAdapter: overrides.weatherAdapter } : {}),
+    ...(overrides.diseaseDetector ? { diseaseDetector: overrides.diseaseDetector } : {})
   });
 
   const server = await new Promise((resolve) => {
