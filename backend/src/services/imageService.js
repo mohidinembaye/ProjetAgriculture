@@ -93,7 +93,7 @@ export function createImageService({ minioAdapter, imageMetaStore }) {
       const meta = await imageMetaStore.findByKey(bucket, objectKey);
 
       if (meta?.isPublic) {
-        return minioAdapter.getObject(bucket, objectKey);
+        return minioAdapter.getObject(meta.actualBucket || bucket, objectKey);
       }
 
       if (!user) {

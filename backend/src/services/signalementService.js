@@ -8,7 +8,7 @@ function inferMimeFromKey(key) {
   return 'image/jpeg';
 }
 
-export function createSignalementService({ signalementStore, auditStore, imageMetaStore = null }) {
+export function createSignalementService({ signalementStore, auditStore, imageMetaStore = null, configStore = null }) {
   return {
     async createSignalement(input, user, { ipAddress = null } = {}) {
       if (input?.statut !== undefined && input.statut !== 'SIGNALE') {
@@ -106,6 +106,127 @@ export function createSignalementService({ signalementStore, auditStore, imageMe
         return signalementStore.listAll();
       }
       return signalementStore.listByClientId(user.id);
+    },
+
+    async assignerSignalement(id, user, { ipAddress = null } = {}) {
+      if (!id || !UUID_REGEX.test(id)) {
+        throw new AppError(400, 'Identifiant signalement invalide (UUID attendu)', 'INVALID_UUID');
+      }
+      const signalement = await signalementStore.assigner({ id, agentId: user.id });
+      await auditStore.record({
+        acteurId: user.id,
+        acteurRole: user.role,
+        action: 'SIGNALEMENT_ASSIGNE',
+        entiteType: 'SIGNALEMENT',
+        entiteId: signalement.id,
+        resultat: 'SUCCES',
+        ipAddress,
+        details: { statut: signalement.statut }
+      });
+      return signalement;
+    },
+
+    async collecterSignalement(id, input, user, { ipAddress = null } = {}) {
+      if (!id || !UUID_REGEX.test(id)) {
+        throw new AppError(400, 'Identifiant signalement invalide (UUID attendu)', 'INVALID_UUID');
+      }
+      const rawQte = input?.quantite_collectee ?? input?.quantite_reelle ?? input?.quantite;
+      let quantiteCollectee;
+      if (rawQte !== undefined) {
+        quantiteCollectee = Number(rawQte);
+        if (!Number.isFinite(quantiteCollectee) || quantiteCollectee <= 0) {
+          throw new AppError(400, 'La quantité collectée doit être strictement positive (> 0)', 'INVALID_QUANTITY');
+        }
+      }
+
+      let prixUnitaire;
+      if (input?.prix_unitaire !== undefined) {
+        prixUnitaire = Number(input.prix_unitaire);
+        if (!Number.isFinite(prixUnitaire) || prixUnitaire <= 0) {
+          throw new AppError(400, 'Le prix unitaire doit être strictement positif (> 0)', 'INVALID_PRICE');
+        }
+      }
+
+      let seuilAlerte = 10;
+      if (configStore) {
+        const seuilCfg = await configStore.getSeuil('stock_bas_defaut');
+        if (seuilCfg) seuilAlerte = seuilCfg.valeur_num;
+      }
+
+      const result = await signalementStore.collecter({
+        id,
+        agentId: user.id,
+        quantiteCollectee,
+        prixUnitaire,
+        seuilAlerte
+      });
+
+      await auditStore.record({
+        acteurId: user.id,
+        acteurRole: user.role,
+        action: 'SIGNALEMENT_COLLECTE',
+        entiteType: 'SIGNALEMENT',
+        entiteId: result.signalement.id,
+        resultat: 'SUCCES',
+        ipAddress,
+        details: {
+          statut: result.signalement.statut,
+          quantite_collectee: result.signalement.quantite_collectee,
+          produit_id: result.produit.id
+        }
+      });
+      return result;
+    },
+
+    async rejeterSignalement(id, input, user, { ipAddress = null } = {}) {
+      if (!id || !UUID_REGEX.test(id)) {
+        throw new AppError(400, 'Identifiant signalement invalide (UUID attendu)', 'INVALID_UUID');
+      }
+      const rawMotif = input?.motif_rejet ?? input?.motif;
+      const motifRejet = typeof rawMotif === 'string' ? rawMotif.trim() : '';
+      if (!motifRejet) {
+        throw new AppError(400, 'Le motif de rejet est obligatoire', 'VALIDATION_ERROR');
+      }
+
+      const signalement = await signalementStore.rejeter({ id, agentId: user.id, motifRejet });
+      await auditStore.record({
+        acteurId: user.id,
+        acteurRole: user.role,
+        action: 'SIGNALEMENT_REJETE',
+        entiteType: 'SIGNALEMENT',
+        entiteId: signalement.id,
+        resultat: 'SUCCES',
+        ipAddress,
+        details: { statut: signalement.statut, motif_rejet: motifRejet }
+      });
+      return signalement;
+    },
+
+    async publierSignalement(id, input, user, { ipAddress = null } = {}) {
+      if (!id || !UUID_REGEX.test(id)) {
+        throw new AppError(400, 'Identifiant signalement invalide (UUID attendu)', 'INVALID_UUID');
+      }
+      const prixUnitaire = Number(input?.prix_unitaire ?? input?.prix_vente);
+      if (!Number.isFinite(prixUnitaire) || prixUnitaire <= 0) {
+        throw new AppError(400, 'Le prix unitaire de vente doit être strictement positif (> 0)', 'INVALID_PRICE');
+      }
+
+      const result = await signalementStore.publier({ id, prixUnitaire });
+      await auditStore.record({
+        acteurId: user.id,
+        acteurRole: user.role,
+        action: 'SIGNALEMENT_PUBLIE',
+        entiteType: 'SIGNALEMENT',
+        entiteId: result.signalement.id,
+        resultat: 'SUCCES',
+        ipAddress,
+        details: {
+          statut: result.signalement.statut,
+          produit_id: result.produit.id,
+          prix_unitaire: result.produit.prix_unitaire
+        }
+      });
+      return result;
     }
   };
 }

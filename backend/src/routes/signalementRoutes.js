@@ -38,5 +38,69 @@ export function createSignalementRouter({ signalementService, authMiddleware }) 
     }
   });
 
+  router.patch(
+    '/:id/assigner',
+    authMiddleware.requireAuth,
+    requireRole('AGENT_TERRAIN', 'ADMIN'),
+    async (req, res, next) => {
+      try {
+        const signalement = await signalementService.assignerSignalement(req.params.id, req.user, {
+          ipAddress: req.ip
+        });
+        return res.status(200).json({ signalement });
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/:id/collecter',
+    authMiddleware.requireAuth,
+    requireRole('AGENT_TERRAIN', 'ADMIN'),
+    async (req, res, next) => {
+      try {
+        const result = await signalementService.collecterSignalement(req.params.id, req.body, req.user, {
+          ipAddress: req.ip
+        });
+        return res.status(200).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/:id/rejeter',
+    authMiddleware.requireAuth,
+    requireRole('AGENT_TERRAIN', 'ADMIN'),
+    async (req, res, next) => {
+      try {
+        const signalement = await signalementService.rejeterSignalement(req.params.id, req.body, req.user, {
+          ipAddress: req.ip
+        });
+        return res.status(200).json({ signalement });
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  router.patch(
+    '/:id/publier',
+    authMiddleware.requireAuth,
+    requireRole('AGENT_TERRAIN', 'ADMIN'),
+    async (req, res, next) => {
+      try {
+        const result = await signalementService.publierSignalement(req.params.id, req.body, req.user, {
+          ipAddress: req.ip
+        });
+        return res.status(200).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
   return router;
 }

@@ -1,9 +1,10 @@
 export class ApiError extends Error {
-  constructor(status, message, code = 'API_ERROR') {
+  constructor(status, message, code = 'API_ERROR', details = undefined) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -26,7 +27,7 @@ export async function apiRequest(path, { method = 'GET', body, token, isFormData
   const data = contentType.includes('application/json') ? await res.json() : null;
 
   if (!res.ok) {
-    throw new ApiError(res.status, data?.error || `Erreur HTTP ${res.status}`, data?.code);
+    throw new ApiError(res.status, data?.error || `Erreur HTTP ${res.status}`, data?.code, data?.details);
   }
 
   return data;

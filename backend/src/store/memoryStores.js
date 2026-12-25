@@ -1,10 +1,46 @@
 import crypto from 'node:crypto';
+import { AppError } from '../utils/errors.js';
+import { DEFAULT_SEUILS } from './configStore.js';
+
+function toPublicProduit(p) {
+  const stock = Number(p.stock_disponible);
+  const seuil = Number(p.seuil_alerte);
+  return {
+    id: p.id,
+    titre: p.titre,
+    categorie: p.categorie,
+    description: p.description ?? null,
+    region: p.region,
+    unite: p.unite,
+    prix_unitaire: Number(p.prix_unitaire),
+    stock_disponible: stock,
+    seuil_alerte: seuil,
+    est_en_vente: Boolean(p.est_en_vente),
+    alerte_seuil_bas: stock <= seuil,
+    image_url: p.image_object_key ? `/api/images/produits/${p.image_object_key}` : null,
+    created_at: p.created_at
+  };
+}
 
 export function createMemoryStores() {
   const users = new Map();
   const signalements = new Map();
+  const produits = new Map();
+  const mouvements = [];
+  const commandes = new Map();
   const audits = [];
-  const imageRecords = new Map(); // key: `${bucket}/${objectKey}` -> { bucket, objectKey, ownerId, mimeType, sizeBytes, isPublic }
+  const imageRecords = new Map(); // key: `${bucket}/${objectKey}`
+  const seuils = new Map(
+    DEFAULT_SEUILS.map((s) => [s.cle, { ...s, updated_by: null, updated_at: new Date().toISOString() }])
+  );
+
+  // Verrou atomique séquentiel pour simuler SELECT ... FOR UPDATE en mémoire
+  let txQueue = Promise.resolve();
+  function withLock(fn) {
+    const run = txQueue.then(fn, fn);
+    txQueue = run.catch(() => {});
+    return run;
+  }
 
   return {
     userStore: {
@@ -37,6 +73,17 @@ export function createMemoryStores() {
         };
         users.set(id, user);
         return { ...user };
+      },
+      async listAll() {
+        return Array.from(users.values()).map(({ password_hash: _ph, ...rest }) => ({ ...rest }));
+      },
+      async updateRole(id, role) {
+        const u = users.get(id);
+        if (!u) return null;
+        u.role = role;
+        u.updated_at = new Date().toISOString();
+        const { password_hash: _ph, ...rest } = u;
+        return { ...rest };
       }
     },
 
@@ -93,6 +140,370 @@ export function createMemoryStores() {
         return Array.from(signalements.values())
           .filter((s) => s.client_id === clientId)
           .map((s) => ({ ...s }));
+      },
+      async assigner({ id, agentId }) {
+        return withLock(async () => {
+          const s = signalements.get(id);
+          if (!s) throw new AppError(404, 'Signalement introuvable', 'NOT_FOUND');
+          if (s.statut !== 'SIGNALE') {
+            throw new AppError(409, `Transition illégale depuis ${s.statut}`, 'INVALID_TRANSITION');
+          }
+          const now = new Date().toISOString();
+          s.statut = 'ASSIGNE';
+          s.agent_id = agentId;
+          s.assigned_at = now;
+          s.updated_at = now;
+          return { ...s };
+        });
+      },
+      async collecter({ id, agentId, quantiteCollectee, prixUnitaire, seuilAlerte = 10 }) {
+        return withLock(async () => {
+          const s = signalements.get(id);
+          if (!s) throw new AppError(404, 'Signalement introuvable', 'NOT_FOUND');
+          if (s.statut !== 'ASSIGNE') {
+            throw new AppError(409, `Transition illégale depuis ${s.statut}`, 'INVALID_TRANSITION');
+          }
+          const now = new Date().toISOString();
+          const q = quantiteCollectee !== undefined ? Number(quantiteCollectee) : Number(s.quantite_estimee);
+          const prix = prixUnitaire !== undefined ? Number(prixUnitaire) : (s.prix_souhaite > 0 ? s.prix_souhaite : 1);
+
+          s.statut = 'COLLECTE_STOCKEE';
+          s.quantite_collectee = q;
+          s.agent_id = s.agent_id || agentId;
+          s.collected_at = now;
+          s.updated_at = now;
+
+          const prodId = crypto.randomUUID();
+          const firstKey = s.image_keys?.[0] || null;
+          const prod = {
+            id: prodId,
+            signalement_id: s.id,
+            agent_id: agentId,
+            titre: s.titre,
+            categorie: s.categorie,
+            description: s.description,
+            region: s.region,
+            unite: s.unite,
+            prix_unitaire: prix,
+            stock_disponible: q,
+            seuil_alerte: Number(seuilAlerte),
+            est_en_vente: false,
+            image_bucket: firstKey ? 'signalements' : null,
+            image_object_key: firstKey,
+            created_at: now,
+            updated_at: now
+          };
+          produits.set(prodId, prod);
+
+          const mvt = {
+            id: crypto.randomUUID(),
+            produit_id: prodId,
+            produit_titre: prod.titre,
+            acteur_id: agentId,
+            type_mouvement: 'ENTREE',
+            quantite_delta: q,
+            stock_avant: 0,
+            stock_apres: q,
+            reference_type: 'SIGNALEMENT',
+            reference_id: s.id,
+            motif: 'Collecte signalement',
+            created_at: now
+          };
+          mouvements.push(mvt);
+
+          return { signalement: { ...s }, produit: { ...prod }, mouvement: { ...mvt } };
+        });
+      },
+      async rejeter({ id, agentId, motifRejet }) {
+        return withLock(async () => {
+          const s = signalements.get(id);
+          if (!s) throw new AppError(404, 'Signalement introuvable', 'NOT_FOUND');
+          if (s.statut !== 'SIGNALE' && s.statut !== 'ASSIGNE') {
+            throw new AppError(409, `Transition illégale depuis ${s.statut}`, 'INVALID_TRANSITION');
+          }
+          const now = new Date().toISOString();
+          s.statut = 'REJETE';
+          s.motif_rejet = motifRejet;
+          s.agent_id = s.agent_id || agentId;
+          s.updated_at = now;
+          return { ...s };
+        });
+      },
+      async publier({ id, prixUnitaire }) {
+        return withLock(async () => {
+          const s = signalements.get(id);
+          if (!s) throw new AppError(404, 'Signalement introuvable', 'NOT_FOUND');
+          if (s.statut !== 'COLLECTE_STOCKEE') {
+            throw new AppError(409, `Transition illégale depuis ${s.statut}`, 'INVALID_TRANSITION');
+          }
+          let prod = null;
+          for (const p of produits.values()) {
+            if (p.signalement_id === id) {
+              prod = p;
+              break;
+            }
+          }
+          if (!prod) throw new AppError(409, 'Produit associé introuvable', 'PRODUCT_MISSING');
+
+          const now = new Date().toISOString();
+          s.statut = 'EN_VENTE';
+          s.published_at = now;
+          s.updated_at = now;
+
+          prod.prix_unitaire = Number(prixUnitaire);
+          prod.est_en_vente = true;
+          prod.updated_at = now;
+
+          return { signalement: { ...s }, produit: { ...prod } };
+        });
+      }
+    },
+
+    produitStore: {
+      async listPublic({ categorie, region, enStock, q } = {}) {
+        return Array.from(produits.values())
+          .filter((p) => p.est_en_vente)
+          .filter((p) => !categorie || p.categorie.toLowerCase() === categorie.toLowerCase())
+          .filter((p) => !region || p.region.toLowerCase() === region.toLowerCase())
+          .filter((p) => !enStock || p.stock_disponible > 0)
+          .filter(
+            (p) =>
+              !q ||
+              p.titre.toLowerCase().includes(q.toLowerCase()) ||
+              (p.description || '').toLowerCase().includes(q.toLowerCase())
+          )
+          .map(toPublicProduit);
+      },
+      async findPublicById(id) {
+        const p = produits.get(id);
+        if (!p || !p.est_en_vente) return null;
+        return toPublicProduit(p);
+      },
+      async findById(id) {
+        const p = produits.get(id);
+        return p ? { ...p } : null;
+      },
+      async listAll() {
+        return Array.from(produits.values()).map((p) => ({
+          ...p,
+          alerte_seuil_bas: p.stock_disponible <= p.seuil_alerte
+        }));
+      },
+      async listAlertesSeuil() {
+        return Array.from(produits.values())
+          .filter((p) => p.stock_disponible <= p.seuil_alerte)
+          .map((p) => ({ ...p, alerte_seuil_bas: true }));
+      }
+    },
+
+    stockStore: {
+      async listMouvements(produitId = null) {
+        const list = produitId
+          ? mouvements.filter((m) => m.produit_id === produitId)
+          : mouvements;
+        return [...list].reverse().map((m) => ({ ...m }));
+      },
+      async createAjustement({ produitId, acteurId, typeMouvement, quantiteDelta, motif }) {
+        return withLock(async () => {
+          const p = produits.get(produitId);
+          if (!p) throw new AppError(404, 'Produit introuvable', 'NOT_FOUND');
+          const stockAvant = Number(p.stock_disponible);
+          const stockApres = Number((stockAvant + quantiteDelta).toFixed(2));
+          if (stockApres < 0) {
+            throw new AppError(409, 'Stock insuffisant pour cet ajustement', 'INSUFFICIENT_STOCK');
+          }
+          const now = new Date().toISOString();
+          p.stock_disponible = stockApres;
+          p.updated_at = now;
+
+          const mvt = {
+            id: crypto.randomUUID(),
+            produit_id: produitId,
+            produit_titre: p.titre,
+            acteur_id: acteurId,
+            type_mouvement: typeMouvement,
+            quantite_delta: quantiteDelta,
+            stock_avant: stockAvant,
+            stock_apres: stockApres,
+            reference_type: 'AJUSTEMENT_MANUEL',
+            reference_id: produitId,
+            motif,
+            created_at: now
+          };
+          mouvements.push(mvt);
+          return { produit: { ...p }, mouvement: { ...mvt } };
+        });
+      }
+    },
+
+    commandeStore: {
+      async createCommandeAtomic({ clientId, items }) {
+        return withLock(async () => {
+          const prepared = [];
+          let montantTotal = 0;
+
+          for (const item of items) {
+            const p = produits.get(item.produitId);
+            if (!p) throw new AppError(404, `Produit introuvable: ${item.produitId}`, 'NOT_FOUND');
+            if (!p.est_en_vente) {
+              throw new AppError(409, `Produit non disponible à la vente: ${p.titre}`, 'PRODUCT_NOT_FOR_SALE');
+            }
+            if (p.stock_disponible < item.quantite) {
+              throw new AppError(
+                409,
+                `Stock insuffisant pour "${p.titre}" (disponible: ${p.stock_disponible})`,
+                'INSUFFICIENT_STOCK',
+                { produit_id: p.id, stock_disponible: p.stock_disponible, quantite_demandee: item.quantite }
+              );
+            }
+            const sousTotal = Number((p.prix_unitaire * item.quantite).toFixed(2));
+            montantTotal = Number((montantTotal + sousTotal).toFixed(2));
+            prepared.push({
+              prod: p,
+              quantite: item.quantite,
+              prixUnitaire: p.prix_unitaire,
+              sousTotal,
+              stockAvant: p.stock_disponible,
+              stockApres: Number((p.stock_disponible - item.quantite).toFixed(2))
+            });
+          }
+
+          const now = new Date().toISOString();
+          const cmdId = crypto.randomUUID();
+          const cmd = {
+            id: cmdId,
+            client_id: clientId,
+            statut: 'CONFIRMEE',
+            montant_total: montantTotal,
+            created_at: now
+          };
+
+          const lignes = [];
+          const createdMvts = [];
+          const alertesSeuilBas = [];
+
+          for (const line of prepared) {
+            line.prod.stock_disponible = line.stockApres;
+            line.prod.updated_at = now;
+
+            const ligne = {
+              id: crypto.randomUUID(),
+              commande_id: cmdId,
+              produit_id: line.prod.id,
+              produit_titre: line.prod.titre,
+              unite: line.prod.unite,
+              quantite: line.quantite,
+              prix_unitaire: line.prixUnitaire,
+              sous_total: line.sousTotal
+            };
+            lignes.push(ligne);
+
+            const mvt = {
+              id: crypto.randomUUID(),
+              produit_id: line.prod.id,
+              produit_titre: line.prod.titre,
+              acteur_id: clientId,
+              type_mouvement: 'SORTIE',
+              quantite_delta: -line.quantite,
+              stock_avant: line.stockAvant,
+              stock_apres: line.stockApres,
+              reference_type: 'COMMANDE',
+              reference_id: cmdId,
+              motif: 'Commande client',
+              created_at: now
+            };
+            mouvements.push(mvt);
+            createdMvts.push({ ...mvt });
+
+            if (line.stockApres <= line.prod.seuil_alerte) {
+              alertesSeuilBas.push({
+                produit_id: line.prod.id,
+                titre: line.prod.titre,
+                stock_disponible: line.stockApres,
+                seuil_alerte: line.prod.seuil_alerte
+              });
+            }
+          }
+
+          commandes.set(cmdId, { ...cmd, lignes });
+          return {
+            commande: { ...cmd },
+            lignes,
+            mouvements: createdMvts,
+            alerte_seuil_bas: alertesSeuilBas.length > 0,
+            alertes_seuil_bas: alertesSeuilBas
+          };
+        });
+      },
+      async findById(id) {
+        const c = commandes.get(id);
+        return c ? { ...c, lignes: c.lignes.map((l) => ({ ...l })) } : null;
+      },
+      async listAll() {
+        return Array.from(commandes.values()).map(({ lignes: _l, ...c }) => ({ ...c }));
+      },
+      async listByClientId(clientId) {
+        return Array.from(commandes.values())
+          .filter((c) => c.client_id === clientId)
+          .map(({ lignes: _l, ...c }) => ({ ...c }));
+      },
+      async annulerCommandeAtomic({ commandeId, acteurId }) {
+        return withLock(async () => {
+          const c = commandes.get(commandeId);
+          if (!c) throw new AppError(404, 'Commande introuvable', 'NOT_FOUND');
+          if (c.statut === 'ANNULEE') {
+            throw new AppError(409, 'Cette commande est déjà annulée', 'ALREADY_CANCELLED');
+          }
+          const now = new Date().toISOString();
+          c.statut = 'ANNULEE';
+
+          const createdMvts = [];
+          for (const l of c.lignes) {
+            const p = produits.get(l.produit_id);
+            const stockAvant = p.stock_disponible;
+            const stockApres = Number((stockAvant + l.quantite).toFixed(2));
+            p.stock_disponible = stockApres;
+            p.updated_at = now;
+
+            const mvt = {
+              id: crypto.randomUUID(),
+              produit_id: p.id,
+              produit_titre: p.titre,
+              acteur_id: acteurId,
+              type_mouvement: 'RETOUR',
+              quantite_delta: l.quantite,
+              stock_avant: stockAvant,
+              stock_apres: stockApres,
+              reference_type: 'ANNULATION_COMMANDE',
+              reference_id: c.id,
+              motif: 'Annulation commande',
+              created_at: now
+            };
+            mouvements.push(mvt);
+            createdMvts.push({ ...mvt });
+          }
+
+          const { lignes: _l, ...cmdOnly } = c;
+          return { commande: { ...cmdOnly }, mouvements: createdMvts };
+        });
+      }
+    },
+
+    configStore: {
+      async listSeuils() {
+        return Array.from(seuils.values()).map((s) => ({ ...s }));
+      },
+      async getSeuil(cle) {
+        const s = seuils.get(cle);
+        return s ? { ...s } : null;
+      },
+      async updateSeuil(cle, valeurNum, updatedBy = null) {
+        const s = seuils.get(cle);
+        if (!s) return null;
+        s.valeur_num = Number(valeurNum);
+        s.updated_by = updatedBy;
+        s.updated_at = new Date().toISOString();
+        return { ...s };
       }
     },
 
@@ -125,6 +536,17 @@ export function createMemoryStores() {
         return { ...record };
       },
       async findByKey(bucket, objectKey) {
+        for (const p of produits.values()) {
+          if (p.image_object_key === objectKey && (bucket === 'produits' || bucket === p.image_bucket)) {
+            return {
+              bucket,
+              actualBucket: p.image_bucket || bucket,
+              objectKey,
+              ownerId: p.agent_id,
+              isPublic: Boolean(p.est_en_vente)
+            };
+          }
+        }
         const rec = imageRecords.get(`${bucket}/${objectKey}`);
         return rec ? { ...rec } : null;
       }
