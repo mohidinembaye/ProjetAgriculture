@@ -42,6 +42,28 @@ function formatDiagnostic(row) {
   };
 }
 
+function formatIrrigationPlan(row) {
+  if (!row) return null;
+  const volumeMm = Number(row.volume_mm);
+  const superficieM2 = row.superficie_m2 !== undefined ? Number(row.superficie_m2) : 1000;
+  return {
+    id: row.id,
+    user_id: row.user_id,
+    culture: row.culture,
+    humidite_sol_pct: Number(row.humidite_sol_pct),
+    superficie_m2: superficieM2,
+    latitude: Number(row.latitude),
+    longitude: Number(row.longitude),
+    besoin_mm: volumeMm,
+    volume_mm: volumeMm,
+    volume_litres: Math.round(volumeMm * superficieM2),
+    creneau_conseille: row.creneau_conseille,
+    justification: row.justification,
+    meteo_snapshot: row.meteo_snapshot,
+    created_at: row.created_at
+  };
+}
+
 export function createIaStore(pool) {
   return {
     async createPrediction({
@@ -134,6 +156,75 @@ export function createIaStore(pool) {
     async findDiagnosticById(id) {
       const res = await pool.query('SELECT * FROM diagnostics_maladies WHERE id = $1 LIMIT 1', [id]);
       return formatDiagnostic(res.rows[0]);
+    },
+
+    async listRecentDiagnostics({ fenetreJours = 7 } = {}) {
+      const res = await pool.query(
+        `SELECT * FROM diagnostics_maladies
+         WHERE created_at >= NOW() - ($1 || ' days')::interval
+         ORDER BY created_at DESC`,
+        [String(fenetreJours)]
+      );
+      return res.rows.map(formatDiagnostic);
+    },
+
+    async createIrrigationPlan({
+      userId,
+      culture,
+      humiditeSolPct,
+      superficieM2 = 1000,
+      latitude,
+      longitude,
+      volumeMm,
+      creneauConseille,
+      justification,
+      meteoSnapshot
+    }) {
+      const res = await pool.query(
+        `INSERT INTO plans_irrigation
+         (user_id, culture, humidite_sol_pct, latitude, longitude, volume_mm, creneau_conseille, justification, meteo_snapshot)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+         RETURNING *`,
+        [
+          userId,
+          culture,
+          humiditeSolPct,
+          latitude,
+          longitude,
+          volumeMm,
+          creneauConseille,
+          justification,
+          JSON.stringify(meteoSnapshot)
+        ]
+      );
+      const formatted = formatIrrigationPlan(res.rows[0]);
+      formatted.superficie_m2 = superficieM2;
+      formatted.volume_litres = Math.round(volumeMm * superficieM2);
+      return formatted;
+    },
+
+    async listIrrigationPlans({ userId, isAdmin = false }) {
+      const res = isAdmin
+        ? await pool.query('SELECT * FROM plans_irrigation ORDER BY created_at DESC')
+        : await pool.query('SELECT * FROM plans_irrigation WHERE user_id = $1 ORDER BY created_at DESC', [userId]);
+      return res.rows.map(formatIrrigationPlan);
+    },
+
+    async listHistoriquePrix({ culture, marche = null }) {
+      const res = marche
+        ? await pool.query(
+            `SELECT prix_kg FROM historique_prix
+             WHERE UPPER(culture) = UPPER($1) AND LOWER(marche) = LOWER($2)
+             ORDER BY date_releve ASC`,
+            [culture, marche]
+          )
+        : await pool.query(
+            `SELECT prix_kg FROM historique_prix
+             WHERE UPPER(culture) = UPPER($1)
+             ORDER BY date_releve ASC`,
+            [culture]
+          );
+      return res.rows.map((r) => Number(r.prix_kg));
     }
   };
 }

@@ -2,8 +2,12 @@ import React, { useEffect, useState } from 'react';
 import {
   Activity,
   AlertCircle,
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
   Brain,
   Bug,
+  CheckCircle2,
   CloudSun,
   Droplets,
   Lock,
@@ -26,7 +30,8 @@ const TABS = [
 
 export function IaDashboardPage({ onRequireAuth }) {
   const { user, token } = useAuth();
-  const [activeTab, setActiveTab] = useState('rendements');
+  const isAgentOnly = user?.role === 'AGENT_TERRAIN';
+  const [activeTab, setActiveTab] = useState(isAgentOnly ? 'prix' : 'rendements');
   const [errorBanner, setErrorBanner] = useState(null);
 
   // Onglet 1 : Rendements ML
@@ -49,21 +54,44 @@ export function IaDashboardPage({ onRequireAuth }) {
   const [latestDiagnostic, setLatestDiagnostic] = useState(null);
   const [diagnostics, setDiagnostics] = useState([]);
 
+  // Onglet 3 : Prédiction Prix Marchés
+  const [culturePrice, setCulturePrice] = useState('OIGNON');
+  const [marchePrice, setMarchePrice] = useState('Dakar');
+  const [horizonJours, setHorizonJours] = useState('7');
+  const [seuilFavorable, setSeuilFavorable] = useState('470');
+  const [submittingPrice, setSubmittingPrice] = useState(false);
+  const [priceForecast, setPriceForecast] = useState(null);
+
+  // Onglet 4 : Optimisation Irrigation
+  const [cultureIrrig, setCultureIrrig] = useState('TOMATE');
+  const [humiditeSol, setHumiditeSol] = useState('25');
+  const [superficieM2, setSuperficieM2] = useState('1000');
+  const [latIrrig, setLatIrrig] = useState('14.7886');
+  const [lonIrrig, setLonIrrig] = useState('-16.9260');
+  const [submittingIrrig, setSubmittingIrrig] = useState(false);
+  const [latestPlan, setLatestPlan] = useState(null);
+  const [irrigationPlans, setIrrigationPlans] = useState([]);
+
   async function loadHistory() {
     if (!token) return;
     try {
-      const [yRes, dRes] = await Promise.all([
+      const [yRes, dRes, iRes] = await Promise.all([
         apiRequest('/api/ia/rendements', { token }),
-        apiRequest('/api/ia/maladies', { token })
+        apiRequest('/api/ia/maladies', { token }),
+        apiRequest('/api/ia/irrigation', { token })
       ]);
       setPredictions(yRes.predictions || []);
       setDiagnostics(dRes.diagnostics || []);
+      setIrrigationPlans(iRes.plans || []);
     } catch (err) {
       setErrorBanner({ status: err.status || 500, message: err.message });
     }
   }
 
   useEffect(() => {
+    if (user?.role === 'AGENT_TERRAIN') {
+      setActiveTab('prix');
+    }
     if (user && (user.role === 'AGRICULTEUR' || user.role === 'ADMIN')) {
       loadHistory();
     }
@@ -84,15 +112,66 @@ export function IaDashboardPage({ onRequireAuth }) {
     );
   }
 
-  if (user.role !== 'AGRICULTEUR' && user.role !== 'ADMIN') {
+  if (user.role !== 'AGRICULTEUR' && user.role !== 'AGENT_TERRAIN' && user.role !== 'ADMIN') {
     return (
       <section className="card" role="alert">
         <h2>Accès restreint (RBAC)</h2>
         <p style={{ color: 'var(--text-secondary)' }}>
-          La suite IA Rendements &amp; Maladies est réservée aux rôles AGRICULTEUR et ADMIN.
+          La suite IA est réservée aux rôles AGRICULTEUR, AGENT_TERRAIN et ADMIN.
         </p>
       </section>
     );
+  }
+
+  async function handlePredictPrice(e) {
+    e.preventDefault();
+    setErrorBanner(null);
+    setSubmittingPrice(true);
+    try {
+      const body = {
+        culture: culturePrice,
+        marche: marchePrice,
+        horizon_jours: Number(horizonJours)
+      };
+      if (seuilFavorable !== '' && Number.isFinite(Number(seuilFavorable))) {
+        body.seuil_vente_favorable = Number(seuilFavorable);
+      }
+      const data = await apiRequest('/api/ia/prix', {
+        method: 'POST',
+        token,
+        body
+      });
+      setPriceForecast(data.prevision);
+    } catch (err) {
+      setErrorBanner({ status: err.status || 400, message: err.message });
+    } finally {
+      setSubmittingPrice(false);
+    }
+  }
+
+  async function handleComputeIrrigation(e) {
+    e.preventDefault();
+    setErrorBanner(null);
+    setSubmittingIrrig(true);
+    try {
+      const data = await apiRequest('/api/ia/irrigation', {
+        method: 'POST',
+        token,
+        body: {
+          culture: cultureIrrig,
+          humidite_sol_pct: Number(humiditeSol),
+          superficie_m2: Number(superficieM2),
+          latitude: Number(latIrrig),
+          longitude: Number(lonIrrig)
+        }
+      });
+      setLatestPlan(data.plan);
+      setIrrigationPlans((prev) => [data.plan, ...prev]);
+    } catch (err) {
+      setErrorBanner({ status: err.status || 400, message: err.message });
+    } finally {
+      setSubmittingIrrig(false);
+    }
   }
 
   async function handlePredictYield(e) {
@@ -205,7 +284,7 @@ export function IaDashboardPage({ onRequireAuth }) {
         aria-label="Modules IA Agricole"
         style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', borderBottom: '1px solid var(--border-default)', paddingBottom: '0.5rem' }}
       >
-        {TABS.map((tab) => {
+        {TABS.filter((tab) => !isAgentOnly || tab.id === 'prix').map((tab) => {
           const Icon = tab.icon;
           const isSelected = activeTab === tab.id;
           return (
@@ -463,21 +542,306 @@ export function IaDashboardPage({ onRequireAuth }) {
       )}
 
       {activeTab === 'prix' && (
-        <section id="panel-prix" role="tabpanel" aria-labelledby="tab-prix" className="card">
-          <h2>Prédiction des Prix des Marchés (Lot 4)</h2>
-          <p style={{ color: 'var(--text-secondary)' }}>
-            Module de prévision des tendances de prix par séries temporelles et fenêtre de vente favorable — disponible au Lot 4.
-          </p>
-        </section>
+        <div id="panel-prix" role="tabpanel" aria-labelledby="tab-prix" style={{ display: 'grid', gap: '1rem' }}>
+          <section className="card">
+            <h2>Prédiction des Prix des Marchés</h2>
+            <form onSubmit={handlePredictPrice} style={{ display: 'grid', gap: '0.85rem', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+              <label>
+                Culture
+                <select value={culturePrice} onChange={(e) => setCulturePrice(e.target.value)} className="input">
+                  {CROPS.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+              <label>
+                Marché
+                <input type="text" value={marchePrice} onChange={(e) => setMarchePrice(e.target.value)} className="input" required />
+              </label>
+              <label>
+                Horizon (jours, 1–90)
+                <input type="number" min="1" max="90" value={horizonJours} onChange={(e) => setHorizonJours(e.target.value)} className="input" required />
+              </label>
+              <label>
+                Seuil vente favorable (FCFA/kg)
+                <input type="number" min="1" value={seuilFavorable} onChange={(e) => setSeuilFavorable(e.target.value)} className="input" />
+              </label>
+              <div style={{ alignSelf: 'end' }}>
+                <button type="submit" className="btn btn-primary" disabled={submittingPrice}>
+                  {submittingPrice ? 'Analyse...' : 'Analyser la tendance'}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {priceForecast && (
+            <section className="card" aria-live="polite" style={{ display: 'grid', gap: '1rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+                <div>
+                  <h3 style={{ margin: 0 }}>
+                    {priceForecast.culture} — Marché de {priceForecast.marche}
+                  </h3>
+                  <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)' }}>
+                    Prix actuel : <strong>{priceForecast.prix_actuel_kg} FCFA/kg</strong> → Projeté à J+{priceForecast.horizon_jours} :{' '}
+                    <strong style={{ fontSize: '1.1rem', color: 'var(--color-primary)' }}>
+                      {priceForecast.prix_projete_kg} FCFA/kg
+                    </strong>
+                  </p>
+                </div>
+
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.35rem 0.75rem',
+                    borderRadius: 'var(--radius-pill)',
+                    fontWeight: 700,
+                    background:
+                      priceForecast.tendance === 'HAUSSE'
+                        ? 'var(--color-success-bg)'
+                        : priceForecast.tendance === 'BAISSE'
+                          ? 'var(--color-danger-bg)'
+                          : 'var(--bg-subtle)',
+                    color:
+                      priceForecast.tendance === 'HAUSSE'
+                        ? 'var(--color-success)'
+                        : priceForecast.tendance === 'BAISSE'
+                          ? 'var(--color-danger)'
+                          : 'var(--text-primary)',
+                    border: '1px solid currentColor'
+                  }}
+                >
+                  {priceForecast.tendance === 'HAUSSE' ? (
+                    <ArrowUpRight size={16} aria-hidden="true" />
+                  ) : priceForecast.tendance === 'BAISSE' ? (
+                    <ArrowDownRight size={16} aria-hidden="true" />
+                  ) : (
+                    <ArrowRight size={16} aria-hidden="true" />
+                  )}
+                  <span>Tendance : {priceForecast.tendance}</span>
+                </span>
+              </div>
+
+              {priceForecast.vente_favorable && (
+                <div
+                  role="status"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.6rem',
+                    padding: '0.85rem 1rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: 'var(--color-success-bg)',
+                    color: 'var(--color-success)',
+                    borderLeft: '4px solid var(--color-success)'
+                  }}
+                >
+                  <CheckCircle2 size={20} aria-hidden="true" />
+                  <div>
+                    <strong>Fenêtre de vente favorable</strong>
+                    <div style={{ fontSize: '0.92rem' }}>{priceForecast.recommandation}</div>
+                  </div>
+                </div>
+              )}
+
+              {!priceForecast.vente_favorable && (
+                <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{priceForecast.recommandation}</p>
+              )}
+
+              {Array.isArray(priceForecast.previsions) && priceForecast.previsions.length >= 2 && (() => {
+                const pts = priceForecast.previsions;
+                const prices = pts.map((p) => p.prix_kg);
+                const minP = Math.min(...prices) - 10;
+                const maxP = Math.max(...prices) + 10;
+                const span = Math.max(1, maxP - minP);
+                const w = 480;
+                const h = 150;
+                const pad = 24;
+                const coords = pts.map((p, idx) => {
+                  const x = pad + (idx / (pts.length - 1)) * (w - pad * 2);
+                  const y = h - pad - ((p.prix_kg - minP) / span) * (h - pad * 2);
+                  return { x, y, ...p };
+                });
+                const polylinePoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+
+                return (
+                  <div style={{ overflowX: 'auto' }}>
+                    <svg
+                      viewBox={`0 0 ${w} ${h}`}
+                      role="img"
+                      aria-label={`Courbe de prévision de prix pour ${priceForecast.culture} à ${priceForecast.marche}`}
+                      style={{ width: '100%', maxWidth: '520px', height: 'auto', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)' }}
+                    >
+                      <polyline
+                        fill="none"
+                        stroke="var(--color-primary)"
+                        strokeWidth="3"
+                        points={polylinePoints}
+                      />
+                      {coords.map((c) => (
+                        <g key={c.jour}>
+                          <circle cx={c.x} cy={c.y} r="4" fill="var(--color-accent)" />
+                          <text x={c.x} y={h - 6} textAnchor="middle" fontSize="10" fill="var(--text-secondary)">
+                            {c.jour}
+                          </text>
+                          <text x={c.x} y={c.y - 8} textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--text-primary)">
+                            {c.prix_kg}
+                          </text>
+                        </g>
+                      ))}
+                    </svg>
+                  </div>
+                );
+              })()}
+
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Échéance</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Prix projeté (FCFA/kg)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(priceForecast.previsions || []).map((row) => (
+                    <tr key={row.jour}>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{row.jour}</td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>
+                        <strong>{row.prix_kg} FCFA</strong>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+        </div>
       )}
 
       {activeTab === 'irrigation' && (
-        <section id="panel-irrigation" role="tabpanel" aria-labelledby="tab-irrigation" className="card">
-          <h2>Recommandation d’Irrigation &amp; Alertes Intelligentes (Lot 4)</h2>
-          <p style={{ color: 'var(--text-secondary)' }}>
-            Calcul des besoins hydriques (mm / litres) et alertes sécheresse/maladie — disponible au Lot 4.
-          </p>
-        </section>
+        <div id="panel-irrigation" role="tabpanel" aria-labelledby="tab-irrigation" style={{ display: 'grid', gap: '1rem' }}>
+          <section className="card">
+            <h2>Optimisation de l’Irrigation</h2>
+            <form onSubmit={handleComputeIrrigation} style={{ display: 'grid', gap: '0.85rem', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+              <label>
+                Culture
+                <select value={cultureIrrig} onChange={(e) => setCultureIrrig(e.target.value)} className="input">
+                  {CROPS.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+              <label>
+                Humidité du sol (0–100 %)
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  value={humiditeSol}
+                  onChange={(e) => setHumiditeSol(e.target.value)}
+                  className="input"
+                  required
+                />
+              </label>
+              <label>
+                Superficie (m²)
+                <input
+                  type="number"
+                  min="1"
+                  value={superficieM2}
+                  onChange={(e) => setSuperficieM2(e.target.value)}
+                  className="input"
+                  required
+                />
+              </label>
+              <label>
+                Latitude
+                <input type="number" step="0.0001" value={latIrrig} onChange={(e) => setLatIrrig(e.target.value)} className="input" required />
+              </label>
+              <label>
+                Longitude
+                <input type="number" step="0.0001" value={lonIrrig} onChange={(e) => setLonIrrig(e.target.value)} className="input" required />
+              </label>
+              <div style={{ alignSelf: 'end' }}>
+                <button type="submit" className="btn btn-primary" disabled={submittingIrrig}>
+                  {submittingIrrig ? 'Calcul...' : 'Calculer le besoin en eau'}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          {latestPlan && (
+            <section className="card" aria-live="polite" style={{ display: 'grid', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+                <h3 style={{ margin: 0 }}>Plan d’irrigation — {latestPlan.culture}</h3>
+                {latestPlan.meteo_snapshot && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      padding: '0.25rem 0.65rem',
+                      borderRadius: 'var(--radius-pill)',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      background: latestPlan.meteo_snapshot.source === 'live' ? 'var(--color-info-bg)' : 'var(--color-warning-bg)',
+                      color: latestPlan.meteo_snapshot.source === 'live' ? 'var(--color-info)' : 'var(--color-warning)'
+                    }}
+                  >
+                    <CloudSun size={14} aria-hidden="true" />
+                    <span>Météo: {latestPlan.meteo_snapshot.source === 'live' ? 'Live' : 'Fallback'}</span>
+                  </span>
+                )}
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem' }}>
+                <div style={{ padding: '0.75rem', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)' }}>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Dose recommandée</div>
+                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--color-info)' }}>{latestPlan.besoin_mm} mm</div>
+                </div>
+                <div style={{ padding: '0.75rem', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)' }}>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Volume total</div>
+                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--color-primary)' }}>
+                    {latestPlan.volume_litres} L
+                  </div>
+                </div>
+                <div style={{ padding: '0.75rem', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)' }}>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Créneau conseillé</div>
+                  <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>{latestPlan.creneau_conseille}</div>
+                </div>
+              </div>
+
+              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{latestPlan.justification}</p>
+            </section>
+          )}
+
+          <section className="card">
+            <h3>Historique des plans d’irrigation ({irrigationPlans.length})</h3>
+            {irrigationPlans.length === 0 ? (
+              <p style={{ color: 'var(--text-secondary)' }}>Aucun plan d’irrigation enregistré.</p>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Culture</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Humidité sol</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Besoin (mm)</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Volume (L)</th>
+                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Créneau</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {irrigationPlans.map((p) => (
+                    <tr key={p.id}>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.culture}</td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.humidite_sol_pct}%</td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}><strong>{p.besoin_mm} mm</strong></td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.volume_litres} L</td>
+                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.creneau_conseille}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </div>
       )}
     </div>
   );

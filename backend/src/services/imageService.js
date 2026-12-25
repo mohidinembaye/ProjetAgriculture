@@ -86,6 +86,9 @@ export function createImageService({ minioAdapter, imageMetaStore }) {
     },
 
     async getImage({ bucket, objectKey, user }) {
+      if (bucket === 'diagnostics' && !user) {
+        throw new AppError(401, 'Authentification requise', 'UNAUTHORIZED');
+      }
       if (!ALLOWED_BUCKETS.has(bucket) || !/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(objectKey)) {
         throw new AppError(400, 'Référence image invalide', 'VALIDATION_ERROR');
       }

@@ -7,6 +7,7 @@ import { BoutiquePage } from './pages/BoutiquePage.jsx';
 import { AgentTerrainPage } from './pages/AgentTerrainPage.jsx';
 import { AdminPage } from './pages/AdminPage.jsx';
 import { IaDashboardPage } from './pages/IaDashboardPage.jsx';
+import { AlertesPage } from './pages/AlertesPage.jsx';
 
 function AppShell() {
   const { user, loading } = useAuth();
@@ -32,6 +33,8 @@ function AppShell() {
           <SignalementsPage onRequireAuth={() => setPage('auth')} />
         ) : activePage === 'ia' ? (
           <IaDashboardPage onRequireAuth={() => setPage('auth')} />
+        ) : activePage === 'alertes' ? (
+          <AlertesPage onRequireAuth={() => setPage('auth')} />
         ) : activePage === 'agent' ? (
           <AgentTerrainPage onRequireAuth={() => setPage('auth')} />
         ) : activePage === 'admin' ? (

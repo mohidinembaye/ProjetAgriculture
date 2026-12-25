@@ -1,6 +1,8 @@
 import { AppError } from '../utils/errors.js';
 import { validateCoordinates } from '../adapters/weatherAdapter.js';
 import { predictYield, SUPPORTED_CROPS } from '../ai/yieldPredictor.js';
+import { forecastPrice } from '../ai/priceForecaster.js';
+import { optimizeIrrigation } from '../ai/irrigationOptimizer.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -202,6 +204,107 @@ export function createIaService({
         throw new AppError(403, 'Accès interdit à ce diagnostic (isolation ABAC)', 'FORBIDDEN');
       }
       return diagnostic;
+    },
+
+    async forecastMarketPrice(input, user, { ipAddress = null } = {}) {
+      let historique = input?.historique_prix;
+      if ((historique === undefined || historique === null) && iaStore?.listHistoriquePrix && input?.culture) {
+        const dbSeries = await iaStore.listHistoriquePrix({
+          culture: String(input.culture).trim().toUpperCase(),
+          marche: input?.marche || null
+        });
+        if (dbSeries.length >= 2) {
+          historique = dbSeries;
+        }
+      }
+
+      const prevision = forecastPrice({
+        culture: input?.culture,
+        marche: input?.marche,
+        horizon_jours: input?.horizon_jours ?? 7,
+        historique_prix: historique,
+        seuil_vente_favorable: input?.seuil_vente_favorable
+      });
+
+      if (auditStore) {
+        await auditStore.record({
+          acteurId: user.id,
+          acteurRole: user.role,
+          action: 'PREVISION_PRIX_CONSULTED',
+          entiteType: 'PREVISION_PRIX',
+          entiteId: `${prevision.culture}:${prevision.marche}`,
+          resultat: 'SUCCES',
+          ipAddress,
+          details: {
+            tendance: prevision.tendance,
+            prix_projete_kg: prevision.prix_projete_kg,
+            vente_favorable: prevision.vente_favorable
+          }
+        });
+      }
+
+      return prevision;
+    },
+
+    async computeIrrigationPlan(input, user, { ipAddress = null } = {}) {
+      // Valider d'abord les bornes métier (culture, humidité, superficie) puis météo/coordonnées
+      const baseCheck = optimizeIrrigation({
+        culture: input?.culture,
+        humidite_sol_pct: input?.humidite_sol_pct,
+        superficie_m2: input?.superficie_m2 ?? 1000,
+        pluie_prevue_mm: 0,
+        temperature_max: 30
+      });
+
+      const { lat, lon } = validateCoordinates(input?.latitude ?? 14.7886, input?.longitude ?? -16.926);
+      const meteoSnapshot = await weatherAdapter.getWeather({ latitude: lat, longitude: lon });
+
+      const computed = optimizeIrrigation({
+        culture: baseCheck.culture,
+        humidite_sol_pct: baseCheck.humidite_sol_pct,
+        superficie_m2: baseCheck.superficie_m2,
+        pluie_prevue_mm: meteoSnapshot.pluie_24h_mm ?? 0,
+        temperature_max: meteoSnapshot.temp_max_c ?? meteoSnapshot.temp_moy_c ?? 30
+      });
+
+      const plan = await iaStore.createIrrigationPlan({
+        userId: user.id,
+        culture: computed.culture,
+        humiditeSolPct: computed.humidite_sol_pct,
+        superficieM2: computed.superficie_m2,
+        latitude: lat,
+        longitude: lon,
+        volumeMm: computed.besoin_mm,
+        creneauConseille: computed.creneau_conseille,
+        justification: computed.justification,
+        meteoSnapshot
+      });
+
+      if (auditStore) {
+        await auditStore.record({
+          acteurId: user.id,
+          acteurRole: user.role,
+          action: 'PLAN_IRRIGATION_CREATED',
+          entiteType: 'PLAN_IRRIGATION',
+          entiteId: plan.id,
+          resultat: 'SUCCES',
+          ipAddress,
+          details: {
+            culture: plan.culture,
+            besoin_mm: plan.besoin_mm,
+            volume_litres: plan.volume_litres
+          }
+        });
+      }
+
+      return plan;
+    },
+
+    async listIrrigationPlans(user) {
+      return iaStore.listIrrigationPlans({
+        userId: user.id,
+        isAdmin: user.role === 'ADMIN'
+      });
     }
   };
 }

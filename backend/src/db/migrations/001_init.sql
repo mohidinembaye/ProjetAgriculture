@@ -164,7 +164,7 @@ CREATE TABLE IF NOT EXISTS alertes (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id         UUID REFERENCES users(id) ON DELETE CASCADE,
     type_alerte     VARCHAR(40) NOT NULL CHECK (type_alerte IN ('SECHERESSE', 'MALADIE_ZONE', 'METEO_DANGEREUSE', 'PRIX_FAVORABLE', 'STOCK_BAS')),
-    severite        VARCHAR(20) NOT NULL CHECK (severite IN ('INFO', 'AVERTISSEMENT', 'CRITIQUE')),
+    severite        VARCHAR(20) NOT NULL CHECK (severite IN ('INFO', 'AVERTISSEMENT', 'HAUTE', 'CRITIQUE')),
     region          VARCHAR(120) NOT NULL,
     latitude        DOUBLE PRECISION CHECK (latitude BETWEEN -90 AND 90),
     longitude       DOUBLE PRECISION CHECK (longitude BETWEEN -180 AND 180),
