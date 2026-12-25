@@ -24,6 +24,23 @@ export function createUserStore(pool) {
         [email.toLowerCase(), passwordHash, nom, role, region, latitude, longitude]
       );
       return rows[0];
+    },
+
+    async listAll() {
+      const { rows } = await pool.query(
+        'SELECT id, email, nom, role, region, latitude, longitude, is_active, created_at, updated_at FROM users ORDER BY created_at DESC'
+      );
+      return rows;
+    },
+
+    async updateRole(id, role) {
+      const { rows } = await pool.query(
+        `UPDATE users SET role = $1, updated_at = NOW()
+         WHERE id = $2
+         RETURNING id, email, nom, role, region, latitude, longitude, is_active, created_at, updated_at`,
+        [role, id]
+      );
+      return rows[0] || null;
     }
   };
 }

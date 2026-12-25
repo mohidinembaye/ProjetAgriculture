@@ -11,13 +11,14 @@ export function createImageMetaStore(pool) {
     async findByKey(bucket, objectKey) {
       // Vérifie d'abord si l'image est rattachée à un produit EN_VENTE (public)
       const pubRes = await pool.query(
-        `SELECT est_en_vente, agent_id FROM produits_boutique
-         WHERE image_bucket = $1 AND image_object_key = $2 LIMIT 1`,
-        [bucket, objectKey]
+        `SELECT est_en_vente, agent_id, image_bucket FROM produits_boutique
+         WHERE image_object_key = $1 AND (image_bucket = $2 OR $2 = 'produits') LIMIT 1`,
+        [objectKey, bucket]
       );
       if (pubRes.rows[0]) {
         return {
           bucket,
+          actualBucket: pubRes.rows[0].image_bucket || bucket,
           objectKey,
           ownerId: pubRes.rows[0].agent_id,
           isPublic: Boolean(pubRes.rows[0].est_en_vente)

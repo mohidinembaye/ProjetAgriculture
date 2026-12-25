@@ -1,5 +1,5 @@
 import React from 'react';
-import { Leaf, LogIn, LogOut, Sprout } from 'lucide-react';
+import { Leaf, LogIn, LogOut, ShieldCheck, ShoppingBag, Sprout, Truck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { RoleBadge } from './StatusBadge.jsx';
 
@@ -7,7 +7,14 @@ export function Navbar({ activePage, onNavigate }) {
   const { user, logout } = useAuth();
 
   const navItems = [
+    { id: 'boutique', label: 'Boutique', icon: ShoppingBag },
     { id: 'signalements', label: 'Signalements', icon: Sprout },
+    ...(user && (user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN')
+      ? [{ id: 'agent', label: 'Agent & Stock', icon: Truck }]
+      : []),
+    ...(user && user.role === 'ADMIN'
+      ? [{ id: 'admin', label: 'Administration', icon: ShieldCheck }]
+      : []),
     ...(!user ? [{ id: 'auth', label: 'Connexion', icon: LogIn }] : [])
   ];
 

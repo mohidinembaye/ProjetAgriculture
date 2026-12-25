@@ -5,6 +5,10 @@ import { createUserStore } from './store/userStore.js';
 import { createSignalementStore } from './store/signalementStore.js';
 import { createAuditStore } from './store/auditStore.js';
 import { createImageMetaStore } from './store/imageMetaStore.js';
+import { createProduitStore } from './store/produitStore.js';
+import { createStockStore } from './store/stockStore.js';
+import { createCommandeStore } from './store/commandeStore.js';
+import { createConfigStore } from './store/configStore.js';
 import { createApp } from './app.js';
 
 const config = loadConfig();
@@ -15,7 +19,11 @@ const stores = {
   userStore: createUserStore(pool),
   signalementStore: createSignalementStore(pool),
   auditStore: createAuditStore(pool),
-  imageMetaStore: createImageMetaStore(pool)
+  imageMetaStore: createImageMetaStore(pool),
+  produitStore: createProduitStore(pool),
+  stockStore: createStockStore(pool),
+  commandeStore: createCommandeStore(pool),
+  configStore: createConfigStore(pool)
 };
 
 const app = createApp({
