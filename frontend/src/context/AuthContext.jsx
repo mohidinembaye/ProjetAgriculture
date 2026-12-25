@@ -1,0 +1,75 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { apiRequest } from '../services/apiClient.js';
+
+const AuthContext = createContext(null);
+const TOKEN_STORAGE_KEY = 'pa_jwt_token';
+
+export function AuthProvider({ children }) {
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_STORAGE_KEY));
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)));
+  const [enableDemoSeed, setEnableDemoSeed] = useState(false);
+
+  useEffect(() => {
+    apiRequest('/api/config/public')
+      .then((cfg) => setEnableDemoSeed(Boolean(cfg?.enableDemoSeed)))
+      .catch(() => setEnableDemoSeed(false));
+  }, []);
+
+  useEffect(() => {
+    if (!token) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    apiRequest('/api/auth/me', { token })
+      .then((res) => setUser(res.user))
+      .catch(() => {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        setToken(null);
+        setUser(null);
+      })
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  async function login(email, password) {
+    const res = await apiRequest('/api/auth/login', {
+      method: 'POST',
+      body: { email, password }
+    });
+    localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+    setToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }
+
+  async function register({ email, password, nom, region }) {
+    const res = await apiRequest('/api/auth/register', {
+      method: 'POST',
+      body: { email, password, nom, region, role: 'AGRICULTEUR' }
+    });
+    localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+    setToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }
+
+  function logout() {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    setToken(null);
+    setUser(null);
+  }
+
+  return (
+    <AuthContext.Provider value={{ user, token, loading, enableDemoSeed, login, register, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth doit être utilisé dans AuthProvider');
+  return ctx;
+}

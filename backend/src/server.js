@@ -1,0 +1,30 @@
+import { loadConfig } from './config/env.js';
+import { createPool, checkDbHealth } from './db/pool.js';
+import { createMinioAdapter } from './adapters/minioAdapter.js';
+import { createUserStore } from './store/userStore.js';
+import { createSignalementStore } from './store/signalementStore.js';
+import { createAuditStore } from './store/auditStore.js';
+import { createImageMetaStore } from './store/imageMetaStore.js';
+import { createApp } from './app.js';
+
+const config = loadConfig();
+const pool = createPool(config.dbUrl);
+const minioAdapter = await createMinioAdapter(config.minio);
+
+const stores = {
+  userStore: createUserStore(pool),
+  signalementStore: createSignalementStore(pool),
+  auditStore: createAuditStore(pool),
+  imageMetaStore: createImageMetaStore(pool)
+};
+
+const app = createApp({
+  config,
+  stores,
+  minioAdapter,
+  dbHealthCheck: () => checkDbHealth(pool)
+});
+
+app.listen(config.port, () => {
+  console.log(`ProjetAgricole API démarrée sur le port ${config.port}`);
+});
