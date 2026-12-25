@@ -3,7 +3,22 @@ import { AppError } from '../utils/errors.js';
 const DEFAULT_TIMEOUT_MS = 3000;
 const DEFAULT_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
+function isBlankOrBoolean(val) {
+  return (
+    val === null ||
+    val === undefined ||
+    typeof val === 'boolean' ||
+    (typeof val === 'string' && val.trim() === '')
+  );
+}
+
 export function validateCoordinates(latitude, longitude) {
+  if (isBlankOrBoolean(latitude)) {
+    throw new AppError(400, 'Latitude invalide (bornes [-90, 90])', 'INVALID_COORDINATES');
+  }
+  if (isBlankOrBoolean(longitude)) {
+    throw new AppError(400, 'Longitude invalide (bornes [-180, 180])', 'INVALID_COORDINATES');
+  }
   const lat = Number(latitude);
   const lon = Number(longitude);
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
@@ -26,7 +41,10 @@ function buildFallbackWeather(lat, lon, nowIso) {
     latitude: lat,
     longitude: lon,
     pluie_7j_mm: pluie7j,
+    pluie_24h_mm: Math.round((pluie7j / 7) * 10) / 10,
     temp_moy_c: tempMoy,
+    temp_max_c: Math.round((tempMoy + 3.5) * 10) / 10,
+    vent_kmh: 18,
     humidite_pct: 58,
     cached: false,
     fetched_at: nowIso
@@ -46,14 +64,19 @@ function parseOpenMeteoResponse(payload, lat, lon, nowIso) {
   }
 
   const pluie7j = Math.round(precipArr.reduce((acc, v) => acc + v, 0) * 10) / 10;
+  const pluie24h = Math.round((precipArr[precipArr.length - 1] ?? 0) * 10) / 10;
   const tempMoy = Math.round((tempArr.reduce((acc, v) => acc + v, 0) / tempArr.length) * 10) / 10;
+  const tempMax = Math.round((Math.max(...tempArr) + 2.5) * 10) / 10;
 
   return {
     source: 'live',
     latitude: lat,
     longitude: lon,
     pluie_7j_mm: pluie7j,
+    pluie_24h_mm: pluie24h,
     temp_moy_c: tempMoy,
+    temp_max_c: tempMax,
+    vent_kmh: 16,
     humidite_pct: 62,
     cached: false,
     fetched_at: nowIso

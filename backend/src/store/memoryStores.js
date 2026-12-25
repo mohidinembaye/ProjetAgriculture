@@ -31,6 +31,9 @@ export function createMemoryStores() {
   const audits = [];
   const predictions = new Map();
   const diagnostics = new Map();
+  const irrigationPlans = new Map();
+  const alertes = new Map();
+  const historiquePrix = [];
   const imageRecords = new Map(); // key: `${bucket}/${objectKey}`
   const seuils = new Map(
     DEFAULT_SEUILS.map((s) => [s.cle, { ...s, updated_by: null, updated_at: new Date().toISOString() }])
@@ -654,6 +657,131 @@ export function createMemoryStores() {
       async findDiagnosticById(id) {
         const d = diagnostics.get(id);
         return d ? { ...d } : null;
+      },
+
+      async listRecentDiagnostics({ fenetreJours = 7 } = {}) {
+        const cutoff = Date.now() - Number(fenetreJours) * 24 * 60 * 60 * 1000;
+        return Array.from(diagnostics.values())
+          .filter((d) => new Date(d.created_at).getTime() >= cutoff)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at))
+          .map((d) => ({ ...d }));
+      },
+
+      async createIrrigationPlan({
+        userId,
+        culture,
+        humiditeSolPct,
+        superficieM2 = 1000,
+        latitude,
+        longitude,
+        volumeMm,
+        creneauConseille,
+        justification,
+        meteoSnapshot
+      }) {
+        const id = crypto.randomUUID();
+        const record = {
+          id,
+          user_id: userId,
+          culture,
+          humidite_sol_pct: Number(humiditeSolPct),
+          superficie_m2: Number(superficieM2),
+          latitude: Number(latitude),
+          longitude: Number(longitude),
+          besoin_mm: Number(volumeMm),
+          volume_mm: Number(volumeMm),
+          volume_litres: Math.round(Number(volumeMm) * Number(superficieM2)),
+          creneau_conseille: creneauConseille,
+          justification,
+          meteo_snapshot: meteoSnapshot,
+          created_at: new Date().toISOString()
+        };
+        irrigationPlans.set(id, record);
+        return { ...record };
+      },
+
+      async listIrrigationPlans({ userId, isAdmin = false }) {
+        const list = Array.from(irrigationPlans.values()).filter((p) => isAdmin || p.user_id === userId);
+        return list.sort((a, b) => b.created_at.localeCompare(a.created_at)).map((p) => ({ ...p }));
+      },
+
+      async listHistoriquePrix({ culture, marche = null }) {
+        return historiquePrix
+          .filter(
+            (h) =>
+              h.culture.toUpperCase() === culture.toUpperCase() &&
+              (!marche || h.marche.toLowerCase() === marche.toLowerCase())
+          )
+          .map((h) => Number(h.prix_kg));
+      }
+    },
+
+    alerteStore: {
+      async create({
+        userId = null,
+        typeAlerte,
+        severite,
+        region,
+        latitude = null,
+        longitude = null,
+        rayonKm = 20,
+        titre,
+        message,
+        metadata = {}
+      }) {
+        const id = crypto.randomUUID();
+        const record = {
+          id,
+          user_id: userId,
+          type_alerte: typeAlerte,
+          severite,
+          region,
+          latitude: latitude !== null && latitude !== undefined ? Number(latitude) : null,
+          longitude: longitude !== null && longitude !== undefined ? Number(longitude) : null,
+          rayon_km: Number(rayonKm ?? 20),
+          titre,
+          message,
+          metadata: { ...metadata },
+          est_lue: false,
+          lue: false,
+          created_at: new Date().toISOString()
+        };
+        alertes.set(id, record);
+        return { ...record };
+      },
+
+      async listForUser({ userId, region = null, nonLues = false, typeAlerte = null, severite = null, isAdmin = false }) {
+        const severityOrder = { CRITIQUE: 1, HAUTE: 2, AVERTISSEMENT: 3, INFO: 4 };
+        return Array.from(alertes.values())
+          .filter((a) => {
+            if (!isAdmin) {
+              const isOwn = a.user_id === userId;
+              const isZone = a.user_id === null && (!region || a.region.toLowerCase() === region.toLowerCase());
+              if (!isOwn && !isZone) return false;
+            }
+            if (nonLues && a.est_lue) return false;
+            if (typeAlerte && a.type_alerte !== typeAlerte) return false;
+            if (severite && a.severite !== severite) return false;
+            return true;
+          })
+          .sort((a, b) => {
+            const diff = (severityOrder[a.severite] ?? 9) - (severityOrder[b.severite] ?? 9);
+            return diff !== 0 ? diff : b.created_at.localeCompare(a.created_at);
+          })
+          .map((a) => ({ ...a }));
+      },
+
+      async findById(id) {
+        const a = alertes.get(id);
+        return a ? { ...a } : null;
+      },
+
+      async markAsRead(id) {
+        const a = alertes.get(id);
+        if (!a) return null;
+        a.est_lue = true;
+        a.lue = true;
+        return { ...a };
       }
     }
   };

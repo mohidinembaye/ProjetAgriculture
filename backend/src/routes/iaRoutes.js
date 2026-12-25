@@ -92,5 +92,51 @@ export function createIaRouter({ iaService, authMiddleware }) {
     }
   );
 
+  router.post(
+    '/prix',
+    authMiddleware.requireAuth,
+    requireRole('AGRICULTEUR', 'AGENT_TERRAIN', 'ADMIN'),
+    async (req, res, next) => {
+      try {
+        const prevision = await iaService.forecastMarketPrice(req.body, req.user, {
+          ipAddress: req.ip
+        });
+        return res.status(200).json({ prevision });
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/irrigation',
+    authMiddleware.requireAuth,
+    requireRole('AGRICULTEUR', 'ADMIN'),
+    async (req, res, next) => {
+      try {
+        const plan = await iaService.computeIrrigationPlan(req.body, req.user, {
+          ipAddress: req.ip
+        });
+        return res.status(200).json({ plan });
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/irrigation',
+    authMiddleware.requireAuth,
+    requireRole('AGRICULTEUR', 'ADMIN'),
+    async (req, res, next) => {
+      try {
+        const plans = await iaService.listIrrigationPlans(req.user);
+        return res.status(200).json({ plans });
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
   return router;
 }

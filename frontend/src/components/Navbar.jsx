@@ -1,5 +1,5 @@
 import React from 'react';
-import { Brain, Leaf, LogIn, LogOut, ShieldCheck, ShoppingBag, Sprout, Truck } from 'lucide-react';
+import { Bell, Brain, Leaf, LogIn, LogOut, ShieldCheck, ShoppingBag, Sprout, Truck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { RoleBadge } from './StatusBadge.jsx';
 
@@ -9,7 +9,10 @@ export function Navbar({ activePage, onNavigate }) {
   const navItems = [
     { id: 'boutique', label: 'Boutique', icon: ShoppingBag },
     { id: 'signalements', label: 'Signalements', icon: Sprout },
-    ...(user && (user.role === 'AGRICULTEUR' || user.role === 'ADMIN')
+    ...(user
+      ? [{ id: 'alertes', label: 'Alertes', icon: Bell }]
+      : []),
+    ...(user && (user.role === 'AGRICULTEUR' || user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN')
       ? [{ id: 'ia', label: 'Suite IA', icon: Brain }]
       : []),
     ...(user && (user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN')

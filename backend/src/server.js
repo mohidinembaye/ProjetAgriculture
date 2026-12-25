@@ -10,6 +10,7 @@ import { createStockStore } from './store/stockStore.js';
 import { createCommandeStore } from './store/commandeStore.js';
 import { createConfigStore } from './store/configStore.js';
 import { createIaStore } from './store/iaStore.js';
+import { createAlerteStore } from './store/alerteStore.js';
 import { createApp } from './app.js';
 
 const config = loadConfig();
@@ -25,7 +26,8 @@ const stores = {
   stockStore: createStockStore(pool),
   commandeStore: createCommandeStore(pool),
   configStore: createConfigStore(pool),
-  iaStore: createIaStore(pool)
+  iaStore: createIaStore(pool),
+  alerteStore: createAlerteStore(pool)
 };
 
 const app = createApp({

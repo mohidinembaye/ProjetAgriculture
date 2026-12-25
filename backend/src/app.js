@@ -10,6 +10,7 @@ import { createStockService } from './services/stockService.js';
 import { createCommandeService } from './services/commandeService.js';
 import { createAdminService } from './services/adminService.js';
 import { createIaService } from './services/iaService.js';
+import { createAlerteService } from './services/alerteService.js';
 import { createWeatherAdapter } from './adapters/weatherAdapter.js';
 import { createDiseaseDetector } from './ai/diseaseDetector.js';
 import { createHealthRouter } from './routes/healthRoutes.js';
@@ -21,6 +22,7 @@ import { createStockRouter } from './routes/stockRoutes.js';
 import { createCommandeRouter } from './routes/commandeRoutes.js';
 import { createAdminRouter } from './routes/adminRoutes.js';
 import { createIaRouter } from './routes/iaRoutes.js';
+import { createAlerteRouter } from './routes/alerteRoutes.js';
 
 export function createApp({
   config,
@@ -91,6 +93,14 @@ export function createApp({
     auditStore: stores.auditStore
   });
 
+  const alerteService = createAlerteService({
+    alerteStore: stores.alerteStore,
+    configStore: stores.configStore,
+    weatherAdapter,
+    iaStore: stores.iaStore,
+    auditStore: stores.auditStore
+  });
+
   app.use('/api/health', createHealthRouter({ dbHealthCheck, minioAdapter }));
   app.use('/api/auth', createAuthRouter({ authService, authMiddleware }));
   app.use('/api/images', createImageRouter({ imageService, authMiddleware }));
@@ -100,6 +110,7 @@ export function createApp({
   app.use('/api/commandes', createCommandeRouter({ commandeService, authMiddleware }));
   app.use('/api/admin', createAdminRouter({ adminService, authMiddleware }));
   app.use('/api/ia', createIaRouter({ iaService, authMiddleware }));
+  app.use('/api/alertes', createAlerteRouter({ alerteService, authMiddleware }));
 
   // Endpoint public de configuration UI non-sensible (indique si mode démo actif)
   app.get('/api/config/public', (_req, res) => {
