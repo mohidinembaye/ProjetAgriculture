@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, FileLock2, Lock, Package, PlusCircle, ShieldOff, Truck, XCircle } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileLock2,
+  Lock,
+  Package,
+  PlusCircle,
+  ShieldOff,
+  Truck,
+  XCircle
+} from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
@@ -13,7 +23,12 @@ export function AgentTerrainPage({ onRequireAuth }) {
   const [mouvements, setMouvements] = useState([]);
   const [modal, setModal] = useState(null); // { type: 'collecter'|'rejeter'|'publier', sig }
   const [modalInput, setModalInput] = useState('');
-  const [ajustement, setAjustement] = useState({ produit_id: '', type_mouvement: 'AJUSTEMENT', quantite_delta: '', motif: '' });
+  const [ajustement, setAjustement] = useState({
+    produit_id: '',
+    type_mouvement: 'AJUSTEMENT',
+    quantite_delta: '',
+    motif: ''
+  });
   const [feedback, setFeedback] = useState(null);
 
   const isAllowed = user && (user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN');
@@ -42,9 +57,9 @@ export function AgentTerrainPage({ onRequireAuth }) {
 
   if (!user) {
     return (
-      <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+      <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <Lock size={20} color="var(--color-danger)" />
+          <Lock size={20} color="var(--error)" aria-hidden="true" />
           <span>Authentification requise pour accéder à la console Agent Terrain.</span>
         </div>
         <button type="button" className="btn btn-primary" onClick={onRequireAuth}>
@@ -56,11 +71,9 @@ export function AgentTerrainPage({ onRequireAuth }) {
 
   if (!isAllowed) {
     return (
-      <div className="card" role="alert" style={{ borderColor: 'var(--color-danger)', backgroundColor: 'var(--color-danger-bg)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontWeight: 700, color: 'var(--color-danger)' }}>
-          <ShieldOff size={20} />
-          <span>403 Forbidden — Accès réservé aux Agents Terrain et Administrateurs.</span>
-        </div>
+      <div className="alert-banner alert-403" role="alert" style={{ marginBottom: 0 }}>
+        <ShieldOff size={20} aria-hidden="true" />
+        <strong>403 Forbidden — Accès réservé aux Agents Terrain et Administrateurs.</strong>
       </div>
     );
   }
@@ -134,51 +147,44 @@ export function AgentTerrainPage({ onRequireAuth }) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
+      <header className="page-header" style={{ marginBottom: 0 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.6rem', color: 'var(--color-primary)' }}>
-            Console Agent Terrain &amp; Stock
-          </h1>
-          <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)' }}>
+          <h1 className="page-title">Console Agent Terrain &amp; Stock</h1>
+          <p className="page-subtitle">
             Collecte terrain, publication boutique et registre de stock immuable.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div className="tablist-pill" role="tablist" aria-label="Vues Agent Terrain">
           <button
             type="button"
-            className={`btn ${tab === 'file' ? 'btn-primary' : 'btn-secondary'}`}
+            role="tab"
+            aria-selected={tab === 'file'}
+            className={`tab-pill ${tab === 'file' ? 'active' : ''}`}
             onClick={() => setTab('file')}
           >
-            <Truck size={16} />
+            <Truck size={16} aria-hidden="true" />
             <span>File Signalements ({signalements.length})</span>
           </button>
           <button
             type="button"
-            className={`btn ${tab === 'stock' ? 'btn-primary' : 'btn-secondary'}`}
+            role="tab"
+            aria-selected={tab === 'stock'}
+            className={`tab-pill ${tab === 'stock' ? 'active' : ''}`}
             onClick={() => setTab('stock')}
           >
-            <Package size={16} />
+            <Package size={16} aria-hidden="true" />
             <span>Stock &amp; Mouvements</span>
           </button>
         </div>
       </header>
 
       {alertesSeuil.length > 0 && (
-        <div
-          role="status"
-          className="card"
-          style={{
-            borderLeft: '4px solid var(--color-warning)',
-            backgroundColor: 'var(--color-warning-bg)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.6rem'
-          }}
-        >
-          <AlertTriangle size={18} color="var(--color-warning)" />
+        <div role="status" className="alert-banner alert-warning" style={{ marginBottom: 0 }}>
+          <AlertTriangle size={18} aria-hidden="true" />
           <span>
-            <strong>Alerte seuil bas :</strong> {alertesSeuil.length} produit(s) ont un stock inférieur ou égal au seuil ({alertesSeuil.map((p) => `${p.titre}: ${p.stock_disponible}`).join(', ')}).
+            <strong>Alerte seuil bas :</strong> {alertesSeuil.length} produit(s) ont un stock inférieur ou égal au seuil (
+            {alertesSeuil.map((p) => `${p.titre}: ${p.stock_disponible}`).join(', ')}).
           </span>
         </div>
       )}
@@ -186,86 +192,82 @@ export function AgentTerrainPage({ onRequireAuth }) {
       {feedback && (
         <div
           role="alert"
-          className="card"
-          style={{
-            borderColor: feedback.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)',
-            backgroundColor: feedback.type === 'success' ? 'var(--color-success-bg)' : 'var(--color-danger-bg)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem'
-          }}
+          className={`alert-banner ${feedback.type === 'success' ? 'alert-success' : 'alert-400'}`}
+          style={{ marginBottom: 0 }}
         >
-          {feedback.type === 'success' ? <CheckCircle2 size={18} color="var(--color-success)" /> : <XCircle size={18} color="var(--color-danger)" />}
+          {feedback.type === 'success' ? <CheckCircle2 size={18} aria-hidden="true" /> : <XCircle size={18} aria-hidden="true" />}
           <span>{feedback.message}</span>
         </div>
       )}
 
       {tab === 'file' ? (
         <section className="card" aria-label="File des signalements">
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.92rem' }}>
+          <div className="data-table-wrap">
+            <table className="data-table">
               <thead>
-                <tr style={{ backgroundColor: 'var(--bg-subtle)', textAlign: 'left' }}>
-                  <th style={{ padding: '0.65rem' }}>Titre</th>
-                  <th style={{ padding: '0.65rem' }}>Région</th>
-                  <th style={{ padding: '0.65rem' }}>Quantité</th>
-                  <th style={{ padding: '0.65rem' }}>Statut</th>
-                  <th style={{ padding: '0.65rem' }}>Actions</th>
+                <tr>
+                  <th>Titre</th>
+                  <th>Région</th>
+                  <th>Quantité</th>
+                  <th>Statut</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {signalements.map((sig) => (
-                  <tr key={sig.id} style={{ borderBottom: '1px solid var(--border-default)' }}>
-                    <td style={{ padding: '0.65rem', fontWeight: 600 }}>{sig.titre}</td>
-                    <td style={{ padding: '0.65rem' }}>{sig.region}</td>
-                    <td style={{ padding: '0.65rem', fontVariantNumeric: 'tabular-nums' }}>
+                  <tr key={sig.id}>
+                    <td style={{ fontWeight: 700 }}>{sig.titre}</td>
+                    <td>{sig.region}</td>
+                    <td className="mono tabular-nums">
                       {sig.quantite_collectee ?? sig.quantite_estimee} {sig.unite}
                     </td>
-                    <td style={{ padding: '0.65rem' }}>
+                    <td>
                       <StatusBadge status={sig.statut} />
                     </td>
-                    <td style={{ padding: '0.65rem', display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                      {sig.statut === 'SIGNALE' && (
-                        <button type="button" className="btn btn-primary" onClick={() => handleAssigner(sig.id)}>
-                          Prendre en charge
-                        </button>
-                      )}
-                      {sig.statut === 'ASSIGNE' && (
-                        <>
+                    <td>
+                      <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        {sig.statut === 'SIGNALE' && (
+                          <button type="button" className="btn btn-primary" onClick={() => handleAssigner(sig.id)}>
+                            Prendre en charge
+                          </button>
+                        )}
+                        {sig.statut === 'ASSIGNE' && (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              onClick={() => {
+                                setModal({ type: 'collecter', sig });
+                                setModalInput(String(sig.quantite_estimee));
+                              }}
+                            >
+                              Collecter
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-danger-outline"
+                              onClick={() => {
+                                setModal({ type: 'rejeter', sig });
+                                setModalInput('');
+                              }}
+                            >
+                              Rejeter
+                            </button>
+                          </>
+                        )}
+                        {sig.statut === 'COLLECTE_STOCKEE' && (
                           <button
                             type="button"
                             className="btn btn-primary"
                             onClick={() => {
-                              setModal({ type: 'collecter', sig });
-                              setModalInput(String(sig.quantite_estimee));
+                              setModal({ type: 'publier', sig });
+                              setModalInput(String(sig.prix_souhaite || 500));
                             }}
                           >
-                            Collecter
+                            Publier le lot
                           </button>
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            onClick={() => {
-                              setModal({ type: 'rejeter', sig });
-                              setModalInput('');
-                            }}
-                          >
-                            Rejeter
-                          </button>
-                        </>
-                      )}
-                      {sig.statut === 'COLLECTE_STOCKEE' && (
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          onClick={() => {
-                            setModal({ type: 'publier', sig });
-                            setModalInput(String(sig.prix_souhaite || 500));
-                          }}
-                        >
-                          Publier en boutique
-                        </button>
-                      )}
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -276,16 +278,18 @@ export function AgentTerrainPage({ onRequireAuth }) {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <section className="card" aria-label="Ajustement compensatoire">
-            <h2 style={{ marginTop: 0, fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <PlusCircle size={18} />
+            <h2 style={{ marginTop: 0, fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <PlusCircle size={18} color="var(--primary)" aria-hidden="true" />
               <span>Écriture compensatoire (AJUSTEMENT / RETOUR)</span>
             </h2>
             <form
               onSubmit={handleAjustement}
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem', alignItems: 'end' }}
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.85rem', alignItems: 'end' }}
             >
               <div>
-                <label htmlFor="adj-prod">Produit</label>
+                <label htmlFor="adj-prod" className="field-label" style={{ display: 'block', marginBottom: '0.3rem' }}>
+                  Produit
+                </label>
                 <select
                   id="adj-prod"
                   required
@@ -301,7 +305,9 @@ export function AgentTerrainPage({ onRequireAuth }) {
                 </select>
               </div>
               <div>
-                <label htmlFor="adj-type">Type</label>
+                <label htmlFor="adj-type" className="field-label" style={{ display: 'block', marginBottom: '0.3rem' }}>
+                  Type
+                </label>
                 <select
                   id="adj-type"
                   value={ajustement.type_mouvement}
@@ -312,7 +318,9 @@ export function AgentTerrainPage({ onRequireAuth }) {
                 </select>
               </div>
               <div>
-                <label htmlFor="adj-delta">Delta (+/-)</label>
+                <label htmlFor="adj-delta" className="field-label" style={{ display: 'block', marginBottom: '0.3rem' }}>
+                  Delta (+/-)
+                </label>
                 <input
                   id="adj-delta"
                   type="number"
@@ -323,7 +331,9 @@ export function AgentTerrainPage({ onRequireAuth }) {
                 />
               </div>
               <div>
-                <label htmlFor="adj-motif">Motif obligatoire</label>
+                <label htmlFor="adj-motif" className="field-label" style={{ display: 'block', marginBottom: '0.3rem' }}>
+                  Motif obligatoire
+                </label>
                 <input
                   id="adj-motif"
                   type="text"
@@ -339,40 +349,42 @@ export function AgentTerrainPage({ onRequireAuth }) {
           </section>
 
           <section className="card" aria-label="Registre stock immuable">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Mouvements de stock</h2>
-              <span className="badge" style={{ backgroundColor: 'var(--bg-subtle)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Grand livre des mouvements de stock</h2>
+              <span className="badge mono" style={{ backgroundColor: 'var(--surface-container)', color: 'var(--on-surface-variant)' }}>
                 <FileLock2 size={14} aria-hidden="true" />
                 <span>Registre immuable (lecture seule)</span>
               </span>
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+            <div className="data-table-wrap">
+              <table className="data-table">
                 <thead>
-                  <tr style={{ backgroundColor: 'var(--bg-subtle)', textAlign: 'left' }}>
-                    <th style={{ padding: '0.55rem' }}>Date</th>
-                    <th style={{ padding: '0.55rem' }}>Produit</th>
-                    <th style={{ padding: '0.55rem' }}>Type</th>
-                    <th style={{ padding: '0.55rem' }}>Delta</th>
-                    <th style={{ padding: '0.55rem' }}>Avant → Après</th>
-                    <th style={{ padding: '0.55rem' }}>Motif</th>
+                  <tr>
+                    <th>Date</th>
+                    <th>Produit</th>
+                    <th>Type</th>
+                    <th>Delta</th>
+                    <th>Avant → Après</th>
+                    <th>Motif</th>
                   </tr>
                 </thead>
                 <tbody>
                   {mouvements.map((m) => (
-                    <tr key={m.id} style={{ borderBottom: '1px solid var(--border-default)' }}>
-                      <td style={{ padding: '0.55rem', fontFamily: 'var(--font-mono)' }}>
-                        {new Date(m.created_at).toLocaleString('fr-FR')}
+                    <tr key={m.id}>
+                      <td className="mono">{new Date(m.created_at).toLocaleString('fr-FR')}</td>
+                      <td style={{ fontWeight: 700 }}>{m.produit_titre || m.produit_id}</td>
+                      <td>
+                        <span className="badge mono" style={{ backgroundColor: 'var(--surface-container)' }}>
+                          {m.type_mouvement}
+                        </span>
                       </td>
-                      <td style={{ padding: '0.55rem', fontWeight: 600 }}>{m.produit_titre || m.produit_id}</td>
-                      <td style={{ padding: '0.55rem' }}>{m.type_mouvement}</td>
-                      <td style={{ padding: '0.55rem', fontVariantNumeric: 'tabular-nums' }}>
+                      <td className="mono tabular-nums">
                         {m.quantite_delta > 0 ? `+${m.quantite_delta}` : m.quantite_delta}
                       </td>
-                      <td style={{ padding: '0.55rem', fontVariantNumeric: 'tabular-nums' }}>
+                      <td className="mono tabular-nums">
                         {m.stock_avant} → {m.stock_apres}
                       </td>
-                      <td style={{ padding: '0.55rem' }}>{m.motif}</td>
+                      <td>{m.motif}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -389,7 +401,8 @@ export function AgentTerrainPage({ onRequireAuth }) {
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(0,0,0,0.45)',
+            backgroundColor: 'rgba(25, 28, 25, 0.55)',
+            backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -397,14 +410,18 @@ export function AgentTerrainPage({ onRequireAuth }) {
             zIndex: 50
           }}
         >
-          <form onSubmit={handleModalSubmit} className="card" style={{ width: '100%', maxWidth: '420px', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1.15rem' }}>
+          <form
+            onSubmit={handleModalSubmit}
+            className="card surface-enter"
+            style={{ width: '100%', maxWidth: '440px', display: 'flex', flexDirection: 'column', gap: '1rem' }}
+          >
+            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>
               {modal.type === 'collecter' && `Collecter : ${modal.sig.titre}`}
               {modal.type === 'rejeter' && `Rejeter : ${modal.sig.titre}`}
               {modal.type === 'publier' && `Publier : ${modal.sig.titre}`}
             </h2>
             <div>
-              <label htmlFor="modal-field">
+              <label htmlFor="modal-field" className="field-label" style={{ display: 'block', marginBottom: '0.35rem' }}>
                 {modal.type === 'collecter' && `Quantité réelle collectée (${modal.sig.unite})`}
                 {modal.type === 'rejeter' && 'Motif du rejet (obligatoire)'}
                 {modal.type === 'publier' && `Prix unitaire de vente (FCFA / ${modal.sig.unite})`}
@@ -418,7 +435,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
                 onChange={(e) => setModalInput(e.target.value)}
               />
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
               <button type="button" className="btn btn-secondary" onClick={() => setModal(null)}>
                 Annuler
               </button>

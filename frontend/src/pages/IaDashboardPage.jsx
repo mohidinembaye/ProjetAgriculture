@@ -99,9 +99,9 @@ export function IaDashboardPage({ onRequireAuth }) {
 
   if (!user) {
     return (
-      <section className="card">
-        <h2>Suite IA &amp; Aide à la Décision</h2>
-        <p style={{ color: 'var(--text-secondary)' }}>
+      <section className="card" style={{ maxWidth: '580px', margin: '1rem auto' }}>
+        <h2 style={{ marginTop: 0 }}>Suite IA &amp; Aide à la Décision</h2>
+        <p style={{ color: 'var(--on-surface-variant)' }}>
           Connectez-vous avec un compte Agriculteur pour accéder aux prédictions de rendement et diagnostics phytosanitaires.
         </p>
         <button type="button" className="btn btn-primary" onClick={onRequireAuth}>
@@ -114,11 +114,13 @@ export function IaDashboardPage({ onRequireAuth }) {
 
   if (user.role !== 'AGRICULTEUR' && user.role !== 'AGENT_TERRAIN' && user.role !== 'ADMIN') {
     return (
-      <section className="card" role="alert">
-        <h2>Accès restreint (RBAC)</h2>
-        <p style={{ color: 'var(--text-secondary)' }}>
-          La suite IA est réservée aux rôles AGRICULTEUR, AGENT_TERRAIN et ADMIN.
-        </p>
+      <section className="alert-banner alert-403" role="alert" style={{ marginBottom: 0 }}>
+        <div>
+          <strong>Accès restreint (RBAC)</strong>
+          <p style={{ margin: '0.25rem 0 0' }}>
+            La suite IA est réservée aux rôles AGRICULTEUR, AGENT_TERRAIN et ADMIN.
+          </p>
+        </div>
       </section>
     );
   }
@@ -262,16 +264,29 @@ export function IaDashboardPage({ onRequireAuth }) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <header>
-        <h1 style={{ margin: 0 }}>Suite IA &amp; Aide à la Décision</h1>
-        <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)' }}>
-          Prédiction des rendements ML (Open-Meteo résilient) &amp; diagnostic phytosanitaire par vision MinIO.
-        </p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
+      <header className="page-header" style={{ marginBottom: 0 }}>
+        <div>
+          <h1 className="page-title">Suite IA Agritech Sénégal</h1>
+          <p className="page-subtitle">
+            Prédiction des rendements ML (Open-Meteo résilient) &amp; diagnostic phytosanitaire par vision MinIO.
+          </p>
+        </div>
+        <span
+          className="badge mono"
+          style={{
+            backgroundColor: 'var(--secondary-container)',
+            color: 'var(--on-secondary-container)',
+            padding: '0.45rem 0.9rem'
+          }}
+        >
+          <CloudSun size={15} aria-hidden="true" />
+          <span>Modèles calibrés Sahel • Open-Meteo</span>
+        </span>
       </header>
 
       {errorBanner && (
-        <div className="alert alert-error" role="alert" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div className="alert-banner alert-400" role="alert" style={{ marginBottom: 0 }}>
           <AlertCircle size={18} aria-hidden="true" />
           <span>
             [{errorBanner.status}] {errorBanner.message}
@@ -279,11 +294,7 @@ export function IaDashboardPage({ onRequireAuth }) {
         </div>
       )}
 
-      <div
-        role="tablist"
-        aria-label="Modules IA Agricole"
-        style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', borderBottom: '1px solid var(--border-default)', paddingBottom: '0.5rem' }}
-      >
+      <div className="tablist-pill" role="tablist" aria-label="Modules IA Agricole" style={{ alignSelf: 'flex-start' }}>
         {TABS.filter((tab) => !isAgentOnly || tab.id === 'prix').map((tab) => {
           const Icon = tab.icon;
           const isSelected = activeTab === tab.id;
@@ -295,7 +306,7 @@ export function IaDashboardPage({ onRequireAuth }) {
               type="button"
               aria-selected={isSelected}
               aria-controls={`panel-${tab.id}`}
-              className={`btn ${isSelected ? 'btn-primary' : 'btn-secondary'}`}
+              className={`tab-pill ${isSelected ? 'active' : ''}`}
               onClick={() => setActiveTab(tab.id)}
             >
               <Icon size={16} aria-hidden="true" />
@@ -306,11 +317,11 @@ export function IaDashboardPage({ onRequireAuth }) {
       </div>
 
       {activeTab === 'rendements' && (
-        <div id="panel-rendements" role="tabpanel" aria-labelledby="tab-rendements" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div id="panel-rendements" role="tabpanel" aria-labelledby="tab-rendements" style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
           <section className="card">
-            <h2>Estimer le rendement d’une parcelle</h2>
-            <form onSubmit={handlePredictYield} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.9rem' }}>
-              <label className="form-field">
+            <h2 style={{ marginTop: 0, fontSize: '1.25rem' }}>Estimer le rendement d’une parcelle</h2>
+            <form onSubmit={handlePredictYield} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.9rem' }}>
+              <label className="form-field" style={{ marginBottom: 0 }}>
                 <span>Culture</span>
                 <select value={cultureYield} onChange={(e) => setCultureYield(e.target.value)}>
                   {CROPS.map((c) => (
@@ -319,7 +330,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                 </select>
               </label>
 
-              <label className="form-field">
+              <label className="form-field" style={{ marginBottom: 0 }}>
                 <span>Superficie (ha)</span>
                 <input
                   type="number"
@@ -331,45 +342,41 @@ export function IaDashboardPage({ onRequireAuth }) {
                 />
               </label>
 
-              <label className="form-field">
+              <label className="form-field" style={{ marginBottom: 0 }}>
                 <span>Région</span>
                 <input type="text" required value={regionYield} onChange={(e) => setRegionYield(e.target.value)} />
               </label>
 
-              <label className="form-field">
+              <label className="form-field" style={{ marginBottom: 0 }}>
                 <span>Latitude</span>
-                <input type="number" step="0.0001" required value={latYield} onChange={(e) => setLatYield(e.target.value)} />
+                <input type="number" step="0.0001" required value={latYield} onChange={(e) => setLatYield(e.target.value)} className="mono" />
               </label>
 
-              <label className="form-field">
+              <label className="form-field" style={{ marginBottom: 0 }}>
                 <span>Longitude</span>
-                <input type="number" step="0.0001" required value={lonYield} onChange={(e) => setLonYield(e.target.value)} />
+                <input type="number" step="0.0001" required value={lonYield} onChange={(e) => setLonYield(e.target.value)} className="mono" />
               </label>
 
               <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-                <button type="submit" className="btn btn-primary" disabled={submittingYield}>
+                <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={submittingYield}>
                   <Activity size={16} aria-hidden="true" />
-                  <span>{submittingYield ? 'Calcul en cours...' : 'Calculer la prédiction'}</span>
+                  <span>{submittingYield ? 'Calcul...' : 'Calculer la prédiction'}</span>
                 </button>
               </div>
             </form>
           </section>
 
           {latestPrediction && (
-            <section className="card" aria-live="polite">
+            <section className="card surface-enter" aria-live="polite">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                <h3 style={{ margin: 0 }}>Résultat : {latestPrediction.culture} ({latestPrediction.region})</h3>
+                <h3 style={{ margin: 0, fontSize: '1.15rem' }}>
+                  Résultat : {latestPrediction.culture} ({latestPrediction.region})
+                </h3>
                 <span
                   className="badge"
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.25rem 0.65rem',
-                    borderRadius: '999px',
-                    fontWeight: 700,
-                    background: latestPrediction.meteo_snapshot?.source === 'live' ? 'var(--color-success-bg, #dcfce7)' : 'var(--color-warning-bg, #fef3c7)',
-                    color: latestPrediction.meteo_snapshot?.source === 'live' ? '#166534' : '#92400e'
+                    background: latestPrediction.meteo_snapshot?.source === 'live' ? 'var(--success-container)' : 'var(--warning-container)',
+                    color: latestPrediction.meteo_snapshot?.source === 'live' ? 'var(--on-success-container)' : 'var(--on-warning-container)'
                   }}
                 >
                   <CloudSun size={14} aria-hidden="true" />
@@ -377,87 +384,91 @@ export function IaDashboardPage({ onRequireAuth }) {
                 </span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginTop: '1rem' }}>
+              <div className="kpi-grid" style={{ marginTop: '1rem' }}>
                 <div className="kpi-box">
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Rendement unitaire</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800 }}>{latestPrediction.rendement_unitaire_tha} t/ha</div>
+                  <div className="kpi-label">Rendement unitaire</div>
+                  <div className="kpi-value">{latestPrediction.rendement_unitaire_tha} t/ha</div>
                 </div>
                 <div className="kpi-box">
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Production estimée</div>
-                  <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--color-primary)' }}>{latestPrediction.rendement_estime_t} tonnes</div>
+                  <div className="kpi-label">Production estimée</div>
+                  <div className="kpi-value">{latestPrediction.rendement_estime_t} tonnes</div>
                 </div>
                 <div className="kpi-box">
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Intervalle de confiance</div>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>
+                  <div className="kpi-label">Intervalle de confiance</div>
+                  <div className="kpi-value mono" style={{ fontSize: '1.15rem', color: 'var(--on-surface)' }}>
                     [{latestPrediction.confiance_min_t} ; {latestPrediction.confiance_max_t}] t
                   </div>
                 </div>
               </div>
 
-              <table style={{ width: '100%', marginTop: '1rem', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Facteur</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Valeur</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Impact</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(latestPrediction.facteurs || []).map((f, idx) => (
-                    <tr key={idx}>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{f.nom}</td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{f.valeur}</td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{f.impact}</td>
+              <div className="data-table-wrap" style={{ marginTop: '1rem' }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Facteur</th>
+                      <th>Valeur</th>
+                      <th>Impact</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(latestPrediction.facteurs || []).map((f, idx) => (
+                      <tr key={idx}>
+                        <td style={{ fontWeight: 700 }}>{f.nom}</td>
+                        <td className="mono">{f.valeur}</td>
+                        <td>{f.impact}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           )}
 
           <section className="card">
-            <h3>Historique des prédictions ({predictions.length})</h3>
+            <h3 style={{ marginTop: 0 }}>Historique des prédictions ({predictions.length})</h3>
             {predictions.length === 0 ? (
-              <p style={{ color: 'var(--text-secondary)' }}>Aucune prédiction enregistrée pour le moment.</p>
+              <p style={{ color: 'var(--on-surface-variant)', marginBottom: 0 }}>
+                Aucune prédiction enregistrée pour le moment.
+              </p>
             ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Culture</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Région</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Surface</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Estimation</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Météo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {predictions.map((p) => (
-                    <tr key={p.id}>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.culture}</td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.region}</td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.superficie_ha} ha</td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>
-                        <strong>{p.rendement_estime_t} t</strong> [{p.confiance_min_t}–{p.confiance_max_t}]
-                      </td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>
-                        Météo: {p.meteo_snapshot?.source === 'live' ? 'Live' : 'Fallback'}
-                      </td>
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Culture</th>
+                      <th>Région</th>
+                      <th>Surface</th>
+                      <th>Estimation</th>
+                      <th>Météo</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {predictions.map((p) => (
+                      <tr key={p.id}>
+                        <td style={{ fontWeight: 700 }}>{p.culture}</td>
+                        <td>{p.region}</td>
+                        <td className="mono tabular-nums">{p.superficie_ha} ha</td>
+                        <td className="mono tabular-nums">
+                          <strong>{p.rendement_estime_t} t</strong> [{p.confiance_min_t}–{p.confiance_max_t}]
+                        </td>
+                        <td>Météo: {p.meteo_snapshot?.source === 'live' ? 'Live' : 'Fallback'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </div>
       )}
 
       {activeTab === 'maladies' && (
-        <div id="panel-maladies" role="tabpanel" aria-labelledby="tab-maladies" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div id="panel-maladies" role="tabpanel" aria-labelledby="tab-maladies" style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
           <section className="card">
-            <h2>Diagnostic phytosanitaire par photo MinIO</h2>
+            <h2 style={{ marginTop: 0, fontSize: '1.25rem' }}>Diagnostic phytosanitaire par photo MinIO</h2>
             <form onSubmit={handleDiagnoseDisease} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.9rem' }}>
-                <label className="form-field">
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.9rem' }}>
+                <label className="form-field" style={{ marginBottom: 0 }}>
                   <span>Culture observée</span>
                   <select value={cultureDisease} onChange={(e) => setCultureDisease(e.target.value)}>
                     {CROPS.map((c) => (
@@ -466,25 +477,37 @@ export function IaDashboardPage({ onRequireAuth }) {
                   </select>
                 </label>
 
-                <label className="form-field">
+                <label className="form-field" style={{ marginBottom: 0 }}>
                   <span>Région</span>
                   <input type="text" value={regionDisease} onChange={(e) => setRegionDisease(e.target.value)} />
                 </label>
 
-                <label className="form-field">
+                <label className="form-field" style={{ marginBottom: 0 }}>
                   <span>Photo de la feuille/plante (JPEG/PNG/WEBP ≤ 5 Mo)</span>
                   <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleDiseaseFileChange} />
                 </label>
               </div>
 
-              {previewUrl && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <img src={previewUrl} alt="Aperçu diagnostic" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 8 }} />
-                  <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-                    {uploading ? 'Téléversement sécurisé vers MinIO (bucket diagnostics)...' : `Clé MinIO : ${uploadedKey}`}
-                  </span>
-                </div>
-              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                <img
+                  src={previewUrl || '/images/disease_leaf_scan.jpg'}
+                  alt={previewUrl ? 'Aperçu diagnostic' : 'Exemple de scan phytosanitaire'}
+                  style={{
+                    width: 112,
+                    height: 84,
+                    objectFit: 'cover',
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--outline-variant)'
+                  }}
+                />
+                <span className="mono" style={{ fontSize: '0.84rem', color: 'var(--on-surface-variant)' }}>
+                  {uploading
+                    ? 'Téléversement sécurisé vers MinIO (bucket diagnostics)...'
+                    : uploadedKey
+                    ? `Clé MinIO : ${uploadedKey}`
+                    : 'Téléversez une photo nette de feuille pour lancer le diagnostic.'}
+                </span>
+              </div>
 
               <div>
                 <button type="submit" className="btn btn-primary" disabled={uploading || submittingDisease || !uploadedKey}>
@@ -496,14 +519,18 @@ export function IaDashboardPage({ onRequireAuth }) {
           </section>
 
           {latestDiagnostic && (
-            <section className="card" aria-live="polite">
-              <h3>Résultat du diagnostic : {latestDiagnostic.maladie_detectee}</h3>
-              <p>
-                Culture : <strong>{latestDiagnostic.culture}</strong> — Indice de confiance :{' '}
-                <strong>{Math.round(latestDiagnostic.score_confiance * 100)}%</strong>
+            <section className="card surface-enter" aria-live="polite">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <h3 style={{ margin: 0 }}>Résultat du diagnostic : {latestDiagnostic.maladie_detectee}</h3>
+                <span className="badge mono" style={{ backgroundColor: 'var(--warning-container)', color: 'var(--on-warning-container)' }}>
+                  Confiance : {Math.round(latestDiagnostic.score_confiance * 100)}%
+                </span>
+              </div>
+              <p style={{ marginTop: '0.5rem' }}>
+                Culture : <strong>{latestDiagnostic.culture}</strong>
               </p>
-              <h4>Recommandations phytosanitaires</h4>
-              <ul>
+              <h4 style={{ marginBottom: '0.4rem' }}>Recommandations phytosanitaires</h4>
+              <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>
                 {(latestDiagnostic.recommandations || []).map((rec, idx) => (
                   <li key={idx}>{rec}</li>
                 ))}
@@ -512,60 +539,64 @@ export function IaDashboardPage({ onRequireAuth }) {
           )}
 
           <section className="card">
-            <h3>Historique des diagnostics ({diagnostics.length})</h3>
+            <h3 style={{ marginTop: 0 }}>Historique des diagnostics ({diagnostics.length})</h3>
             {diagnostics.length === 0 ? (
-              <p style={{ color: 'var(--text-secondary)' }}>Aucun diagnostic enregistré pour le moment.</p>
+              <p style={{ color: 'var(--on-surface-variant)', marginBottom: 0 }}>
+                Aucun diagnostic enregistré pour le moment.
+              </p>
             ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Culture</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Maladie détectée</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Confiance</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Région</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {diagnostics.map((d) => (
-                    <tr key={d.id}>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{d.culture}</td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}><strong>{d.maladie_detectee}</strong></td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{Math.round(d.score_confiance * 100)}%</td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{d.region || '—'}</td>
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Culture</th>
+                      <th>Maladie détectée</th>
+                      <th>Confiance</th>
+                      <th>Région</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {diagnostics.map((d) => (
+                      <tr key={d.id}>
+                        <td>{d.culture}</td>
+                        <td style={{ fontWeight: 700 }}>{d.maladie_detectee}</td>
+                        <td className="mono tabular-nums">{Math.round(d.score_confiance * 100)}%</td>
+                        <td>{d.region || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </div>
       )}
 
       {activeTab === 'prix' && (
-        <div id="panel-prix" role="tabpanel" aria-labelledby="tab-prix" style={{ display: 'grid', gap: '1rem' }}>
+        <div id="panel-prix" role="tabpanel" aria-labelledby="tab-prix" style={{ display: 'grid', gap: '1.15rem' }}>
           <section className="card">
-            <h2>Prédiction des Prix des Marchés</h2>
-            <form onSubmit={handlePredictPrice} style={{ display: 'grid', gap: '0.85rem', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-              <label>
-                Culture
+            <h2 style={{ marginTop: 0, fontSize: '1.25rem' }}>Prédiction des Prix des Marchés</h2>
+            <form onSubmit={handlePredictPrice} style={{ display: 'grid', gap: '0.85rem', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))' }}>
+              <label className="form-field" style={{ marginBottom: 0 }}>
+                <span>Culture</span>
                 <select value={culturePrice} onChange={(e) => setCulturePrice(e.target.value)} className="input">
                   {CROPS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </label>
-              <label>
-                Marché
+              <label className="form-field" style={{ marginBottom: 0 }}>
+                <span>Marché</span>
                 <input type="text" value={marchePrice} onChange={(e) => setMarchePrice(e.target.value)} className="input" required />
               </label>
-              <label>
-                Horizon (jours, 1–90)
+              <label className="form-field" style={{ marginBottom: 0 }}>
+                <span>Horizon (jours, 1–90)</span>
                 <input type="number" min="1" max="90" value={horizonJours} onChange={(e) => setHorizonJours(e.target.value)} className="input" required />
               </label>
-              <label>
-                Seuil vente favorable (FCFA/kg)
+              <label className="form-field" style={{ marginBottom: 0 }}>
+                <span>Seuil vente favorable (FCFA/kg)</span>
                 <input type="number" min="1" value={seuilFavorable} onChange={(e) => setSeuilFavorable(e.target.value)} className="input" />
               </label>
               <div style={{ alignSelf: 'end' }}>
-                <button type="submit" className="btn btn-primary" disabled={submittingPrice}>
+                <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={submittingPrice}>
                   {submittingPrice ? 'Analyse...' : 'Analyser la tendance'}
                 </button>
               </div>
@@ -573,78 +604,59 @@ export function IaDashboardPage({ onRequireAuth }) {
           </section>
 
           {priceForecast && (
-            <section className="card" aria-live="polite" style={{ display: 'grid', gap: '1rem' }}>
+            <section className="card surface-enter" aria-live="polite" style={{ display: 'grid', gap: '1rem' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
                 <div>
                   <h3 style={{ margin: 0 }}>
                     {priceForecast.culture} — Marché de {priceForecast.marche}
                   </h3>
-                  <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)' }}>
-                    Prix actuel : <strong>{priceForecast.prix_actuel_kg} FCFA/kg</strong> → Projeté à J+{priceForecast.horizon_jours} :{' '}
-                    <strong style={{ fontSize: '1.1rem', color: 'var(--color-primary)' }}>
+                  <p style={{ margin: '0.25rem 0 0', color: 'var(--on-surface-variant)' }}>
+                    Prix actuel : <strong className="mono">{priceForecast.prix_actuel_kg} FCFA/kg</strong> → Projeté à J+{priceForecast.horizon_jours} :{' '}
+                    <strong className="mono" style={{ fontSize: '1.1rem', color: 'var(--primary)' }}>
                       {priceForecast.prix_projete_kg} FCFA/kg
                     </strong>
                   </p>
                 </div>
 
                 <span
+                  className="badge"
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.35rem 0.75rem',
-                    borderRadius: 'var(--radius-pill)',
-                    fontWeight: 700,
                     background:
                       priceForecast.tendance === 'HAUSSE'
-                        ? 'var(--color-success-bg)'
+                        ? 'var(--success-container)'
                         : priceForecast.tendance === 'BAISSE'
-                          ? 'var(--color-danger-bg)'
-                          : 'var(--bg-subtle)',
+                        ? 'var(--error-container)'
+                        : 'var(--surface-container)',
                     color:
                       priceForecast.tendance === 'HAUSSE'
-                        ? 'var(--color-success)'
+                        ? 'var(--on-success-container)'
                         : priceForecast.tendance === 'BAISSE'
-                          ? 'var(--color-danger)'
-                          : 'var(--text-primary)',
-                    border: '1px solid currentColor'
+                        ? 'var(--on-error-container)'
+                        : 'var(--on-surface)',
+                    borderColor: 'currentColor'
                   }}
                 >
                   {priceForecast.tendance === 'HAUSSE' ? (
-                    <ArrowUpRight size={16} aria-hidden="true" />
+                    <ArrowUpRight size={15} aria-hidden="true" />
                   ) : priceForecast.tendance === 'BAISSE' ? (
-                    <ArrowDownRight size={16} aria-hidden="true" />
+                    <ArrowDownRight size={15} aria-hidden="true" />
                   ) : (
-                    <ArrowRight size={16} aria-hidden="true" />
+                    <ArrowRight size={15} aria-hidden="true" />
                   )}
                   <span>Tendance : {priceForecast.tendance}</span>
                 </span>
               </div>
 
-              {priceForecast.vente_favorable && (
-                <div
-                  role="status"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.6rem',
-                    padding: '0.85rem 1rem',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'var(--color-success-bg)',
-                    color: 'var(--color-success)',
-                    borderLeft: '4px solid var(--color-success)'
-                  }}
-                >
+              {priceForecast.vente_favorable ? (
+                <div role="status" className="alert-banner alert-success" style={{ marginBottom: 0 }}>
                   <CheckCircle2 size={20} aria-hidden="true" />
                   <div>
                     <strong>Fenêtre de vente favorable</strong>
                     <div style={{ fontSize: '0.92rem' }}>{priceForecast.recommandation}</div>
                   </div>
                 </div>
-              )}
-
-              {!priceForecast.vente_favorable && (
-                <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{priceForecast.recommandation}</p>
+              ) : (
+                <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>{priceForecast.recommandation}</p>
               )}
 
               {Array.isArray(priceForecast.previsions) && priceForecast.previsions.length >= 2 && (() => {
@@ -653,9 +665,9 @@ export function IaDashboardPage({ onRequireAuth }) {
                 const minP = Math.min(...prices) - 10;
                 const maxP = Math.max(...prices) + 10;
                 const span = Math.max(1, maxP - minP);
-                const w = 480;
-                const h = 150;
-                const pad = 24;
+                const w = 540;
+                const h = 170;
+                const pad = 28;
                 const coords = pts.map((p, idx) => {
                   const x = pad + (idx / (pts.length - 1)) * (w - pad * 2);
                   const y = h - pad - ((p.prix_kg - minP) / span) * (h - pad * 2);
@@ -669,21 +681,30 @@ export function IaDashboardPage({ onRequireAuth }) {
                       viewBox={`0 0 ${w} ${h}`}
                       role="img"
                       aria-label={`Courbe de prévision de prix pour ${priceForecast.culture} à ${priceForecast.marche}`}
-                      style={{ width: '100%', maxWidth: '520px', height: 'auto', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)' }}
+                      style={{
+                        width: '100%',
+                        maxWidth: '600px',
+                        height: 'auto',
+                        background: 'var(--surface-container-low)',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--outline-variant)'
+                      }}
                     >
+                      <line x1={pad} y1={h - pad} x2={w - pad} y2={h - pad} stroke="var(--outline-variant)" strokeWidth="1" />
+                      <line x1={pad} y1={h / 2} x2={w - pad} y2={h / 2} stroke="var(--surface-container-highest)" strokeDasharray="4 4" strokeWidth="1" />
                       <polyline
                         fill="none"
-                        stroke="var(--color-primary)"
+                        stroke="var(--primary)"
                         strokeWidth="3"
                         points={polylinePoints}
                       />
                       {coords.map((c) => (
                         <g key={c.jour}>
-                          <circle cx={c.x} cy={c.y} r="4" fill="var(--color-accent)" />
-                          <text x={c.x} y={h - 6} textAnchor="middle" fontSize="10" fill="var(--text-secondary)">
+                          <circle cx={c.x} cy={c.y} r="4.5" fill="var(--accent)" />
+                          <text x={c.x} y={h - 8} textAnchor="middle" fontSize="10" fill="var(--on-surface-variant)">
                             {c.jour}
                           </text>
-                          <text x={c.x} y={c.y - 8} textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--text-primary)">
+                          <text x={c.x} y={c.y - 9} textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--on-surface)">
                             {c.prix_kg}
                           </text>
                         </g>
@@ -693,42 +714,44 @@ export function IaDashboardPage({ onRequireAuth }) {
                 );
               })()}
 
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Échéance</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Prix projeté (FCFA/kg)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(priceForecast.previsions || []).map((row) => (
-                    <tr key={row.jour}>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{row.jour}</td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>
-                        <strong>{row.prix_kg} FCFA</strong>
-                      </td>
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Échéance</th>
+                      <th>Prix projeté (FCFA/kg)</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(priceForecast.previsions || []).map((row) => (
+                      <tr key={row.jour}>
+                        <td className="mono">{row.jour}</td>
+                        <td className="mono tabular-nums">
+                          <strong>{row.prix_kg} FCFA</strong>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           )}
         </div>
       )}
 
       {activeTab === 'irrigation' && (
-        <div id="panel-irrigation" role="tabpanel" aria-labelledby="tab-irrigation" style={{ display: 'grid', gap: '1rem' }}>
+        <div id="panel-irrigation" role="tabpanel" aria-labelledby="tab-irrigation" style={{ display: 'grid', gap: '1.15rem' }}>
           <section className="card">
-            <h2>Optimisation de l’Irrigation</h2>
-            <form onSubmit={handleComputeIrrigation} style={{ display: 'grid', gap: '0.85rem', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-              <label>
-                Culture
+            <h2 style={{ marginTop: 0, fontSize: '1.25rem' }}>Optimisation de l’Irrigation</h2>
+            <form onSubmit={handleComputeIrrigation} style={{ display: 'grid', gap: '0.85rem', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))' }}>
+              <label className="form-field" style={{ marginBottom: 0 }}>
+                <span>Culture</span>
                 <select value={cultureIrrig} onChange={(e) => setCultureIrrig(e.target.value)} className="input">
                   {CROPS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </label>
-              <label>
-                Humidité du sol (0–100 %)
+              <label className="form-field" style={{ marginBottom: 0 }}>
+                <span>Humidité du sol (0–100 %)</span>
                 <input
                   type="number"
                   min="0"
@@ -740,8 +763,8 @@ export function IaDashboardPage({ onRequireAuth }) {
                   required
                 />
               </label>
-              <label>
-                Superficie (m²)
+              <label className="form-field" style={{ marginBottom: 0 }}>
+                <span>Superficie (m²)</span>
                 <input
                   type="number"
                   min="1"
@@ -751,16 +774,16 @@ export function IaDashboardPage({ onRequireAuth }) {
                   required
                 />
               </label>
-              <label>
-                Latitude
-                <input type="number" step="0.0001" value={latIrrig} onChange={(e) => setLatIrrig(e.target.value)} className="input" required />
+              <label className="form-field" style={{ marginBottom: 0 }}>
+                <span>Latitude</span>
+                <input type="number" step="0.0001" value={latIrrig} onChange={(e) => setLatIrrig(e.target.value)} className="input mono" required />
               </label>
-              <label>
-                Longitude
-                <input type="number" step="0.0001" value={lonIrrig} onChange={(e) => setLonIrrig(e.target.value)} className="input" required />
+              <label className="form-field" style={{ marginBottom: 0 }}>
+                <span>Longitude</span>
+                <input type="number" step="0.0001" value={lonIrrig} onChange={(e) => setLonIrrig(e.target.value)} className="input mono" required />
               </label>
               <div style={{ alignSelf: 'end' }}>
-                <button type="submit" className="btn btn-primary" disabled={submittingIrrig}>
+                <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={submittingIrrig}>
                   {submittingIrrig ? 'Calcul...' : 'Calculer le besoin en eau'}
                 </button>
               </div>
@@ -768,21 +791,15 @@ export function IaDashboardPage({ onRequireAuth }) {
           </section>
 
           {latestPlan && (
-            <section className="card" aria-live="polite" style={{ display: 'grid', gap: '0.75rem' }}>
+            <section className="card surface-enter" aria-live="polite" style={{ display: 'grid', gap: '0.9rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
                 <h3 style={{ margin: 0 }}>Plan d’irrigation — {latestPlan.culture}</h3>
                 {latestPlan.meteo_snapshot && (
                   <span
+                    className="badge"
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      padding: '0.25rem 0.65rem',
-                      borderRadius: 'var(--radius-pill)',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      background: latestPlan.meteo_snapshot.source === 'live' ? 'var(--color-info-bg)' : 'var(--color-warning-bg)',
-                      color: latestPlan.meteo_snapshot.source === 'live' ? 'var(--color-info)' : 'var(--color-warning)'
+                      background: latestPlan.meteo_snapshot.source === 'live' ? 'var(--color-info-bg)' : 'var(--warning-container)',
+                      color: latestPlan.meteo_snapshot.source === 'live' ? 'var(--color-info)' : 'var(--on-warning-container)'
                     }}
                   >
                     <CloudSun size={14} aria-hidden="true" />
@@ -791,54 +808,58 @@ export function IaDashboardPage({ onRequireAuth }) {
                 )}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem' }}>
-                <div style={{ padding: '0.75rem', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)' }}>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Dose recommandée</div>
-                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--color-info)' }}>{latestPlan.besoin_mm} mm</div>
+              <div className="kpi-grid">
+                <div className="kpi-box">
+                  <div className="kpi-label">Dose recommandée</div>
+                  <div className="kpi-value" style={{ color: 'var(--color-info)' }}>{latestPlan.besoin_mm} mm</div>
                 </div>
-                <div style={{ padding: '0.75rem', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)' }}>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Volume total</div>
-                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--color-primary)' }}>
-                    {latestPlan.volume_litres} L
+                <div className="kpi-box">
+                  <div className="kpi-label">Volume total</div>
+                  <div className="kpi-value">{latestPlan.volume_litres} L</div>
+                </div>
+                <div className="kpi-box">
+                  <div className="kpi-label">Créneau conseillé</div>
+                  <div className="kpi-value" style={{ fontSize: '1.15rem', color: 'var(--on-surface)' }}>
+                    {latestPlan.creneau_conseille}
                   </div>
-                </div>
-                <div style={{ padding: '0.75rem', background: 'var(--bg-subtle)', borderRadius: 'var(--radius-md)' }}>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Créneau conseillé</div>
-                  <div style={{ fontSize: '1.15rem', fontWeight: 700 }}>{latestPlan.creneau_conseille}</div>
                 </div>
               </div>
 
-              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{latestPlan.justification}</p>
+              <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>{latestPlan.justification}</p>
             </section>
           )}
 
           <section className="card">
-            <h3>Historique des plans d’irrigation ({irrigationPlans.length})</h3>
+            <h3 style={{ marginTop: 0 }}>Historique des plans d’irrigation ({irrigationPlans.length})</h3>
             {irrigationPlans.length === 0 ? (
-              <p style={{ color: 'var(--text-secondary)' }}>Aucun plan d’irrigation enregistré.</p>
+              <p style={{ color: 'var(--on-surface-variant)', marginBottom: 0 }}>
+                Aucun plan d’irrigation enregistré.
+              </p>
             ) : (
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Culture</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Humidité sol</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Besoin (mm)</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Volume (L)</th>
-                    <th style={{ textAlign: 'left', padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>Créneau</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {irrigationPlans.map((p) => (
-                    <tr key={p.id}>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.culture}</td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.humidite_sol_pct}%</td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}><strong>{p.besoin_mm} mm</strong></td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.volume_litres} L</td>
-                      <td style={{ padding: '0.5rem', borderBottom: '1px solid var(--border-default)' }}>{p.creneau_conseille}</td>
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Culture</th>
+                      <th>Humidité sol</th>
+                      <th>Besoin (mm)</th>
+                      <th>Volume (L)</th>
+                      <th>Créneau</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {irrigationPlans.map((p) => (
+                      <tr key={p.id}>
+                        <td style={{ fontWeight: 700 }}>{p.culture}</td>
+                        <td className="mono tabular-nums">{p.humidite_sol_pct}%</td>
+                        <td className="mono tabular-nums"><strong>{p.besoin_mm} mm</strong></td>
+                        <td className="mono tabular-nums">{p.volume_litres} L</td>
+                        <td>{p.creneau_conseille}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </div>

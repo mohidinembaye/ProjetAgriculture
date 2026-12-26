@@ -40,9 +40,9 @@ export function AdminPage({ onRequireAuth }) {
 
   if (!user) {
     return (
-      <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+      <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <Lock size={20} color="var(--color-danger)" />
+          <Lock size={20} color="var(--error)" aria-hidden="true" />
           <span>Authentification requise pour accéder à l&apos;administration.</span>
         </div>
         <button type="button" className="btn btn-primary" onClick={onRequireAuth}>
@@ -54,11 +54,9 @@ export function AdminPage({ onRequireAuth }) {
 
   if (!isAdmin) {
     return (
-      <div className="card" role="alert" style={{ borderColor: 'var(--color-danger)', backgroundColor: 'var(--color-danger-bg)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontWeight: 700, color: 'var(--color-danger)' }}>
-          <ShieldOff size={20} />
-          <span>403 Forbidden — Espace strictement réservé au rôle ADMIN.</span>
-        </div>
+      <div className="alert-banner alert-403" role="alert" style={{ marginBottom: 0 }}>
+        <ShieldOff size={20} aria-hidden="true" />
+        <strong>403 Forbidden — Espace strictement réservé au rôle ADMIN.</strong>
       </div>
     );
   }
@@ -94,39 +92,43 @@ export function AdminPage({ onRequireAuth }) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
+      <header className="page-header" style={{ marginBottom: 0 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.6rem', color: 'var(--color-primary)' }}>
-            Administration &amp; Audit
-          </h1>
-          <p style={{ margin: '0.25rem 0 0', color: 'var(--text-secondary)' }}>
+          <h1 className="page-title">Administration &amp; Audit</h1>
+          <p className="page-subtitle">
             Gestion des rôles, seuils Q06 et journal d&apos;audit immuable.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div className="tablist-pill" role="tablist" aria-label="Sections d'administration">
           <button
             type="button"
-            className={`btn ${tab === 'users' ? 'btn-primary' : 'btn-secondary'}`}
+            role="tab"
+            aria-selected={tab === 'users'}
+            className={`tab-pill ${tab === 'users' ? 'active' : ''}`}
             onClick={() => setTab('users')}
           >
-            <Users size={16} />
+            <Users size={16} aria-hidden="true" />
             <span>Utilisateurs ({users.length})</span>
           </button>
           <button
             type="button"
-            className={`btn ${tab === 'seuils' ? 'btn-primary' : 'btn-secondary'}`}
+            role="tab"
+            aria-selected={tab === 'seuils'}
+            className={`tab-pill ${tab === 'seuils' ? 'active' : ''}`}
             onClick={() => setTab('seuils')}
           >
-            <Sliders size={16} />
+            <Sliders size={16} aria-hidden="true" />
             <span>Seuils</span>
           </button>
           <button
             type="button"
-            className={`btn ${tab === 'audit' ? 'btn-primary' : 'btn-secondary'}`}
+            role="tab"
+            aria-selected={tab === 'audit'}
+            className={`tab-pill ${tab === 'audit' ? 'active' : ''}`}
             onClick={() => setTab('audit')}
           >
-            <ShieldCheck size={16} />
+            <ShieldCheck size={16} aria-hidden="true" />
             <span>Audit ({audits.length})</span>
           </button>
         </div>
@@ -135,37 +137,34 @@ export function AdminPage({ onRequireAuth }) {
       {feedback && (
         <div
           role="alert"
-          className="card"
-          style={{
-            borderColor: feedback.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)',
-            backgroundColor: feedback.type === 'success' ? 'var(--color-success-bg)' : 'var(--color-danger-bg)'
-          }}
+          className={`alert-banner ${feedback.type === 'success' ? 'alert-success' : 'alert-400'}`}
+          style={{ marginBottom: 0 }}
         >
-          {feedback.message}
+          <span>{feedback.message}</span>
         </div>
       )}
 
       {tab === 'users' && (
         <section className="card" aria-label="Utilisateurs et rôles">
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+          <div className="data-table-wrap">
+            <table className="data-table">
               <thead>
-                <tr style={{ backgroundColor: 'var(--bg-subtle)', textAlign: 'left' }}>
-                  <th style={{ padding: '0.6rem' }}>Nom</th>
-                  <th style={{ padding: '0.6rem' }}>Email</th>
-                  <th style={{ padding: '0.6rem' }}>Rôle actuel</th>
-                  <th style={{ padding: '0.6rem' }}>Modifier le rôle</th>
+                <tr>
+                  <th>Nom</th>
+                  <th>Email</th>
+                  <th>Rôle actuel</th>
+                  <th>Modifier le rôle</th>
                 </tr>
               </thead>
               <tbody>
                 {users.map((u) => (
-                  <tr key={u.id} style={{ borderBottom: '1px solid var(--border-default)' }}>
-                    <td style={{ padding: '0.6rem', fontWeight: 600 }}>{u.nom}</td>
-                    <td style={{ padding: '0.6rem' }}>{u.email}</td>
-                    <td style={{ padding: '0.6rem' }}>
+                  <tr key={u.id}>
+                    <td style={{ fontWeight: 700 }}>{u.nom}</td>
+                    <td className="mono">{u.email}</td>
+                    <td>
                       <RoleBadge role={u.role} />
                     </td>
-                    <td style={{ padding: '0.6rem' }}>
+                    <td>
                       <select
                         aria-label={`Rôle de ${u.nom}`}
                         value={u.role}
@@ -186,7 +185,7 @@ export function AdminPage({ onRequireAuth }) {
 
       {tab === 'seuils' && (
         <section className="card" aria-label="Configuration des seuils">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             {seuils.map((s) => (
               <div
                 key={s.cle}
@@ -196,13 +195,13 @@ export function AdminPage({ onRequireAuth }) {
                   alignItems: 'center',
                   flexWrap: 'wrap',
                   gap: '0.75rem',
-                  borderBottom: '1px solid var(--border-default)',
-                  paddingBottom: '0.6rem'
+                  borderBottom: '1px solid var(--surface-container-high)',
+                  paddingBottom: '0.75rem'
                 }}
               >
                 <div>
-                  <div style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{s.cle}</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{s.description}</div>
+                  <div className="mono" style={{ fontWeight: 700 }}>{s.cle}</div>
+                  <div style={{ fontSize: '0.86rem', color: 'var(--on-surface-variant)' }}>{s.description}</div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <input
@@ -211,9 +210,9 @@ export function AdminPage({ onRequireAuth }) {
                     aria-label={`Valeur pour ${s.cle}`}
                     value={seuilEdits[s.cle] ?? ''}
                     onChange={(e) => setSeuilEdits((prev) => ({ ...prev, [s.cle]: e.target.value }))}
-                    style={{ width: '100px' }}
+                    style={{ width: '110px' }}
                   />
-                  <span>{s.unite}</span>
+                  <span className="mono" style={{ fontSize: '0.84rem' }}>{s.unite}</span>
                   <button type="button" className="btn btn-primary" onClick={() => handleSaveSeuil(s.cle)}>
                     Enregistrer
                   </button>
@@ -226,34 +225,42 @@ export function AdminPage({ onRequireAuth }) {
 
       {tab === 'audit' && (
         <section className="card" aria-label="Journal d'audit immuable">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1.1rem' }}>Journal d&apos;audit sécurité &amp; opérations</h2>
-            <span className="badge" style={{ backgroundColor: 'var(--bg-subtle)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Journal d&apos;audit sécurité &amp; opérations</h2>
+            <span className="badge mono" style={{ backgroundColor: 'var(--surface-container)', color: 'var(--on-surface-variant)' }}>
               <FileLock2 size={14} aria-hidden="true" />
               <span>Registre immuable (lecture seule)</span>
             </span>
           </div>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+          <div className="data-table-wrap">
+            <table className="data-table">
               <thead>
-                <tr style={{ backgroundColor: 'var(--bg-subtle)', textAlign: 'left' }}>
-                  <th style={{ padding: '0.55rem' }}>Date</th>
-                  <th style={{ padding: '0.55rem' }}>Action</th>
-                  <th style={{ padding: '0.55rem' }}>Entité</th>
-                  <th style={{ padding: '0.55rem' }}>Rôle</th>
-                  <th style={{ padding: '0.55rem' }}>Résultat</th>
+                <tr>
+                  <th>Date</th>
+                  <th>Action</th>
+                  <th>Entité</th>
+                  <th>Rôle</th>
+                  <th>Résultat</th>
                 </tr>
               </thead>
               <tbody>
                 {audits.map((a) => (
-                  <tr key={a.id} style={{ borderBottom: '1px solid var(--border-default)' }}>
-                    <td style={{ padding: '0.55rem', fontFamily: 'var(--font-mono)' }}>
-                      {new Date(a.created_at).toLocaleString('fr-FR')}
+                  <tr key={a.id}>
+                    <td className="mono">{new Date(a.created_at).toLocaleString('fr-FR')}</td>
+                    <td className="mono" style={{ fontWeight: 700 }}>{a.action}</td>
+                    <td>{a.entite_type}</td>
+                    <td className="mono">{a.acteur_role || '-'}</td>
+                    <td>
+                      <span
+                        className="badge mono"
+                        style={{
+                          backgroundColor: a.resultat === 'SUCCES' ? 'var(--success-container)' : 'var(--surface-container)',
+                          color: a.resultat === 'SUCCES' ? 'var(--on-success-container)' : 'var(--on-surface-variant)'
+                        }}
+                      >
+                        {a.resultat}
+                      </span>
                     </td>
-                    <td style={{ padding: '0.55rem', fontWeight: 600, fontFamily: 'var(--font-mono)' }}>{a.action}</td>
-                    <td style={{ padding: '0.55rem' }}>{a.entite_type}</td>
-                    <td style={{ padding: '0.55rem' }}>{a.acteur_role || '-'}</td>
-                    <td style={{ padding: '0.55rem' }}>{a.resultat}</td>
                   </tr>
                 ))}
               </tbody>

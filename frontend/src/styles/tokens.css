@@ -1,31 +1,120 @@
 :root {
-  --bg-canvas: #FAF8F5;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #F1EDE4;
-  --color-primary: #1E5631;
-  --color-primary-hover: #153E23;
-  --color-primary-soft: #E6F2EA;
-  --color-accent: #B8501E;
-  --color-accent-soft: #FDF0E9;
-  --text-primary: #1C241E;
-  --text-secondary: #4E5B51;
-  --text-inverse: #FFFFFF;
-  --border-default: #D6D0C4;
-  --border-focus: #1E5631;
-  --color-success: #1F6E3D;
-  --color-success-bg: #E7F5EC;
-  --color-warning: #9A5B00;
-  --color-warning-bg: #FEF4E2;
-  --color-danger: #B42318;
-  --color-danger-bg: #FEECEB;
+  /* =========================================================
+     ProjetAgricole 2026 Design System Tokens (.stitch/DESIGN.md)
+     ========================================================= */
+
+  /* Brand & Accent */
+  --primary: #004526;
+  --on-primary: #FFFFFF;
+  --primary-container: #1B5E3A;
+  --on-primary-container: #92D5A8;
+  --secondary: #4B6452;
+  --on-secondary: #FFFFFF;
+  --secondary-container: #CBE7D0;
+  --on-secondary-container: #1E3526;
+  --tertiary: #662731;
+  --on-tertiary: #FFFFFF;
+  --tertiary-container: #823D47;
+  --on-tertiary-container: #FFB2BA;
+
+  --accent: #C86428;
+  --on-accent: #171717;
+  --accent-container: #FFEDE2;
+  --on-accent-container: #7A340C;
+
+  /* Semantic Status */
+  --success: #14532D;
+  --on-success: #FFFFFF;
+  --success-container: #DCFCE7;
+  --on-success-container: #14532D;
+
+  --warning: #92400E;
+  --on-warning: #FFFFFF;
+  --warning-container: #FEF3C7;
+  --on-warning-container: #78350F;
+
+  --error: #BA1A1A;
+  --on-error: #FFFFFF;
+  --error-container: #FFDAD6;
+  --on-error-container: #93000A;
+
+  /* Surfaces & Neutrals */
+  --background: #F8FAF4;
+  --on-background: #191C19;
+  --surface: #F8FAF4;
+  --surface-dim: #D8DBD5;
+  --surface-bright: #FFFFFF;
+  --surface-container-lowest: #FFFFFF;
+  --surface-container-low: #F2F4EF;
+  --surface-container: #ECEFE9;
+  --surface-container-high: #E6E9E3;
+  --surface-container-highest: #E1E3DE;
+  --on-surface: #191C19;
+  --surface-variant: #DCE5DB;
+  --on-surface-variant: #404942;
+  --outline: #707971;
+  --outline-variant: #C0C9BF;
+  --inverse-surface: #2E312E;
+  --inverse-on-surface: #EFF2EC;
+  --inverse-primary: #92D5A8;
+
+  /* Typography */
+  --font-headline: 'Volkhov', Georgia, serif;
+  --font-sans: 'Lato', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Spline Sans Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Spacing & Layout */
+  --gutter-xs: 4px;
+  --gutter-sm: 8px;
+  --gutter-md: 16px;
+  --gutter-lg: 24px;
+  --gutter-xl: 32px;
+  --section-gap: 48px;
+  --container-max: 1360px;
+
+  /* Shapes */
+  --radius-sm: 4px;
+  --radius-default: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 9999px;
+
+  /* Motion */
+  --duration-state-change: 150ms;
+  --duration-surface-enter: 280ms;
+  --duration-surface-exit: 180ms;
+  --duration-ambient-drift: 16000ms;
+  --ease-state-change: ease-out;
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Elevation & Focus */
+  --shadow-sm: 0 1px 2px rgba(25, 28, 25, 0.05);
+  --shadow-md: 0 6px 20px rgba(25, 28, 25, 0.08);
+  --shadow-lg: 0 14px 36px rgba(25, 28, 25, 0.12);
+  --touch-target: 44px;
+  --focus-ring: 0 0 0 3px rgba(0, 69, 38, 0.32);
+
+  /* Compatibility aliases for existing components */
+  --bg-canvas: var(--background);
+  --bg-surface: var(--surface-container-lowest);
+  --bg-subtle: var(--surface-container);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-container);
+  --color-primary-soft: var(--secondary-container);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-container);
+  --text-primary: var(--on-surface);
+  --text-secondary: var(--on-surface-variant);
+  --text-inverse: var(--on-primary);
+  --border-default: var(--outline-variant);
+  --border-focus: var(--primary);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-container);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-container);
+  --color-danger: var(--error);
+  --color-danger-bg: var(--error-container);
   --color-info: #175CD3;
   --color-info-bg: #EAF2FF;
-  --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-pill: 9999px;
-  --touch-target: 44px;
-  --focus-ring: 0 0 0 3px rgba(30, 86, 49, 0.35);
 }

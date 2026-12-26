@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, Lock, MapPin, ShieldOff, Upload, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Lock, MapPin, Satellite, ShieldOff, Upload } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/apiClient.js';
 import { StatusBadge } from '../components/StatusBadge.jsx';
@@ -130,12 +130,12 @@ export function SignalementsPage({ onRequireAuth }) {
 
   if (!user) {
     return (
-      <div className="card" style={{ maxWidth: '560px', margin: '1rem auto' }}>
-        <div className="alert-banner alert-401">
+      <div className="card" style={{ maxWidth: '580px', margin: '1rem auto' }}>
+        <div className="alert-banner alert-401" style={{ marginBottom: 0 }}>
           <Lock size={20} aria-hidden="true" />
           <div>
             <strong>Authentification requise (401)</strong>
-            <p style={{ margin: '0.25rem 0 0.75rem' }}>
+            <p style={{ margin: '0.25rem 0 0.85rem' }}>
               Connectez-vous en tant qu&apos;agriculteur pour créer et suivre vos signalements de récolte.
             </p>
             <button type="button" className="btn btn-primary" onClick={onRequireAuth}>
@@ -148,11 +148,33 @@ export function SignalementsPage({ onRequireAuth }) {
   }
 
   return (
-    <section aria-labelledby="sig-heading">
-      <h1 id="sig-heading" style={{ marginTop: 0 }}>Espace Signalements de Récolte</h1>
+    <section aria-labelledby="sig-heading" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      <header className="page-header" style={{ marginBottom: 0 }}>
+        <div>
+          <h1 id="sig-heading" className="page-title">Mes Signalements de Récolte</h1>
+          <p className="page-subtitle">
+            Déclarez un nouveau lot disponible sur parcelle et suivez sa progression jusqu&apos;à la mise en vente.
+          </p>
+        </div>
+        <span
+          className="badge"
+          style={{
+            backgroundColor: 'var(--success-container)',
+            color: 'var(--on-success-container)',
+            padding: '0.4rem 0.85rem'
+          }}
+        >
+          <Satellite size={14} aria-hidden="true" />
+          <span>GPS Précis • {region || 'Sénégal'}</span>
+        </span>
+      </header>
 
       {errorBanner && (
-        <div role="alert" className={`alert-banner alert-${errorBanner.status === 403 ? '403' : '400'}`}>
+        <div
+          role="alert"
+          className={`alert-banner alert-${errorBanner.status === 403 ? '403' : '400'}`}
+          style={{ marginBottom: 0 }}
+        >
           {errorBanner.status === 403 ? <ShieldOff size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
           <div>
             <strong>Erreur {errorBanner.status}</strong> : {errorBanner.message}
@@ -161,22 +183,28 @@ export function SignalementsPage({ onRequireAuth }) {
       )}
 
       {successMsg && (
-        <div role="status" className="alert-banner" style={{ background: 'var(--color-success-bg)', color: 'var(--color-success)', borderColor: 'var(--color-success)' }}>
+        <div role="status" className="alert-banner alert-success" style={{ marginBottom: 0 }}>
           <CheckCircle2 size={20} aria-hidden="true" />
           <span>{successMsg}</span>
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '1.25rem' }}>
-        <form className="card" onSubmit={handleSubmit}>
-          <h2 style={{ marginTop: 0, fontSize: '1.15rem' }}>Nouveau signalement géolocalisé</h2>
+      <div className="bento-grid">
+        <form className="card bento-7" onSubmit={handleSubmit}>
+          <h2 style={{ marginTop: 0, fontSize: '1.3rem' }}>Nouveau signalement terrain</h2>
 
           <div className="field">
             <label htmlFor="sig-titre">Produit / Titre</label>
-            <input id="sig-titre" required value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="Mangues Kent" />
+            <input
+              id="sig-titre"
+              required
+              value={titre}
+              onChange={(e) => setTitre(e.target.value)}
+              placeholder="Mangues Kent"
+            />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
             <div className="field">
               <label htmlFor="sig-cat">Catégorie</label>
               <select id="sig-cat" value={categorie} onChange={(e) => setCategorie(e.target.value)}>
@@ -192,79 +220,164 @@ export function SignalementsPage({ onRequireAuth }) {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
             <div className="field">
               <label htmlFor="sig-qte">Quantité estimée (kg)</label>
-              <input id="sig-qte" type="number" min="1" step="0.1" required value={quantite} onChange={(e) => setQuantite(e.target.value)} className="tabular-nums" />
+              <input
+                id="sig-qte"
+                type="number"
+                min="1"
+                step="0.1"
+                required
+                value={quantite}
+                onChange={(e) => setQuantite(e.target.value)}
+                className="tabular-nums"
+              />
             </div>
             <div className="field">
               <label htmlFor="sig-prix">Prix souhaité (FCFA/kg)</label>
-              <input id="sig-prix" type="number" min="0" step="1" required value={prixSouhaite} onChange={(e) => setPrixSouhaite(e.target.value)} className="tabular-nums" />
+              <input
+                id="sig-prix"
+                type="number"
+                min="0"
+                step="1"
+                required
+                value={prixSouhaite}
+                onChange={(e) => setPrixSouhaite(e.target.value)}
+                className="tabular-nums"
+              />
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
             <div className="field">
               <label htmlFor="sig-lat">Latitude</label>
-              <input id="sig-lat" type="number" step="any" min="-90" max="90" required value={latitude} onChange={(e) => setLatitude(e.target.value)} className="mono" />
+              <input
+                id="sig-lat"
+                type="number"
+                step="any"
+                min="-90"
+                max="90"
+                required
+                value={latitude}
+                onChange={(e) => setLatitude(e.target.value)}
+                className="mono"
+              />
             </div>
             <div className="field">
               <label htmlFor="sig-lon">Longitude</label>
-              <input id="sig-lon" type="number" step="any" min="-180" max="180" required value={longitude} onChange={(e) => setLongitude(e.target.value)} className="mono" />
+              <input
+                id="sig-lon"
+                type="number"
+                step="any"
+                min="-180"
+                max="180"
+                required
+                value={longitude}
+                onChange={(e) => setLongitude(e.target.value)}
+                className="mono"
+              />
             </div>
           </div>
 
-          <button type="button" className="btn btn-secondary" onClick={handleGeolocate} style={{ marginBottom: '1rem', width: '100%' }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleGeolocate}
+            style={{ marginBottom: '1rem', width: '100%' }}
+          >
             <MapPin size={16} aria-hidden="true" />
             <span>Utiliser ma position GPS</span>
           </button>
 
           <div className="field">
             <label htmlFor="sig-photo">Photo récolte (JPEG/PNG/WEBP, max 5 Mo)</label>
-            <input id="sig-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} />
+            <input
+              id="sig-photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleFileChange}
+            />
             {uploading && <small>Envoi sécurisé vers MinIO...</small>}
             {uploadedKey && (
-              <small className="mono" style={{ color: 'var(--color-success)' }}>
+              <small className="mono" style={{ color: 'var(--success)' }}>
                 Image stockée : {uploadedKey}
               </small>
             )}
-            {previewUrl && (
-              <img src={previewUrl} alt="Aperçu récolte" style={{ marginTop: '0.5rem', maxHeight: '140px', borderRadius: 'var(--radius-sm)', objectFit: 'cover' }} />
-            )}
+            <div style={{ marginTop: '0.6rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <img
+                src={previewUrl || '/images/signalement_parcel_photo.jpg'}
+                alt={previewUrl ? 'Aperçu récolte' : 'Exemple de photo de parcelle'}
+                style={{
+                  width: '120px',
+                  height: '80px',
+                  borderRadius: 'var(--radius-md)',
+                  objectFit: 'cover',
+                  border: '1px solid var(--outline-variant)'
+                }}
+              />
+              <span style={{ fontSize: '0.82rem', color: 'var(--on-surface-variant)' }}>
+                {previewUrl
+                  ? 'Aperçu de votre lot prêt pour inspection.'
+                  : 'Ajoutez une photo claire du lot sur parcelle pour accélérer la collecte.'}
+              </span>
+            </div>
           </div>
 
-          <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={submitting || uploading}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            style={{ width: '100%' }}
+            disabled={submitting || uploading}
+          >
             <Upload size={16} aria-hidden="true" />
-            <span>{submitting ? 'Enregistrement...' : 'Envoyer le signalement'}</span>
+            <span>{submitting ? 'Enregistrement...' : 'Soumettre le signalement'}</span>
           </button>
         </form>
 
-        <div className="card">
-          <h2 style={{ marginTop: 0, fontSize: '1.15rem' }}>Mes signalements (Isolation ABAC)</h2>
+        <div className="card bento-5">
+          <h2 style={{ marginTop: 0, fontSize: '1.3rem' }}>Mes signalements (Isolation ABAC)</h2>
           {loadingList ? (
-            <p>Chargement...</p>
+            <p style={{ color: 'var(--on-surface-variant)' }}>Chargement...</p>
           ) : signalements.length === 0 ? (
-            <p style={{ color: 'var(--text-secondary)' }}>Aucun signalement enregistré pour votre compte.</p>
+            <p style={{ color: 'var(--on-surface-variant)' }}>
+              Aucun signalement enregistré pour votre compte.
+            </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               {signalements.map((sig) => {
                 const stepIdx = STEPS.indexOf(sig.statut);
                 return (
-                  <article key={sig.id} style={{ border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)', padding: '0.9rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <strong>{sig.titre}</strong>
+                  <article
+                    key={sig.id}
+                    className="bento-card"
+                    style={{ padding: '1rem', backgroundColor: 'var(--surface-container-low)' }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        flexWrap: 'wrap'
+                      }}
+                    >
+                      <strong style={{ fontSize: '1.02rem' }}>{sig.titre}</strong>
                       <StatusBadge status={sig.statut} />
                     </div>
-                    <div style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
-                      <span className="tabular-nums">{sig.quantite_estimee} {sig.unite || 'kg'}</span> •{' '}
+                    <div style={{ fontSize: '0.88rem', color: 'var(--on-surface-variant)', marginTop: '0.4rem' }}>
+                      <span className="tabular-nums">
+                        {sig.quantite_estimee} {sig.unite || 'kg'}
+                      </span>{' '}
+                      •{' '}
                       <span className="tabular-nums">{sig.prix_souhaite} FCFA</span> • {sig.region}
                     </div>
-                    <div className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                    <div className="mono" style={{ fontSize: '0.76rem', color: 'var(--on-surface-variant)', marginTop: '0.25rem' }}>
                       GPS: {sig.latitude}, {sig.longitude}
                     </div>
 
                     {sig.statut === 'REJETE' ? (
-                      <div className="alert-banner alert-400" style={{ marginTop: '0.6rem', marginBottom: 0 }}>
+                      <div className="alert-banner alert-400" style={{ marginTop: '0.7rem', marginBottom: 0 }}>
                         <span>Motif de rejet : {sig.motif_rejet || 'Non précisé'}</span>
                       </div>
                     ) : (

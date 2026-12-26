@@ -3,38 +3,38 @@ import { CheckCircle2, Clock, PackageCheck, Sprout, XCircle, Shield } from 'luci
 
 const STATUS_CONFIG = {
   SIGNALE: {
-    label: 'Signalé',
+    label: 'SIGNALE',
     color: 'var(--color-info)',
     bg: 'var(--color-info-bg)',
-    border: 'var(--color-info)',
+    border: 'rgba(23, 92, 211, 0.35)',
     Icon: Clock
   },
   ASSIGNE: {
-    label: 'Assigné',
-    color: 'var(--color-warning)',
-    bg: 'var(--color-warning-bg)',
-    border: 'var(--color-warning)',
+    label: 'ASSIGNE',
+    color: 'var(--on-warning-container)',
+    bg: 'var(--warning-container)',
+    border: 'rgba(146, 64, 14, 0.35)',
     Icon: Sprout
   },
   COLLECTE_STOCKEE: {
-    label: 'Collecté & stocké',
-    color: 'var(--color-success)',
-    bg: 'var(--color-success-bg)',
-    border: 'var(--color-success)',
+    label: 'COLLECTE_STOCKEE',
+    color: 'var(--on-secondary-container)',
+    bg: 'var(--secondary-container)',
+    border: 'rgba(20, 83, 45, 0.3)',
     Icon: PackageCheck
   },
   EN_VENTE: {
-    label: 'En vente',
-    color: 'var(--color-primary)',
-    bg: 'var(--color-primary-soft)',
-    border: 'var(--color-primary)',
+    label: 'EN_VENTE',
+    color: 'var(--on-success-container)',
+    bg: 'var(--success-container)',
+    border: 'rgba(20, 83, 45, 0.45)',
     Icon: CheckCircle2
   },
   REJETE: {
-    label: 'Rejeté',
-    color: 'var(--color-danger)',
-    bg: 'var(--color-danger-bg)',
-    border: 'var(--color-danger)',
+    label: 'REJETE',
+    color: 'var(--on-error-container)',
+    bg: 'var(--error-container)',
+    border: 'rgba(186, 26, 26, 0.35)',
     Icon: XCircle
   }
 };
@@ -44,7 +44,7 @@ export function StatusBadge({ status }) {
   const { Icon } = cfg;
   return (
     <span
-      className="badge"
+      className="badge mono"
       style={{
         color: cfg.color,
         backgroundColor: cfg.bg,
@@ -52,25 +52,32 @@ export function StatusBadge({ status }) {
         borderWidth: status === 'EN_VENTE' ? '1.5px' : '1px'
       }}
     >
-      <Icon size={14} aria-hidden="true" />
+      <Icon size={13} aria-hidden="true" />
       <span>{cfg.label}</span>
     </span>
   );
 }
 
 const ROLE_STYLES = {
-  VISITEUR: { color: '#4E5B51', bg: '#F1EDE4' },
-  AGRICULTEUR: { color: '#1E5631', bg: '#E6F2EA' },
-  AGENT_TERRAIN: { color: '#9A5B00', bg: '#FEF4E2' },
-  ADMIN: { color: '#6941C6', bg: '#F4F3FF' }
+  VISITEUR: { color: 'var(--on-surface-variant)', bg: 'var(--surface-container)', border: 'var(--outline-variant)' },
+  AGRICULTEUR: { color: 'var(--on-success-container)', bg: 'var(--success-container)', border: 'rgba(20, 83, 45, 0.3)' },
+  AGENT_TERRAIN: { color: 'var(--on-warning-container)', bg: 'var(--warning-container)', border: 'rgba(146, 64, 14, 0.3)' },
+  ADMIN: { color: 'var(--on-accent-container)', bg: 'var(--accent-container)', border: 'rgba(200, 100, 40, 0.35)' }
 };
 
 export function RoleBadge({ role }) {
   const current = role || 'VISITEUR';
   const style = ROLE_STYLES[current] || ROLE_STYLES.VISITEUR;
   return (
-    <span className="badge" style={{ color: style.color, backgroundColor: style.bg, borderColor: style.color }}>
-      <Shield size={13} aria-hidden="true" />
+    <span
+      className="badge mono"
+      style={{
+        color: style.color,
+        backgroundColor: style.bg,
+        borderColor: style.border
+      }}
+    >
+      <Shield size={12} aria-hidden="true" />
       <span>{current}</span>
     </span>
   );
