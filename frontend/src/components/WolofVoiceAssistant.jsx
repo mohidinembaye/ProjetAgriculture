@@ -355,9 +355,10 @@ function AssistantCore({ embedded = false, onClose = null }) {
   const [showVoiceSettings, setShowVoiceSettings] = useState(false);
   const [availableVoices, setAvailableVoices] = useState([]);
   const [selectedVoiceUri, setSelectedVoiceUri] = useState('');
-  const [speechRate, setSpeechRate] = useState(0.95);
+  const [speechRate, setSpeechRate] = useState(1.0);
   const [autoSpeak, setAutoSpeak] = useState(true);
-  const [voiceMode, setVoiceMode] = useState('both'); // 'both' | 'wolof' | 'fr'
+  const [voiceMode, setVoiceMode] = useState('fr'); // 'fr' (ultra-clair) | 'both' | 'wolof'
+  const [ttsLoadingId, setTtsLoadingId] = useState(null);
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
@@ -374,6 +375,8 @@ function AssistantCore({ embedded = false, onClose = null }) {
   const timerRef = useRef(null);
   const listRef = useRef(null);
   const speechQueueRef = useRef({ activeId: null, cancelled: false });
+  const ttsAudioRef = useRef(null);
+  const ttsBlobUrlRef = useRef(null);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.speechSynthesis) return undefined;
@@ -553,9 +556,23 @@ function AssistantCore({ embedded = false, onClose = null }) {
   function stopSpeaking() {
     speechQueueRef.current.cancelled = true;
     speechQueueRef.current.activeId = null;
+    if (ttsAudioRef.current) {
+      try {
+        ttsAudioRef.current.pause();
+        ttsAudioRef.current.currentTime = 0;
+      } catch {}
+      ttsAudioRef.current = null;
+    }
+    if (ttsBlobUrlRef.current) {
+      try {
+        URL.revokeObjectURL(ttsBlobUrlRef.current);
+      } catch {}
+      ttsBlobUrlRef.current = null;
+    }
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
+    setTtsLoadingId(null);
     setSpeakingId(null);
     setSpeechPaused(false);
   }
@@ -569,14 +586,12 @@ function AssistantCore({ embedded = false, onClose = null }) {
     return msg.texte_vocal || msg.reponse_wolof || msg.reponse_fr;
   }
 
-  function speakMessage(msg) {
+  function fallbackBrowserSpeak(msg, cleanedText) {
     if (typeof window === 'undefined' || !window.speechSynthesis) {
-      toast.info('Synthèse vocale indisponible sur ce navigateur.');
+      toast.info('Synthèse vocale indisponible.');
       return;
     }
-
-    stopSpeaking();
-    const chunks = splitSpeechChunks(buildMessageSpeechText(msg));
+    const chunks = splitSpeechChunks(cleanedText);
     if (chunks.length === 0) return;
 
     const chosenVoice =
@@ -601,8 +616,7 @@ function AssistantCore({ embedded = false, onClose = null }) {
         utterance.lang = 'fr-FR';
       }
       utterance.rate = speechRate;
-      utterance.pitch = 1.02;
-      utterance.volume = 1;
+      utterance.pitch = 1.0;
       utterance.onend = () => {
         if (speechQueueRef.current.cancelled) return;
         setTimeout(() => speakChunk(idx + 1), 160);
@@ -617,8 +631,66 @@ function AssistantCore({ embedded = false, onClose = null }) {
     speakChunk(0);
   }
 
+  async function speakMessage(msg) {
+    stopSpeaking();
+    const cleanedText = prepareSpeechText(buildMessageSpeechText(msg)).slice(0, 580);
+    if (!cleanedText) return;
+
+    speechQueueRef.current = { activeId: msg.id, cancelled: false };
+    setTtsLoadingId(msg.id);
+
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      const res = await fetch('/api/ia/tts', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ text: cleanedText, lang: 'fr' })
+      });
+
+      if (!res.ok) throw new Error('TTS unavailable');
+      if (speechQueueRef.current.cancelled || speechQueueRef.current.activeId !== msg.id) return;
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      ttsBlobUrlRef.current = url;
+
+      const audio = new Audio(url);
+      audio.playbackRate = speechRate;
+      ttsAudioRef.current = audio;
+
+      audio.onplay = () => {
+        setTtsLoadingId(null);
+        setSpeakingId(msg.id);
+        setSpeechPaused(false);
+      };
+      audio.onended = () => {
+        if (ttsBlobUrlRef.current === url) {
+          URL.revokeObjectURL(url);
+          ttsBlobUrlRef.current = null;
+        }
+        ttsAudioRef.current = null;
+        setSpeakingId(null);
+        setSpeechPaused(false);
+      };
+      audio.onerror = () => {
+        setTtsLoadingId(null);
+        fallbackBrowserSpeak(msg, cleanedText);
+      };
+
+      setTtsLoadingId(null);
+      setSpeakingId(msg.id);
+      await audio.play();
+    } catch {
+      if (speechQueueRef.current.cancelled || speechQueueRef.current.activeId !== msg.id) return;
+      setTtsLoadingId(null);
+      fallbackBrowserSpeak(msg, cleanedText);
+    }
+  }
+
   function handleSpeak(msg) {
-    if (speakingId === msg.id) {
+    if (speakingId === msg.id || ttsLoadingId === msg.id) {
       stopSpeaking();
       return;
     }
@@ -626,13 +698,25 @@ function AssistantCore({ embedded = false, onClose = null }) {
   }
 
   function handleTogglePause() {
-    if (typeof window === 'undefined' || !window.speechSynthesis || !speakingId) return;
-    if (speechPaused) {
-      window.speechSynthesis.resume();
-      setSpeechPaused(false);
-    } else {
-      window.speechSynthesis.pause();
-      setSpeechPaused(true);
+    if (!speakingId) return;
+    if (ttsAudioRef.current) {
+      if (speechPaused) {
+        ttsAudioRef.current.play().catch(() => {});
+        setSpeechPaused(false);
+      } else {
+        ttsAudioRef.current.pause();
+        setSpeechPaused(true);
+      }
+      return;
+    }
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      if (speechPaused) {
+        window.speechSynthesis.resume();
+        setSpeechPaused(false);
+      } else {
+        window.speechSynthesis.pause();
+        setSpeechPaused(true);
+      }
     }
   }
 
@@ -746,13 +830,16 @@ function AssistantCore({ embedded = false, onClose = null }) {
 
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ fontWeight: 700, color: 'var(--on-surface-variant)' }}>Vitesse :</span>
-            {[0.8, 0.95, 1.1].map((rate) => (
+            {[0.85, 1.0, 1.15].map((rate) => (
               <button
                 key={rate}
                 type="button"
                 className={`filter-chip mono ${speechRate === rate ? 'active' : ''}`}
                 style={{ minHeight: '26px', padding: '0.15rem 0.6rem', fontSize: '0.72rem' }}
-                onClick={() => setSpeechRate(rate)}
+                onClick={() => {
+                  setSpeechRate(rate);
+                  if (ttsAudioRef.current) ttsAudioRef.current.playbackRate = rate;
+                }}
               >
                 {rate}×
               </button>
@@ -909,7 +996,7 @@ function AssistantCore({ embedded = false, onClose = null }) {
                     style={{ minHeight: '30px', padding: '0.18rem 0.6rem', fontSize: '0.74rem' }}
                   >
                     {speakingId === m.id ? <VolumeX size={13} /> : <Volume2 size={13} />}
-                    <span>{speakingId === m.id ? 'Arrêter' : 'Déggal'}</span>
+                    <span>{ttsLoadingId === m.id ? 'Audio...' : speakingId === m.id ? 'Arrêter' : 'Déggal'}</span>
                   </button>
                 </div>
               </div>

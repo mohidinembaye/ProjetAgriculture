@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { requireRole } from '../middleware/rbacMiddleware.js';
+import { createTtsService } from '../services/ttsService.js';
 
-export function createIaRouter({ iaService, authMiddleware }) {
+export function createIaRouter({ iaService, authMiddleware, ttsService = createTtsService() }) {
   const router = Router();
 
   router.post(
@@ -145,6 +146,23 @@ export function createIaRouter({ iaService, authMiddleware }) {
       try {
         const response = await iaService.askWolofAssistant(req.body, req.user);
         return res.status(200).json(response);
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/tts',
+    authMiddleware.optionalAuth,
+    async (req, res, next) => {
+      try {
+        const { text, lang } = req.body || {};
+        const result = await ttsService.synthesize({ text, lang });
+        res.setHeader('Content-Type', result.contentType);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'public, max-age=3600');
+        return res.status(200).send(result.buffer);
       } catch (err) {
         return next(err);
       }
