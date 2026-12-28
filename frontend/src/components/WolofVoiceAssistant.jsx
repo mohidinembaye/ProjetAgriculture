@@ -3,6 +3,7 @@ import {
   CloudSun,
   Droplets,
   Leaf,
+  Loader2,
   Mic,
   Package,
   Pause,
@@ -21,10 +22,16 @@ import { useToast } from './ToastProvider.jsx';
 import { getRegionBase } from '../utils/senegalRegions.js';
 
 const QUICK_WOLOF_QUESTIONS = [
-  { text: 'Naka la taw bi mel tay ci Thiès ?', region: 'Thiès' },
-  { text: 'Ñaata la soble di jar ci Dakar ?', region: 'Dakar' },
-  { text: 'Naka laa mëna fajee sama tamaate ?', region: 'Thiès' },
-  { text: 'Lan mooy ndox mi ma war a suuxal ?', region: 'Saint-Louis' }
+  { label: 'Taw ci Thiès', text: 'Naka la taw bi mel tay ci Thiès ?', region: 'Thiès', icon: CloudSun },
+  { label: 'Njëgu soble', text: 'Ñaata la soble di jar ci Dakar ?', region: 'Dakar', icon: TrendingUp },
+  { label: 'Faj tamaate', text: 'Naka laa mëna fajee sama tamaate ?', region: 'Thiès', icon: Leaf },
+  { label: 'Suuxal ndox', text: 'Lan mooy ndox mi ma war a suuxal ?', region: 'Saint-Louis', icon: Droplets }
+];
+
+const VOICE_PROFILES = [
+  { id: 'wo-galsenai', label: 'Wolof (F)', sub: 'GalsenAI', lang: 'wo', voice: 'galsenai' },
+  { id: 'wo-alffa', label: 'Wolof (H)', sub: 'ALFFA', lang: 'wo', voice: 'alffa' },
+  { id: 'fr', label: 'Français', sub: 'Claire', lang: 'fr', voice: 'galsenai' }
 ];
 
 function buildLocalWolofFallback(question, regionName) {
@@ -34,8 +41,8 @@ function buildLocalWolofFallback(question, regionName) {
   if (q.includes('taw') || q.includes('naaj') || q.includes('meteo') || q.includes('météo') || q.includes('pluie')) {
     return {
       intention: 'METEO',
-      reponse_wolof: `Ci ${base.region} tay : ${base.temp_actuelle_c}°C (${base.condition_wolof}), taw 7j : ${base.pluie_7j_mm} mm.`,
-      reponse_fr: `${base.region} : ${base.temp_actuelle_c}°C (${base.condition_fr}), pluie 7j : ${base.pluie_7j_mm} mm. ${base.conseil_agricole}`,
+      reponse_wolof: `Ci ${base.region} tay, ${base.condition_wolof}. Tangoor bi ${base.temp_actuelle_c} degrés la.`,
+      reponse_fr: `${base.region} : ${base.temp_actuelle_c}°C (${base.condition_fr}), pluie 7j : ${base.pluie_7j_mm} mm.`,
       donnees: {
         type: 'meteo',
         region: base.region,
@@ -49,7 +56,7 @@ function buildLocalWolofFallback(question, regionName) {
   if (q.includes('soble') || q.includes('jar') || q.includes('prix') || q.includes('ñaata') || q.includes('naata')) {
     return {
       intention: 'PRIX',
-      reponse_wolof: 'Ci Dakar, kilo soble mi ngi jar 465 FCFA, mën na àgg 495 FCFA ci ayu-bés bii.',
+      reponse_wolof: 'Ci Dakar, kilo soble mi ngi jar 465 francs, mën na àgg 495 francs ci ayu-bés bii.',
       reponse_fr: 'Marché de Dakar : oignon à 465 FCFA/kg, projection 495 FCFA/kg (tendance hausse).',
       donnees: {
         type: 'prix',
@@ -78,7 +85,7 @@ function buildLocalWolofFallback(question, regionName) {
   if (q.includes('ndox') || q.includes('suuxal') || q.includes('irrig')) {
     return {
       intention: 'IRRIGATION',
-      reponse_wolof: `Ci ${base.region}, soxla nga 5.5 mm (5 500 L / 1 000 m²) ci suba (06h–08h).`,
+      reponse_wolof: `Ci ${base.region}, soxla nga suuxal tool bi ci suba teel, diggante 6 heures ak 8 heures.`,
       reponse_fr: `${base.region} : besoin estimé 5,5 mm (5 500 L / 1 000 m²), créneau conseillé 06h00–08h00.`,
       donnees: {
         type: 'irrigation',
@@ -91,7 +98,7 @@ function buildLocalWolofFallback(question, regionName) {
 
   return {
     intention: 'AIDE',
-    reponse_wolof: 'Salaam aleekum. Laaj ma ci météo, njëgu màrse, feebaru garab walla suuxal tool bi.',
+    reponse_wolof: 'Salaam aleekum. Laaj ma ci taw bi, njëgu màrse bi, feebaru garab yi walla ndox mi.',
     reponse_fr: 'Posez votre question en Wolof ou Français : météo, prix, maladies ou irrigation.',
     donnees: null
   };
@@ -176,20 +183,98 @@ function normalizeAssistantResponse(raw, question, regionName) {
   };
 }
 
+function prepareSpeechText(rawText, lang = 'wo') {
+  let out = String(rawText || '');
+  if (lang === 'wo') {
+    out = out
+      .replace(/°C/g, ' degere ')
+      .replace(/FCFA\s*\/\s*kg/gi, ' faraŋ ci kilo ')
+      .replace(/FCFA/gi, ' faraŋ ')
+      .replace(/km\/h/gi, ' kilomet ci waxtu ')
+      .replace(/\b(\d+)\s*mm\b/gi, '$1 milimetar')
+      .replace(/\b(\d+)\s*m²\b/gi, '$1 metar kaare')
+      .replace(/\b(\d+)\s*L\b/gi, '$1 litar')
+      .replace(/\b7j\b/gi, 'juróom-ñaari fan')
+      .replace(/→/g, ', ba ')
+      .replace(/•/g, ', ');
+  } else {
+    out = out
+      .replace(/°C/g, ' degrés ')
+      .replace(/FCFA\s*\/\s*kg/gi, ' francs CFA par kilo ')
+      .replace(/FCFA/gi, ' francs CFA ')
+      .replace(/km\/h/gi, ' kilomètres par heure ')
+      .replace(/\b(\d+)\s*mm\b/gi, '$1 millimètres')
+      .replace(/\b(\d+)\s*m²\b/gi, '$1 mètres carrés')
+      .replace(/\b(\d+)\s*t\/ha\b/gi, '$1 tonnes par hectare')
+      .replace(/\b(\d+)\s*L\b/gi, '$1 litres')
+      .replace(/\b7j\b/gi, 'sept jours')
+      .replace(/(\d{1,2})h\s*[–-]\s*(\d{1,2})h/gi, '$1 heures à $2 heures')
+      .replace(/(\d+),(\d+)/g, '$1 virgule $2')
+      .replace(/→/g, ' vers ')
+      .replace(/•/g, ', ');
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+function SoundwaveEqualizer() {
+  return (
+    <svg width="16" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true">
+      <rect x="1" y="4" width="2.5" height="6" rx="1.25" fill="currentColor">
+        <animate attributeName="height" values="4;12;4" dur="0.7s" repeatCount="indefinite" />
+        <animate attributeName="y" values="5;1;5" dur="0.7s" repeatCount="indefinite" />
+      </rect>
+      <rect x="5.5" y="2" width="2.5" height="10" rx="1.25" fill="currentColor">
+        <animate attributeName="height" values="12;4;12" dur="0.6s" repeatCount="indefinite" />
+        <animate attributeName="y" values="1;5;1" dur="0.6s" repeatCount="indefinite" />
+      </rect>
+      <rect x="10" y="3" width="2.5" height="8" rx="1.25" fill="currentColor">
+        <animate attributeName="height" values="5;13;5" dur="0.8s" repeatCount="indefinite" />
+        <animate attributeName="y" values="4.5;0.5;4.5" dur="0.8s" repeatCount="indefinite" />
+      </rect>
+      <rect x="14.5" y="5" width="2.5" height="4" rx="1.25" fill="currentColor">
+        <animate attributeName="height" values="10;3;10" dur="0.65s" repeatCount="indefinite" />
+        <animate attributeName="y" values="2;5.5;2" dur="0.65s" repeatCount="indefinite" />
+      </rect>
+    </svg>
+  );
+}
+
+function BotAvatar({ active = false }) {
+  return (
+    <div
+      style={{
+        width: '36px',
+        height: '36px',
+        borderRadius: '12px',
+        background: active ? 'linear-gradient(135deg, #10B981, #0F6B46)' : 'rgba(16, 185, 129, 0.16)',
+        border: '1px solid rgba(16, 185, 129, 0.45)',
+        color: active ? '#FFFFFF' : '#10B981',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        transition: 'background 200ms ease, transform 200ms ease'
+      }}
+    >
+      <Leaf size={18} aria-hidden="true" />
+    </div>
+  );
+}
+
 function LiveDataMiniCard({ donnees }) {
   if (!donnees || typeof donnees !== 'object') return null;
 
   const boxStyle = {
-    marginTop: '0.5rem',
-    padding: '0.6rem 0.75rem',
+    marginTop: '0.55rem',
+    padding: '0.55rem 0.72rem',
     borderRadius: '10px',
-    background: 'var(--surface-container-low)',
+    background: '#F4F7F5',
     border: '1px solid var(--outline-variant)',
     display: 'flex',
     flexWrap: 'wrap',
-    gap: '0.65rem',
+    gap: '0.55rem',
     alignItems: 'center',
-    fontSize: '0.78rem',
+    fontSize: '0.76rem',
     color: 'var(--on-surface)'
   };
 
@@ -199,7 +284,7 @@ function LiveDataMiniCard({ donnees }) {
         <CloudSun size={14} color="var(--primary)" />
         <strong>{donnees.region || 'Sénégal'}</strong>
         <span className="mono">{donnees.temp_c}°C</span>
-        {donnees.pluie_7j_mm !== undefined && <span className="mono">Pluie 7j : {donnees.pluie_7j_mm} mm</span>}
+        {donnees.pluie_7j_mm !== undefined && <span className="mono">{donnees.pluie_7j_mm} mm / 7j</span>}
         {donnees.humidite_pct !== undefined && <span className="mono">{donnees.humidite_pct}%</span>}
       </div>
     );
@@ -268,78 +353,6 @@ function LiveDataMiniCard({ donnees }) {
   return null;
 }
 
-function pickBestFrenchVoice(voices) {
-  if (!Array.isArray(voices) || voices.length === 0) return null;
-  const frVoices = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith('fr'));
-  const pool = frVoices.length > 0 ? frVoices : voices;
-
-  const scoreVoice = (v) => {
-    const name = String(v.name || '').toLowerCase();
-    const lang = String(v.lang || '').toLowerCase();
-    let score = 0;
-    if (lang === 'fr-sn') score += 50;
-    else if (lang === 'fr-fr') score += 40;
-    else if (lang.startsWith('fr-')) score += 30;
-    if (name.includes('natural') || name.includes('neural') || name.includes('online')) score += 35;
-    if (name.includes('google')) score += 25;
-    if (name.includes('denise') || name.includes('henri') || name.includes('eloise') || name.includes('amelie') || name.includes('thomas') || name.includes('audrey')) score += 20;
-    if (!v.localService) score += 10;
-    if (name.includes('espeak') || name.includes('compact')) score -= 30;
-    return score;
-  };
-
-  return [...pool].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] || null;
-}
-
-function prepareSpeechText(rawText) {
-  return String(rawText || '')
-    .replace(/°C/g, ' degrés ')
-    .replace(/FCFA\s*\/\s*kg/gi, ' francs CFA par kilo ')
-    .replace(/FCFA/gi, ' francs CFA ')
-    .replace(/km\/h/gi, ' kilomètres par heure ')
-    .replace(/\b(\d+)\s*mm\b/gi, '$1 millimètres')
-    .replace(/\b(\d+)\s*m²\b/gi, '$1 mètres carrés')
-    .replace(/\b(\d+)\s*t\/ha\b/gi, '$1 tonnes par hectare')
-    .replace(/\b(\d+)\s*L\b/g, '$1 litres')
-    .replace(/\b7j\b/gi, 'sept jours')
-    .replace(/(\d{1,2})h\s*[–-]\s*(\d{1,2})h/gi, '$1 heures à $2 heures')
-    .replace(/(\d+),(\d+)/g, '$1 virgule $2')
-    .replace(/→/g, ' vers ')
-    .replace(/•/g, ', ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function splitSpeechChunks(text) {
-  const cleaned = prepareSpeechText(text);
-  if (!cleaned) return [];
-  const parts = cleaned.match(/[^.!?]+[.!?]*/g) || [cleaned];
-  return parts.map((p) => p.trim()).filter(Boolean);
-}
-
-function SoundwaveEqualizer() {
-  return (
-    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true">
-      <rect x="1" y="4" width="2.5" height="6" rx="1.25" fill="currentColor">
-        <animate attributeName="height" values="4;12;4" dur="0.7s" repeatCount="indefinite" />
-        <animate attributeName="y" values="5;1;5" dur="0.7s" repeatCount="indefinite" />
-      </rect>
-      <rect x="5.5" y="2" width="2.5" height="10" rx="1.25" fill="currentColor">
-        <animate attributeName="height" values="12;4;12" dur="0.6s" repeatCount="indefinite" />
-        <animate attributeName="y" values="1;5;1" dur="0.6s" repeatCount="indefinite" />
-      </rect>
-      <rect x="10" y="3" width="2.5" height="8" rx="1.25" fill="currentColor">
-        <animate attributeName="height" values="5;13;5" dur="0.8s" repeatCount="indefinite" />
-        <animate attributeName="y" values="4.5;0.5;4.5" dur="0.8s" repeatCount="indefinite" />
-      </rect>
-      <rect x="14.5" y="5" width="2.5" height="4" rx="1.25" fill="currentColor">
-        <animate attributeName="height" values="10;3;10" dur="0.65s" repeatCount="indefinite" />
-        <animate attributeName="y" values="2;5.5;2" dur="0.65s" repeatCount="indefinite" />
-      </rect>
-    </svg>
-  );
-}
-
 function AssistantCore({ embedded = false, onClose = null }) {
   const { user, token } = useAuth();
   const toast = useToast();
@@ -352,19 +365,19 @@ function AssistantCore({ embedded = false, onClose = null }) {
   const [audioClipUrl, setAudioClipUrl] = useState(null);
   const [speakingId, setSpeakingId] = useState(null);
   const [speechPaused, setSpeechPaused] = useState(false);
-  const [showVoiceSettings, setShowVoiceSettings] = useState(false);
-  const [availableVoices, setAvailableVoices] = useState([]);
-  const [selectedVoiceUri, setSelectedVoiceUri] = useState('');
+  const [ttsLoadingId, setTtsLoadingId] = useState(null);
+  const [activeEngineLabel, setActiveEngineLabel] = useState('');
+  const [showSettings, setShowSettings] = useState(false);
+  const [voiceProfileId, setVoiceProfileId] = useState('wo-galsenai');
   const [speechRate, setSpeechRate] = useState(1.0);
   const [autoSpeak, setAutoSpeak] = useState(true);
-  const [voiceMode, setVoiceMode] = useState('fr'); // 'fr' (ultra-clair) | 'both' | 'wolof'
-  const [ttsLoadingId, setTtsLoadingId] = useState(null);
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
       role: 'assistant',
-      reponse_wolof: 'Salaam aleekum. Bësal ci micro bi walla tànn ab laaj ci suuf.',
-      reponse_fr: 'Appuyez sur le micro ou choisissez une question rapide en Wolof.',
+      intention: 'AIDE',
+      reponse_wolof: 'Salaam aleekum! Man la Sunu IA. Laaj ma ci taw bi, njëgu màrse bi, feebaru garab yi walla ndox mi.',
+      reponse_fr: 'Bonjour ! Posez votre question en Wolof ou en Français (voix native GalsenAI / ALFFA).',
       donnees: null
     }
   ]);
@@ -374,31 +387,11 @@ function AssistantCore({ embedded = false, onClose = null }) {
   const audioChunksRef = useRef([]);
   const timerRef = useRef(null);
   const listRef = useRef(null);
-  const speechQueueRef = useRef({ activeId: null, cancelled: false });
+  const speechSeqRef = useRef({ activeId: null, cancelled: false });
   const ttsAudioRef = useRef(null);
   const ttsBlobUrlRef = useRef(null);
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return undefined;
-
-    function loadVoices() {
-      const list = window.speechSynthesis.getVoices() || [];
-      const frList = list.filter((v) => String(v.lang || '').toLowerCase().startsWith('fr'));
-      const displayList = frList.length > 0 ? frList : list;
-      setAvailableVoices(displayList);
-      setSelectedVoiceUri((prev) => {
-        if (prev && displayList.some((v) => v.voiceURI === prev)) return prev;
-        const best = pickBestFrenchVoice(displayList);
-        return best ? best.voiceURI : '';
-      });
-    }
-
-    loadVoices();
-    window.speechSynthesis.onvoiceschanged = loadVoices;
-    return () => {
-      window.speechSynthesis.onvoiceschanged = null;
-    };
-  }, []);
+  const activeProfile = VOICE_PROFILES.find((p) => p.id === voiceProfileId) || VOICE_PROFILES[0];
 
   useEffect(() => {
     if (listRef.current) {
@@ -414,11 +407,122 @@ function AssistantCore({ embedded = false, onClose = null }) {
           recognitionRef.current.stop();
         } catch {}
       }
-      if (typeof window !== 'undefined' && window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeaking();
     };
   }, []);
+
+  function stopSpeaking() {
+    speechSeqRef.current.cancelled = true;
+    speechSeqRef.current.activeId = null;
+    if (ttsAudioRef.current) {
+      try {
+        ttsAudioRef.current.pause();
+        ttsAudioRef.current.currentTime = 0;
+      } catch {}
+      ttsAudioRef.current = null;
+    }
+    if (ttsBlobUrlRef.current) {
+      try {
+        URL.revokeObjectURL(ttsBlobUrlRef.current);
+      } catch {}
+      ttsBlobUrlRef.current = null;
+    }
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    setTtsLoadingId(null);
+    setSpeakingId(null);
+    setSpeechPaused(false);
+    setActiveEngineLabel('');
+  }
+
+  async function speakMessage(msg) {
+    stopSpeaking();
+    const profile = activeProfile;
+    const rawText = profile.lang === 'wo' ? msg.reponse_wolof || msg.reponse_fr : msg.reponse_fr || msg.reponse_wolof;
+    const cleanedText = prepareSpeechText(rawText, profile.lang).slice(0, 560);
+    if (!cleanedText) return;
+
+    speechSeqRef.current = { activeId: msg.id, cancelled: false };
+    setTtsLoadingId(msg.id);
+
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      const res = await fetch('/api/ia/tts', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          text: cleanedText,
+          lang: profile.lang,
+          voice: profile.voice
+        })
+      });
+
+      if (!res.ok) throw new Error('TTS unavailable');
+      if (speechSeqRef.current.cancelled || speechSeqRef.current.activeId !== msg.id) return;
+
+      const engineHeader = res.headers.get('x-tts-engine') || '';
+      if (engineHeader.includes('galsenai')) setActiveEngineLabel('Wolof • GalsenAI');
+      else if (engineHeader.includes('alffa')) setActiveEngineLabel('Wolof • ALFFA');
+      else if (engineHeader.includes('fallback')) setActiveEngineLabel('Repli FR');
+      else setActiveEngineLabel('Français');
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      ttsBlobUrlRef.current = url;
+
+      const audio = new Audio(url);
+      audio.playbackRate = speechRate;
+      ttsAudioRef.current = audio;
+
+      audio.onplay = () => {
+        setTtsLoadingId(null);
+        setSpeakingId(msg.id);
+        setSpeechPaused(false);
+      };
+      audio.onended = () => {
+        if (ttsBlobUrlRef.current === url) {
+          URL.revokeObjectURL(url);
+          ttsBlobUrlRef.current = null;
+        }
+        ttsAudioRef.current = null;
+        setSpeakingId(null);
+        setSpeechPaused(false);
+        setActiveEngineLabel('');
+      };
+      audio.onerror = () => {
+        stopSpeaking();
+        toast.info('Lecture audio indisponible.');
+      };
+
+      await audio.play();
+    } catch {
+      if (speechSeqRef.current.cancelled || speechSeqRef.current.activeId !== msg.id) return;
+      stopSpeaking();
+      toast.info('La synthèse vocale est momentanément indisponible.');
+    }
+  }
+
+  function handleSpeak(msg) {
+    if (speakingId === msg.id || ttsLoadingId === msg.id) {
+      stopSpeaking();
+      return;
+    }
+    speakMessage(msg);
+  }
+
+  function handleTogglePause() {
+    if (!ttsAudioRef.current || !speakingId) return;
+    if (speechPaused) {
+      ttsAudioRef.current.play().catch(() => {});
+      setSpeechPaused(false);
+    } else {
+      ttsAudioRef.current.pause();
+      setSpeechPaused(true);
+    }
+  }
 
   async function submitQuestion(textToAsk, regionOverride = null) {
     const clean = (textToAsk ?? question).trim();
@@ -509,7 +613,7 @@ function AssistantCore({ embedded = false, onClose = null }) {
 
         rec.onerror = () => {
           stopRecording();
-          toast.info('Micro indisponible : sélectionnez une question rapide en Wolof.');
+          toast.info('Micro indisponible : sélectionnez une question rapide.');
         };
 
         rec.onend = () => {
@@ -546,222 +650,68 @@ function AssistantCore({ embedded = false, onClose = null }) {
         setRecordedSeconds(0);
         timerRef.current = setInterval(() => setRecordedSeconds((s) => s + 1), 1000);
       } catch {
-        toast.info('Autorisez le micro ou choisissez une question rapide.');
+        toast.info('Autorisez le micro ou utilisez les questions rapides.');
       }
     } else {
-      toast.info('Dictée non supportée : utilisez les questions rapides en Wolof.');
-    }
-  }
-
-  function stopSpeaking() {
-    speechQueueRef.current.cancelled = true;
-    speechQueueRef.current.activeId = null;
-    if (ttsAudioRef.current) {
-      try {
-        ttsAudioRef.current.pause();
-        ttsAudioRef.current.currentTime = 0;
-      } catch {}
-      ttsAudioRef.current = null;
-    }
-    if (ttsBlobUrlRef.current) {
-      try {
-        URL.revokeObjectURL(ttsBlobUrlRef.current);
-      } catch {}
-      ttsBlobUrlRef.current = null;
-    }
-    if (typeof window !== 'undefined' && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-    }
-    setTtsLoadingId(null);
-    setSpeakingId(null);
-    setSpeechPaused(false);
-  }
-
-  function buildMessageSpeechText(msg) {
-    if (voiceMode === 'wolof') return msg.reponse_wolof || msg.texte_vocal || msg.reponse_fr;
-    if (voiceMode === 'fr') return msg.reponse_fr || msg.texte_vocal || msg.reponse_wolof;
-    if (msg.reponse_wolof && msg.reponse_fr && msg.reponse_wolof !== msg.reponse_fr) {
-      return `${msg.reponse_wolof}. ${msg.reponse_fr}`;
-    }
-    return msg.texte_vocal || msg.reponse_wolof || msg.reponse_fr;
-  }
-
-  function fallbackBrowserSpeak(msg, cleanedText) {
-    if (typeof window === 'undefined' || !window.speechSynthesis) {
-      toast.info('Synthèse vocale indisponible.');
-      return;
-    }
-    const chunks = splitSpeechChunks(cleanedText);
-    if (chunks.length === 0) return;
-
-    const chosenVoice =
-      availableVoices.find((v) => v.voiceURI === selectedVoiceUri) || pickBestFrenchVoice(availableVoices);
-
-    speechQueueRef.current = { activeId: msg.id, cancelled: false };
-    setSpeakingId(msg.id);
-    setSpeechPaused(false);
-
-    const speakChunk = (idx) => {
-      if (speechQueueRef.current.cancelled || speechQueueRef.current.activeId !== msg.id) return;
-      if (idx >= chunks.length) {
-        setSpeakingId(null);
-        setSpeechPaused(false);
-        return;
-      }
-      const utterance = new SpeechSynthesisUtterance(chunks[idx]);
-      if (chosenVoice) {
-        utterance.voice = chosenVoice;
-        utterance.lang = chosenVoice.lang || 'fr-FR';
-      } else {
-        utterance.lang = 'fr-FR';
-      }
-      utterance.rate = speechRate;
-      utterance.pitch = 1.0;
-      utterance.onend = () => {
-        if (speechQueueRef.current.cancelled) return;
-        setTimeout(() => speakChunk(idx + 1), 160);
-      };
-      utterance.onerror = () => {
-        setSpeakingId(null);
-        setSpeechPaused(false);
-      };
-      window.speechSynthesis.speak(utterance);
-    };
-
-    speakChunk(0);
-  }
-
-  async function speakMessage(msg) {
-    stopSpeaking();
-    const cleanedText = prepareSpeechText(buildMessageSpeechText(msg)).slice(0, 580);
-    if (!cleanedText) return;
-
-    speechQueueRef.current = { activeId: msg.id, cancelled: false };
-    setTtsLoadingId(msg.id);
-
-    try {
-      const headers = { 'Content-Type': 'application/json' };
-      if (token) headers.Authorization = `Bearer ${token}`;
-
-      const res = await fetch('/api/ia/tts', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ text: cleanedText, lang: 'fr' })
-      });
-
-      if (!res.ok) throw new Error('TTS unavailable');
-      if (speechQueueRef.current.cancelled || speechQueueRef.current.activeId !== msg.id) return;
-
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      ttsBlobUrlRef.current = url;
-
-      const audio = new Audio(url);
-      audio.playbackRate = speechRate;
-      ttsAudioRef.current = audio;
-
-      audio.onplay = () => {
-        setTtsLoadingId(null);
-        setSpeakingId(msg.id);
-        setSpeechPaused(false);
-      };
-      audio.onended = () => {
-        if (ttsBlobUrlRef.current === url) {
-          URL.revokeObjectURL(url);
-          ttsBlobUrlRef.current = null;
-        }
-        ttsAudioRef.current = null;
-        setSpeakingId(null);
-        setSpeechPaused(false);
-      };
-      audio.onerror = () => {
-        setTtsLoadingId(null);
-        fallbackBrowserSpeak(msg, cleanedText);
-      };
-
-      setTtsLoadingId(null);
-      setSpeakingId(msg.id);
-      await audio.play();
-    } catch {
-      if (speechQueueRef.current.cancelled || speechQueueRef.current.activeId !== msg.id) return;
-      setTtsLoadingId(null);
-      fallbackBrowserSpeak(msg, cleanedText);
-    }
-  }
-
-  function handleSpeak(msg) {
-    if (speakingId === msg.id || ttsLoadingId === msg.id) {
-      stopSpeaking();
-      return;
-    }
-    speakMessage(msg);
-  }
-
-  function handleTogglePause() {
-    if (!speakingId) return;
-    if (ttsAudioRef.current) {
-      if (speechPaused) {
-        ttsAudioRef.current.play().catch(() => {});
-        setSpeechPaused(false);
-      } else {
-        ttsAudioRef.current.pause();
-        setSpeechPaused(true);
-      }
-      return;
-    }
-    if (typeof window !== 'undefined' && window.speechSynthesis) {
-      if (speechPaused) {
-        window.speechSynthesis.resume();
-        setSpeechPaused(false);
-      } else {
-        window.speechSynthesis.pause();
-        setSpeechPaused(true);
-      }
+      toast.info('Dictée non supportée : utilisez les questions rapides.');
     }
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#F6F8F7' }}>
+      {/* En-tête premium sobre */}
       <div
         style={{
-          background: '#0E1714',
+          background: 'linear-gradient(135deg, #091310 0%, #0F261D 100%)',
           color: '#FFFFFF',
-          padding: '0.95rem 1.2rem',
+          padding: '1rem 1.15rem',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '0.75rem'
+          gap: '0.75rem',
+          borderBottom: '1px solid rgba(16, 185, 129, 0.2)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <Mic size={18} color="#10B981" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+          <BotAvatar active={Boolean(speakingId || ttsLoadingId || recording)} />
           <div>
             <div style={{ fontWeight: 700, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <span>Assistant IA Wolof</span>
+              <span>Sunu IA</span>
               {speakingId && (
                 <span style={{ color: '#10B981', display: 'inline-flex', alignItems: 'center' }}>
                   <SoundwaveEqualizer />
                 </span>
               )}
+              {ttsLoadingId && <Loader2 size={14} color="#10B981" className="spin-icon" />}
             </div>
-            <div style={{ fontSize: '0.74rem', color: 'rgba(246,248,247,0.7)' }}>
-              {speakingId ? (speechPaused ? 'Lecture en pause' : 'Lecture vocale active') : 'Voix naturelle et texte bilingue'}
+            <div style={{ fontSize: '0.73rem', color: 'rgba(246,248,247,0.72)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <span className="pulse-dot" style={{ width: '6px', height: '6px', background: '#10B981' }} />
+              <span>
+                {ttsLoadingId
+                  ? 'Génération voix Wolof...'
+                  : speakingId
+                  ? activeEngineLabel || 'Lecture active'
+                  : recording
+                  ? `Écoute (${recordedSeconds}s)...`
+                  : `${activeProfile.label} • ${activeProfile.sub}`}
+              </span>
             </div>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
           <button
             type="button"
             aria-label="Réglages de la voix"
-            aria-expanded={showVoiceSettings}
-            onClick={() => setShowVoiceSettings((v) => !v)}
+            aria-expanded={showSettings}
+            onClick={() => setShowSettings((v) => !v)}
             style={{
-              background: showVoiceSettings ? 'rgba(16,185,129,0.22)' : 'transparent',
-              border: showVoiceSettings ? '1px solid #10B981' : '1px solid rgba(255,255,255,0.16)',
-              color: showVoiceSettings ? '#10B981' : '#FFFFFF',
-              borderRadius: '8px',
-              minWidth: '34px',
-              minHeight: '34px',
+              background: showSettings ? 'rgba(16,185,129,0.22)' : 'rgba(255,255,255,0.06)',
+              border: showSettings ? '1px solid #10B981' : '1px solid rgba(255,255,255,0.14)',
+              color: showSettings ? '#10B981' : '#FFFFFF',
+              borderRadius: '10px',
+              width: '34px',
+              height: '34px',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -773,18 +723,18 @@ function AssistantCore({ embedded = false, onClose = null }) {
           {onClose && (
             <button
               type="button"
-              aria-label="Fermer l’assistant Wolof"
+              aria-label="Fermer Sunu IA"
               onClick={() => {
                 stopSpeaking();
                 onClose();
               }}
               style={{
-                background: 'transparent',
-                border: '1px solid rgba(255,255,255,0.16)',
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.14)',
                 color: '#FFFFFF',
-                borderRadius: '8px',
-                minWidth: '34px',
-                minHeight: '34px',
+                borderRadius: '10px',
+                width: '34px',
+                height: '34px',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -797,165 +747,116 @@ function AssistantCore({ embedded = false, onClose = null }) {
         </div>
       </div>
 
-      {showVoiceSettings && (
+      {/* Sélecteur rapide de voix native Wolof / FR */}
+      <div
+        style={{
+          padding: '0.55rem 0.9rem',
+          background: '#FFFFFF',
+          borderBottom: '1px solid var(--outline-variant)',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          gap: '0.4rem'
+        }}
+      >
+        {VOICE_PROFILES.map((p) => {
+          const active = p.id === voiceProfileId;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setVoiceProfileId(p.id)}
+              style={{
+                borderRadius: '10px',
+                border: active ? '1.5px solid var(--primary)' : '1px solid var(--outline-variant)',
+                background: active ? 'rgba(15, 107, 70, 0.08)' : '#F8FAF9',
+                color: active ? 'var(--primary)' : 'var(--on-surface-variant)',
+                padding: '0.35rem 0.4rem',
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                lineHeight: 1.15
+              }}
+            >
+              <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>{p.label}</span>
+              <span className="mono" style={{ fontSize: '0.64rem', opacity: 0.78 }}>{p.sub}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Panneau de réglages avancés */}
+      {showSettings && (
         <div
           style={{
-            padding: '0.75rem 1.1rem',
-            background: '#F4F7F5',
+            padding: '0.65rem 1rem',
+            background: '#EEF3F0',
             borderBottom: '1px solid var(--outline-variant)',
             display: 'flex',
-            flexDirection: 'column',
-            gap: '0.55rem',
-            fontSize: '0.78rem'
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.5rem',
+            fontSize: '0.75rem'
           }}
         >
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ fontWeight: 700, color: 'var(--on-surface-variant)' }}>Langue :</span>
-            {[
-              { id: 'both', label: 'Wolof + FR' },
-              { id: 'wolof', label: 'Wolof' },
-              { id: 'fr', label: 'Français' }
-            ].map((opt) => (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+            <span style={{ fontWeight: 700, color: 'var(--on-surface-variant)' }}>Vitesse</span>
+            {[0.85, 1.0, 1.15].map((r) => (
               <button
-                key={opt.id}
+                key={r}
                 type="button"
-                className={`filter-chip ${voiceMode === opt.id ? 'active' : ''}`}
-                style={{ minHeight: '26px', padding: '0.15rem 0.6rem', fontSize: '0.72rem' }}
-                onClick={() => setVoiceMode(opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ fontWeight: 700, color: 'var(--on-surface-variant)' }}>Vitesse :</span>
-            {[0.85, 1.0, 1.15].map((rate) => (
-              <button
-                key={rate}
-                type="button"
-                className={`filter-chip mono ${speechRate === rate ? 'active' : ''}`}
-                style={{ minHeight: '26px', padding: '0.15rem 0.6rem', fontSize: '0.72rem' }}
+                className={`filter-chip mono ${speechRate === r ? 'active' : ''}`}
+                style={{ minHeight: '24px', padding: '0.1rem 0.5rem', fontSize: '0.7rem' }}
                 onClick={() => {
-                  setSpeechRate(rate);
-                  if (ttsAudioRef.current) ttsAudioRef.current.playbackRate = rate;
+                  setSpeechRate(r);
+                  if (ttsAudioRef.current) ttsAudioRef.current.playbackRate = r;
                 }}
               >
-                {rate}×
+                {r}×
               </button>
             ))}
-            <button
-              type="button"
-              className={`filter-chip ${autoSpeak ? 'active' : ''}`}
-              style={{ minHeight: '26px', padding: '0.15rem 0.6rem', fontSize: '0.72rem', marginLeft: 'auto' }}
-              onClick={() => setAutoSpeak((v) => !v)}
-            >
-              {autoSpeak ? 'Lecture auto : ON' : 'Lecture auto : OFF'}
-            </button>
           </div>
-
-          {availableVoices.length > 0 && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, color: 'var(--on-surface-variant)' }}>
-              <span>Voix :</span>
-              <select
-                value={selectedVoiceUri}
-                onChange={(e) => setSelectedVoiceUri(e.target.value)}
-                style={{ flex: 1, minHeight: '30px', padding: '0.2rem 0.5rem', fontSize: '0.75rem' }}
-              >
-                {availableVoices.map((v) => (
-                  <option key={v.voiceURI} value={v.voiceURI}>
-                    {v.name} ({v.lang})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          <button
+            type="button"
+            className={`filter-chip ${autoSpeak ? 'active' : ''}`}
+            style={{ minHeight: '24px', padding: '0.1rem 0.6rem', fontSize: '0.7rem' }}
+            onClick={() => setAutoSpeak((v) => !v)}
+          >
+            {autoSpeak ? 'Auto-lecture ON' : 'Auto-lecture OFF'}
+          </button>
         </div>
       )}
 
-      <div
-        style={{
-          padding: '0.95rem 1.15rem',
-          background: '#FFFFFF',
-          borderBottom: '1px solid var(--outline-variant)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: '0.7rem'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', justifyContent: 'center' }}>
-          <div className="voice-mic-stage">
-            {recording && (
-              <>
-                <span className="voice-ripple" aria-hidden="true" />
-                <span className="voice-ripple voice-ripple--2" aria-hidden="true" />
-                <span className="voice-ripple voice-ripple--3" aria-hidden="true" />
-              </>
-            )}
-            <button
-              type="button"
-              className={`voice-mic-btn ${recording ? 'recording' : ''}`}
-              onClick={handleToggleMic}
-              aria-label={recording ? 'Arrêter' : 'Parler en Wolof'}
-            >
-              {recording ? <Square size={22} /> : <Mic size={26} />}
-            </button>
-          </div>
-          <div style={{ textAlign: 'left' }}>
-            <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--on-surface)' }}>
-              {recording ? `Écoute active (${recordedSeconds}s)` : 'Waxal ci Wolof'}
-            </div>
-            <div style={{ fontSize: '0.76rem', color: 'var(--on-surface-variant)' }}>
-              {recording ? 'Appuyez pour terminer' : 'Appuyez sur le micro pour parler'}
-            </div>
-          </div>
-        </div>
-
-        {audioClipUrl && <audio controls src={audioClipUrl} style={{ width: '100%', height: '32px' }} />}
-
-        <div className="chip-group" style={{ width: '100%' }}>
-          {QUICK_WOLOF_QUESTIONS.map((item) => (
-            <button
-              key={item.text}
-              type="button"
-              className="filter-chip"
-              style={{ minHeight: '32px', padding: '0.28rem 0.72rem', fontSize: '0.76rem' }}
-              disabled={sending}
-              onClick={() => submitQuestion(item.text, item.region)}
-            >
-              {item.text}
-            </button>
-          ))}
-        </div>
-      </div>
-
+      {/* Fil de conversation */}
       <div
         ref={listRef}
         style={{
           flex: 1,
           overflowY: 'auto',
-          padding: '0.95rem 1.15rem',
+          padding: '1rem',
           display: 'flex',
           flexDirection: 'column',
-          gap: '0.75rem',
-          minHeight: embedded ? '240px' : '195px',
-          maxHeight: embedded ? '400px' : '270px',
-          background: 'var(--background)'
+          gap: '0.85rem',
+          minHeight: embedded ? '260px' : '240px',
+          maxHeight: embedded ? '420px' : '320px'
         }}
       >
         {messages.map((m) =>
           m.role === 'user' ? (
             <div
               key={m.id}
+              className="surface-enter"
               style={{
                 alignSelf: 'flex-end',
-                maxWidth: '86%',
-                padding: '0.65rem 0.9rem',
-                borderRadius: '14px 14px 4px 14px',
-                background: 'var(--on-surface)',
+                maxWidth: '84%',
+                padding: '0.68rem 0.95rem',
+                borderRadius: '16px 16px 4px 16px',
+                background: '#0E1714',
                 color: '#FFFFFF',
-                fontSize: '0.86rem'
+                fontSize: '0.86rem',
+                lineHeight: 1.45,
+                boxShadow: '0 4px 12px rgba(14, 23, 20, 0.14)'
               }}
             >
               {m.text}
@@ -967,45 +868,87 @@ function AssistantCore({ embedded = false, onClose = null }) {
               style={{
                 alignSelf: 'flex-start',
                 maxWidth: '94%',
-                padding: '0.8rem 0.95rem',
-                borderRadius: '14px 14px 14px 4px',
+                padding: '0.85rem 1rem',
+                borderRadius: '16px 16px 16px 4px',
                 background: '#FFFFFF',
-                border: '1px solid var(--outline-variant)'
+                border: '1px solid var(--outline-variant)',
+                boxShadow: '0 4px 14px rgba(14, 23, 20, 0.05)'
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
-                <span className="badge" style={{ color: 'var(--primary)', background: 'var(--emerald-soft)', borderColor: 'var(--emerald-border)' }}>
-                  Wolof
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.45rem' }}>
+                <span
+                  className="mono"
+                  style={{
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    color: 'var(--primary)',
+                    background: 'rgba(16, 185, 129, 0.1)',
+                    border: '1px solid rgba(16, 185, 129, 0.25)',
+                    padding: '0.16rem 0.5rem',
+                    borderRadius: '9999px',
+                    textTransform: 'uppercase'
+                  }}
+                >
+                  {m.intention || 'WOLOF'}
                 </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                   {speakingId === m.id && (
                     <button
                       type="button"
                       onClick={handleTogglePause}
-                      className="btn btn-secondary"
-                      aria-label={speechPaused ? 'Reprendre la lecture' : 'Mettre en pause'}
-                      style={{ minHeight: '30px', padding: '0.18rem 0.5rem', fontSize: '0.74rem' }}
+                      aria-label={speechPaused ? 'Reprendre' : 'Pause'}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '9999px',
+                        border: '1px solid var(--outline-variant)',
+                        background: '#F6F8F7',
+                        color: 'var(--on-surface)',
+                        cursor: 'pointer'
+                      }}
                     >
-                      {speechPaused ? <Play size={13} /> : <Pause size={13} />}
+                      {speechPaused ? <Play size={12} /> : <Pause size={12} />}
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => handleSpeak(m)}
-                    className="btn btn-secondary"
-                    style={{ minHeight: '30px', padding: '0.18rem 0.6rem', fontSize: '0.74rem' }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.32rem',
+                      height: '28px',
+                      padding: '0 0.65rem',
+                      borderRadius: '9999px',
+                      border: speakingId === m.id ? '1px solid var(--primary)' : '1px solid var(--outline-variant)',
+                      background: speakingId === m.id ? 'var(--primary)' : '#F6F8F7',
+                      color: speakingId === m.id ? '#FFFFFF' : 'var(--on-surface)',
+                      fontSize: '0.73rem',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
                   >
-                    {speakingId === m.id ? <VolumeX size={13} /> : <Volume2 size={13} />}
-                    <span>{ttsLoadingId === m.id ? 'Audio...' : speakingId === m.id ? 'Arrêter' : 'Déggal'}</span>
+                    {ttsLoadingId === m.id ? (
+                      <Loader2 size={12} className="spin-icon" />
+                    ) : speakingId === m.id ? (
+                      <VolumeX size={12} />
+                    ) : (
+                      <Volume2 size={12} />
+                    )}
+                    <span>{ttsLoadingId === m.id ? 'Voix...' : speakingId === m.id ? 'Stop' : 'Déggal'}</span>
                   </button>
                 </div>
               </div>
 
-              <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--on-surface)' }}>
+              <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--on-surface)', lineHeight: 1.45 }}>
                 {m.reponse_wolof}
               </div>
 
-              <div style={{ marginTop: '0.45rem', paddingTop: '0.45rem', borderTop: '1px solid var(--outline-variant)', fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
+              <div style={{ marginTop: '0.45rem', paddingTop: '0.45rem', borderTop: '1px solid var(--outline-variant)', fontSize: '0.8rem', color: 'var(--on-surface-variant)', lineHeight: 1.4 }}>
                 {m.reponse_fr}
               </div>
 
@@ -1015,43 +958,149 @@ function AssistantCore({ embedded = false, onClose = null }) {
         )}
 
         {sending && (
-          <div style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 600 }}>
-            Analyse en cours...
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 600, paddingLeft: '0.25rem' }}>
+            <Loader2 size={14} className="spin-icon" />
+            <span>Sunu IA analyse...</span>
           </div>
         )}
       </div>
 
+      {audioClipUrl && (
+        <div style={{ padding: '0.4rem 1rem', background: '#FFFFFF', borderTop: '1px solid var(--outline-variant)' }}>
+          <audio controls src={audioClipUrl} style={{ width: '100%', height: '30px' }} />
+        </div>
+      )}
+
+      {/* Raccourcis visuels compacts */}
+      <div
+        style={{
+          padding: '0.55rem 0.9rem',
+          background: '#FFFFFF',
+          borderTop: '1px solid var(--outline-variant)',
+          display: 'flex',
+          gap: '0.4rem',
+          overflowX: 'auto'
+        }}
+      >
+        {QUICK_WOLOF_QUESTIONS.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.text}
+              type="button"
+              disabled={sending}
+              onClick={() => submitQuestion(item.text, item.region)}
+              style={{
+                flexShrink: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.32rem',
+                padding: '0.32rem 0.68rem',
+                borderRadius: '9999px',
+                border: '1px solid var(--outline-variant)',
+                background: '#F6F8F7',
+                color: 'var(--on-surface)',
+                fontSize: '0.73rem',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              <Icon size={12} color="var(--primary)" aria-hidden="true" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Barre de saisie moderne avec micro intégré */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           submitQuestion(question);
         }}
         style={{
-          padding: '0.75rem 1rem',
-          borderTop: '1px solid var(--outline-variant)',
+          padding: '0.65rem 0.85rem 0.85rem',
           background: '#FFFFFF',
           display: 'flex',
-          gap: '0.5rem',
-          alignItems: 'center'
+          alignItems: 'center',
+          gap: '0.45rem'
         }}
       >
-        <input
-          type="text"
-          aria-label="Votre question en Wolof ou en Français"
-          placeholder="Bindal sa laaj ci Wolof..."
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          style={{ flex: 1 }}
-        />
-        <button
-          type="submit"
-          className="btn btn-primary"
-          disabled={sending || !question.trim()}
-          aria-label="Envoyer"
-          style={{ padding: '0.55rem 0.9rem' }}
+        <div
+          style={{
+            flex: 1,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.35rem',
+            padding: '0.25rem 0.3rem 0.25rem 0.45rem',
+            borderRadius: '9999px',
+            border: recording ? '1.5px solid #10B981' : '1px solid var(--outline-variant)',
+            background: '#F6F8F7',
+            boxShadow: recording ? '0 0 0 4px rgba(16,185,129,0.16)' : 'none',
+            transition: 'box-shadow 180ms ease, border-color 180ms ease'
+          }}
         >
-          <Send size={15} />
-        </button>
+          <button
+            type="button"
+            onClick={handleToggleMic}
+            aria-label={recording ? 'Arrêter' : 'Parler en Wolof'}
+            style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '9999px',
+              border: 'none',
+              background: recording ? '#B91C1C' : '#0E1714',
+              color: '#FFFFFF',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              cursor: 'pointer'
+            }}
+          >
+            {recording ? <Square size={14} /> : <Mic size={16} />}
+          </button>
+
+          <input
+            type="text"
+            aria-label="Votre question en Wolof ou en Français"
+            placeholder={recording ? 'Parlez maintenant...' : 'Laaj ci Wolof walla Français...'}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            style={{
+              flex: 1,
+              border: 'none',
+              background: 'transparent',
+              padding: '0.45rem 0.35rem',
+              fontSize: '0.86rem',
+              outline: 'none',
+              boxShadow: 'none',
+              minHeight: '36px'
+            }}
+          />
+
+          <button
+            type="submit"
+            disabled={sending || !question.trim()}
+            aria-label="Envoyer"
+            style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '9999px',
+              border: 'none',
+              background: !sending && question.trim() ? 'var(--primary)' : 'var(--outline-variant)',
+              color: '#FFFFFF',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+              cursor: !sending && question.trim() ? 'pointer' : 'default',
+              transition: 'background 150ms ease'
+            }}
+          >
+            <Send size={15} />
+          </button>
+        </div>
       </form>
     </div>
   );
@@ -1062,7 +1111,7 @@ export function WolofVoiceAssistant({ mode = 'floating' }) {
 
   if (mode === 'embedded') {
     return (
-      <section className="card" style={{ padding: 0, overflow: 'hidden' }} aria-label="Assistant IA Vocal en Wolof">
+      <section className="card" style={{ padding: 0, overflow: 'hidden', borderRadius: '20px' }} aria-label="Assistant IA Vocal en Wolof">
         <AssistantCore embedded={true} />
       </section>
     );
@@ -1071,7 +1120,17 @@ export function WolofVoiceAssistant({ mode = 'floating' }) {
   return (
     <>
       {open && (
-        <aside className="wolof-drawer" aria-label="Assistant IA Wolof">
+        <aside
+          className="wolof-drawer"
+          aria-label="Assistant IA Wolof"
+          style={{
+            width: 'min(420px, calc(100vw - 24px))',
+            borderRadius: '22px',
+            overflow: 'hidden',
+            boxShadow: '0 24px 60px rgba(14, 23, 20, 0.28)',
+            border: '1px solid rgba(15, 107, 70, 0.22)'
+          }}
+        >
           <AssistantCore embedded={false} onClose={() => setOpen(false)} />
         </aside>
       )}
@@ -1079,7 +1138,7 @@ export function WolofVoiceAssistant({ mode = 'floating' }) {
       {!open && (
         <div className="wolof-fab-wrap">
           <button type="button" className="wolof-fab-label" onClick={() => setOpen(true)}>
-            Laaj IA ci Wolof
+            Sunu IA • Wolof
           </button>
           <button
             type="button"

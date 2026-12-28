@@ -157,9 +157,10 @@ export function createIaRouter({ iaService, authMiddleware, ttsService = createT
     authMiddleware.optionalAuth,
     async (req, res, next) => {
       try {
-        const { text, lang } = req.body || {};
-        const result = await ttsService.synthesize({ text, lang });
+        const { text, lang, voice } = req.body || {};
+        const result = await ttsService.synthesize({ text, lang, voice });
         res.setHeader('Content-Type', result.contentType);
+        res.setHeader('X-TTS-Engine', result.engine || 'unknown');
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Cache-Control', 'public, max-age=3600');
         return res.status(200).send(result.buffer);
