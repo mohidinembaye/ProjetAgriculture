@@ -2701,3 +2701,348 @@ textarea:focus,
     rgba(6, 12, 10, 0.92) 100%
   );
 }
+
+/* =========================================================
+   Animations Expressives 2026 (Ticker, Aurore, Radar, Float)
+   ========================================================= */
+
+/* Barre de progression scroll */
+.scroll-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 1200;
+  background: transparent;
+  pointer-events: none;
+}
+
+.scroll-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0F6B46 0%, #10B981 60%, #6EE7B7 100%);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.55);
+  transition: width 80ms linear;
+}
+
+/* Bandeau flux agricole en direct (marquee infini) */
+.agro-ticker-wrap {
+  position: relative;
+  z-index: 20;
+  overflow: hidden;
+  border-bottom: 1px solid var(--outline-variant);
+  background: rgba(14, 23, 20, 0.96);
+  color: #ECF3F0;
+  padding: 0.42rem 0;
+  user-select: none;
+}
+
+.agro-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: tickerScroll 34s linear infinite;
+}
+
+.agro-ticker-wrap:hover .agro-ticker-track {
+  animation-play-state: paused;
+}
+
+.agro-ticker-group {
+  display: flex;
+  align-items: center;
+  gap: 1.9rem;
+  padding-right: 1.9rem;
+}
+
+.agro-ticker-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.agro-ticker-dot {
+  width: 6px;
+  height: 6px;
+  background: #10B981;
+}
+
+.agro-ticker-icon {
+  color: #34D399;
+}
+
+.agro-ticker-zone {
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.agro-ticker-val {
+  color: rgba(236, 243, 240, 0.78);
+  font-size: 0.72rem;
+}
+
+@keyframes tickerScroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* Aurore émeraude diagonale */
+.ambient-aurora {
+  position: absolute;
+  inset: -25%;
+  background: conic-gradient(
+    from 110deg at 50% 50%,
+    transparent 0deg,
+    rgba(16, 185, 129, 0.08) 55deg,
+    transparent 130deg,
+    rgba(15, 107, 70, 0.07) 210deg,
+    transparent 290deg,
+    rgba(52, 211, 153, 0.06) 340deg,
+    transparent 360deg
+  );
+  filter: blur(55px);
+  animation: auroraSpin 38s linear infinite;
+  will-change: transform;
+}
+
+@keyframes auroraSpin {
+  from {
+    transform: rotate(0deg) scale(1.05);
+  }
+  to {
+    transform: rotate(360deg) scale(1.05);
+  }
+}
+
+/* Anneaux radar concentriques en pulsation */
+.ambient-radar {
+  position: absolute;
+  pointer-events: none;
+}
+
+.ambient-radar--tr {
+  top: 90px;
+  right: -60px;
+  width: 340px;
+  height: 340px;
+}
+
+.ambient-radar--bl {
+  bottom: 40px;
+  left: -80px;
+  width: 280px;
+  height: 280px;
+}
+
+.ambient-radar span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(16, 185, 129, 0.24);
+  animation: radarExpand 6.5s ease-out infinite;
+}
+
+.ambient-radar span:nth-child(2) {
+  animation-delay: 2.1s;
+}
+
+.ambient-radar span:nth-child(3) {
+  animation-delay: 4.2s;
+}
+
+@keyframes radarExpand {
+  0% {
+    transform: scale(0.28);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+/* Particules plus présentes et vivantes */
+.ambient-mote {
+  opacity: 0;
+  animation-name: moteRiseVivid !important;
+}
+
+@keyframes moteRiseVivid {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.85);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--mote-opacity, 0.3);
+  }
+  50% {
+    transform: translate3d(26px, -50vh, 0) rotate(170deg) scale(1.12);
+    opacity: var(--mote-opacity, 0.3);
+  }
+  88% {
+    opacity: calc(var(--mote-opacity, 0.3) * 0.7);
+  }
+  100% {
+    transform: translate3d(-22px, -110vh, 0) rotate(340deg) scale(0.9);
+    opacity: 0;
+  }
+}
+
+/* Cartes KPI flottantes dans le Hero + bordure brillante */
+.hero-float-card {
+  position: relative;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.hero-float-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    120deg,
+    transparent 30%,
+    rgba(110, 231, 183, 0.14) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  animation: heroCardSheen 7s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.hero-float-card--1 {
+  animation: heroFloat 5.2s ease-in-out infinite;
+}
+
+.hero-float-card--2 {
+  animation: heroFloat 4.6s ease-in-out -1.4s infinite;
+}
+
+.hero-float-card--3 {
+  animation: heroFloat 5.8s ease-in-out -2.8s infinite;
+}
+
+.hero-float-card--2::after {
+  animation-delay: -2.5s;
+}
+
+.hero-float-card--3::after {
+  animation-delay: -4.8s;
+}
+
+@keyframes heroFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0);
+  }
+}
+
+@keyframes heroCardSheen {
+  0%, 60% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+/* Onde de pulsation autour du bouton flottant Sunu IA */
+.wolof-fab-btn::before,
+.wolof-fab-btn::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid rgba(16, 185, 129, 0.55);
+  pointer-events: none;
+  animation: fabPulseRing 2.6s ease-out infinite;
+}
+
+.wolof-fab-btn::after {
+  animation-delay: 1.3s;
+}
+
+@keyframes fabPulseRing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.62);
+    opacity: 0;
+  }
+}
+
+/* Micro-rebond sur les icônes de navigation et le logo */
+.nav-btn svg {
+  transition: transform 200ms var(--ease-spring);
+}
+
+.nav-btn:hover svg {
+  transform: translateY(-2px) scale(1.1);
+}
+
+.brand-mark {
+  animation: brandGlow 4.2s ease-in-out infinite;
+}
+
+@keyframes brandGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.16);
+  }
+}
+
+/* Reflet subtil sur les cartes produits au survol */
+.product-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.product-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    110deg,
+    transparent,
+    rgba(16, 185, 129, 0.08),
+    transparent
+  );
+  transform: skewX(-20deg);
+  transition: left 620ms ease;
+  pointer-events: none;
+}
+
+.product-card:hover::after {
+  left: 145%;
+}
+
+/* Accessibilité : désactiver les animations expressives si demandé */
+@media (prefers-reduced-motion: reduce) {
+  .agro-ticker-track,
+  .ambient-aurora,
+  .ambient-radar span,
+  .hero-float-card,
+  .hero-float-card::after,
+  .wolof-fab-btn::before,
+  .wolof-fab-btn::after,
+  .brand-mark {
+    animation: none !important;
+  }
+  .product-card::after {
+    display: none !important;
+  }
+}

@@ -5,6 +5,7 @@ import { ThemeProvider } from './context/ThemeContext.jsx';
 import { ToastProvider } from './components/ToastProvider.jsx';
 import { Navbar } from './components/Navbar.jsx';
 import { AmbientMotionLayer } from './components/AmbientMotionLayer.jsx';
+import { LiveAgroTicker } from './components/LiveAgroTicker.jsx';
 import { WolofVoiceAssistant } from './components/WolofVoiceAssistant.jsx';
 import { LoginRegisterPage } from './pages/LoginRegisterPage.jsx';
 import { SignalementsPage } from './pages/SignalementsPage.jsx';
@@ -42,6 +43,7 @@ function AppShell() {
     <div className="app-shell">
       <AmbientMotionLayer />
       <Navbar activePage={activePage} onNavigate={setPage} />
+      {!(activePage === 'auth' && !user) && <LiveAgroTicker />}
       <main className="main-shell">
         <div
           key={activePage}
