@@ -131,7 +131,7 @@
   color-scheme: dark;
 
   --background: #09110E;
-  --on-background: #ECF3F0;
+  --on-background: #FFFFFF;
   --surface: #09110E;
   --surface-bright: #101C17;
   --surface-container-lowest: #0F1A16;
@@ -139,23 +139,23 @@
   --surface-container: #172821;
   --surface-container-high: #1E332B;
   --surface-container-highest: #263F35;
-  --on-surface: #ECF3F0;
-  --on-surface-variant: #A0B3AA;
-  --outline: #4F685E;
-  --outline-variant: rgba(160, 179, 170, 0.16);
+  --on-surface: #FFFFFF;
+  --on-surface-variant: #D2E5DC;
+  --outline: #648276;
+  --outline-variant: rgba(210, 229, 220, 0.2);
 
   --primary: #10B981;
   --primary-vibrant: #34D399;
   --emerald: #10B981;
   --emerald-dark: #059669;
-  --emerald-soft: rgba(16, 185, 129, 0.14);
-  --emerald-border: rgba(52, 211, 153, 0.28);
-  --on-primary: #062117;
+  --emerald-soft: rgba(16, 185, 129, 0.16);
+  --emerald-border: rgba(52, 211, 153, 0.34);
+  --on-primary: #FFFFFF;
   --primary-container: #059669;
-  --on-primary-container: #D1FAE5;
+  --on-primary-container: #ECFDF5;
 
   --secondary: #1E332B;
-  --on-secondary: #ECF3F0;
+  --on-secondary: #FFFFFF;
   --secondary-container: rgba(16, 185, 129, 0.14);
   --on-secondary-container: #6EE7B7;
 

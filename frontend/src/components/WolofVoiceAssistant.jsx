@@ -293,7 +293,7 @@ function LiveDataMiniCard({ donnees }) {
     marginTop: '0.6rem',
     padding: '0.52rem 0.7rem',
     borderRadius: '11px',
-    background: '#F4F7F5',
+    background: 'var(--surface-container)',
     border: '1px solid var(--outline-variant)',
     display: 'flex',
     flexWrap: 'wrap',

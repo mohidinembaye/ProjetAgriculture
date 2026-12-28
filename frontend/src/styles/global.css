@@ -734,10 +734,10 @@ select {
 
 .hero-desc {
   margin: 0;
-  font-size: 1rem;
-  line-height: 1.6;
-  color: rgba(246, 248, 247, 0.94);
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+  font-size: 1.02rem;
+  line-height: 1.62;
+  color: #FFFFFF;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.58);
   max-width: 50ch;
 }
 
@@ -3165,4 +3165,76 @@ textarea:focus,
 
 .ambient-radar {
   opacity: 0.45;
+}
+
+/* =========================================================
+   Lisibilité maximale — Écritures claires partout
+   ========================================================= */
+.agro-ticker-val {
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] h1,
+[data-theme="dark"] h2,
+[data-theme="dark"] h3,
+[data-theme="dark"] h4,
+[data-theme="dark"] p,
+[data-theme="dark"] label,
+[data-theme="dark"] strong,
+[data-theme="dark"] .font-headline,
+[data-theme="dark"] .brand-title,
+[data-theme="dark"] .card-title {
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .nav-btn {
+  color: #E6F2EC;
+}
+
+[data-theme="dark"] .nav-btn:hover {
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .btn-primary {
+  background: #059669;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+  background: #10B981;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .filter-chip.active {
+  background: #059669;
+  color: #FFFFFF;
+  border-color: #10B981;
+}
+
+[data-theme="dark"] .sunu-audio-pill--active {
+  background: #059669;
+  color: #FFFFFF;
+  border-color: #10B981;
+}
+
+[data-theme="dark"] .sunu-msg-fr-quote {
+  color: #E2F1EA;
+}
+
+[data-theme="dark"] .sunu-msg-time {
+  color: #CFE3DA;
+  opacity: 0.9;
+}
+
+[data-theme="dark"] .wizard-step-circle {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .app-footer {
+  color: #E2F1EA;
+}
+
+[data-theme="dark"] .glass-card-dark div {
+  color: #FFFFFF;
 }
