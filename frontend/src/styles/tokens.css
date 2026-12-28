@@ -123,3 +123,65 @@
   --touch-target: 44px;
   --focus-ring: 0 0 0 3px rgba(16, 185, 129, 0.28);
 }
+
+/* =========================================================
+   Mode Sombre — Obsidienne & Émeraude (WCAG AAA contraste)
+   ========================================================= */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #09110E;
+  --on-background: #ECF3F0;
+  --surface: #09110E;
+  --surface-bright: #101C17;
+  --surface-container-lowest: #0F1A16;
+  --surface-container-low: #13211B;
+  --surface-container: #172821;
+  --surface-container-high: #1E332B;
+  --surface-container-highest: #263F35;
+  --on-surface: #ECF3F0;
+  --on-surface-variant: #A0B3AA;
+  --outline: #4F685E;
+  --outline-variant: rgba(160, 179, 170, 0.16);
+
+  --primary: #10B981;
+  --primary-vibrant: #34D399;
+  --emerald: #10B981;
+  --emerald-dark: #059669;
+  --emerald-soft: rgba(16, 185, 129, 0.14);
+  --emerald-border: rgba(52, 211, 153, 0.28);
+  --on-primary: #062117;
+  --primary-container: #059669;
+  --on-primary-container: #D1FAE5;
+
+  --secondary: #1E332B;
+  --on-secondary: #ECF3F0;
+  --secondary-container: rgba(16, 185, 129, 0.14);
+  --on-secondary-container: #6EE7B7;
+
+  --success: #10B981;
+  --on-success: #062117;
+  --success-container: rgba(16, 185, 129, 0.15);
+  --on-success-container: #6EE7B7;
+
+  --warning: #F59E0B;
+  --warning-container: rgba(245, 158, 11, 0.15);
+  --on-warning-container: #FCD34D;
+
+  --error: #F87171;
+  --error-container: rgba(248, 113, 113, 0.14);
+  --on-error-container: #FCA5A5;
+
+  --color-info: #34D399;
+  --color-info-bg: rgba(16, 185, 129, 0.1);
+
+  --accent: #10B981;
+  --on-accent: #062117;
+  --accent-container: rgba(16, 185, 129, 0.14);
+  --on-accent-container: #6EE7B7;
+
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.56);
+  --shadow-emerald: 0 10px 26px rgba(16, 185, 129, 0.28);
+}

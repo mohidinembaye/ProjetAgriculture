@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Leaf } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import { ThemeProvider } from './context/ThemeContext.jsx';
 import { ToastProvider } from './components/ToastProvider.jsx';
 import { Navbar } from './components/Navbar.jsx';
 import { AmbientMotionLayer } from './components/AmbientMotionLayer.jsx';
@@ -85,10 +86,12 @@ function AppShell() {
 
 export default function App() {
   return (
-    <ToastProvider>
-      <AuthProvider>
-        <AppShell />
-      </AuthProvider>
-    </ToastProvider>
+    <ThemeProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <AppShell />
+        </AuthProvider>
+      </ToastProvider>
+    </ThemeProvider>
   );
 }

@@ -5,17 +5,21 @@ import {
   Leaf,
   LogIn,
   LogOut,
+  Moon,
   ShieldCheck,
   ShoppingBag,
   Sprout,
+  Sun,
   Truck,
   User
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
 import { RoleBadge } from './StatusBadge.jsx';
 
 export function Navbar({ activePage, onNavigate }) {
   const { user, logout } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
 
   const navItems = [
     { id: 'boutique', label: 'Boutique', icon: ShoppingBag },
@@ -68,6 +72,15 @@ export function Navbar({ activePage, onNavigate }) {
           </nav>
 
           <div className="nav-actions">
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Activer le mode clair' : 'Activer le mode sombre'}
+              title={isDark ? 'Mode clair' : 'Mode sombre'}
+            >
+              {isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+            </button>
             {user ? (
               <>
                 <span className="user-pill">
