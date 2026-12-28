@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Leaf } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import { ToastProvider } from './components/ToastProvider.jsx';
 import { Navbar } from './components/Navbar.jsx';
+import { WolofVoiceAssistant } from './components/WolofVoiceAssistant.jsx';
 import { LoginRegisterPage } from './pages/LoginRegisterPage.jsx';
 import { SignalementsPage } from './pages/SignalementsPage.jsx';
 import { BoutiquePage } from './pages/BoutiquePage.jsx';
@@ -16,10 +18,10 @@ function AppShell() {
 
   if (loading) {
     return (
-      <main style={{ padding: '4rem 1.5rem', textAlign: 'center' }}>
-        <p className="mono" style={{ color: 'var(--on-surface-variant)' }}>
-          Chargement de votre session ProjetAgricole...
-        </p>
+      <main style={{ padding: '5rem 1.5rem', textAlign: 'center' }}>
+        <span className="mono" style={{ color: 'var(--on-surface-variant)', fontSize: '0.88rem' }}>
+          Chargement...
+        </span>
       </main>
     );
   }
@@ -57,14 +59,15 @@ function AppShell() {
         </div>
       </main>
 
+      <WolofVoiceAssistant mode="floating" />
+
       <footer className="app-footer">
         <div className="app-footer-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Leaf size={16} color="var(--primary)" aria-hidden="true" />
-            <strong style={{ color: 'var(--on-surface)' }}>© 2026 ProjetAgricole Sénégal</strong>
-            <span>— Chaîne agricole de la récolte au marché</span>
+            <Leaf size={15} color="var(--primary)" aria-hidden="true" />
+            <strong style={{ color: 'var(--on-surface)' }}>ProjetAgricole Sénégal</strong>
           </div>
-          <div className="mono" style={{ fontSize: '0.78rem' }}>
+          <div className="mono" style={{ fontSize: '0.76rem' }}>
             Niayes • Casamance • Vallée du Fleuve • Bassin Arachidier
           </div>
         </div>
@@ -75,8 +78,10 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppShell />
-    </AuthProvider>
+    <ToastProvider>
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
+    </ToastProvider>
   );
 }

@@ -3,6 +3,7 @@ import { validateCoordinates } from '../adapters/weatherAdapter.js';
 import { predictYield, SUPPORTED_CROPS } from '../ai/yieldPredictor.js';
 import { forecastPrice } from '../ai/priceForecaster.js';
 import { optimizeIrrigation } from '../ai/irrigationOptimizer.js';
+import { processWolofQuestion } from '../ai/wolofAssistant.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -12,6 +13,7 @@ export function createIaService({
   diseaseDetector,
   minioAdapter,
   imageMetaStore,
+  produitStore = null,
   auditStore = null
 }) {
   return {
@@ -304,6 +306,22 @@ export function createIaService({
       return iaStore.listIrrigationPlans({
         userId: user.id,
         isAdmin: user.role === 'ADMIN'
+      });
+    },
+
+    async askWolofAssistant(input, user = null) {
+      return processWolofQuestion({
+        question: input?.question,
+        region: input?.region ?? null,
+        latitude: input?.latitude ?? null,
+        longitude: input?.longitude ?? null,
+        langue: input?.langue ?? null,
+        user,
+        services: {
+          weatherAdapter,
+          iaStore,
+          produitStore
+        }
       });
     }
   };

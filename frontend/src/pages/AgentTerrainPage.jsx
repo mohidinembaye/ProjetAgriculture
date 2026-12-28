@@ -1,35 +1,84 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis
+} from 'recharts';
 import {
   AlertTriangle,
-  CheckCircle2,
   FileLock2,
   Lock,
   Package,
   PlusCircle,
   ShieldOff,
   Truck,
-  XCircle
+  X
 } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useToast } from '../components/ToastProvider.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
+import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
+import { SmartImage } from '../components/SmartImage.jsx';
+import { getSignalementPrimaryImage } from '../utils/media.js';
+
+const QUEUE_STATUS_PILLS = [
+  { value: '', label: 'Tous' },
+  { value: 'SIGNALE', label: 'À prendre' },
+  { value: 'ASSIGNE', label: 'Assignés' },
+  { value: 'COLLECTE_STOCKEE', label: 'À publier' },
+  { value: 'EN_VENTE', label: 'En vente' },
+  { value: 'REJETE', label: 'Rejetés' }
+];
+
+const QUICK_REJECTION_MOTIFS = [
+  'Qualité non conforme au calibrage',
+  'Lot inaccessible lors du passage',
+  'Quantité insuffisante pour collecte',
+  'Lot endommagé'
+];
+
+function StockTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  const item = payload[0]?.payload;
+  return (
+    <div className="recharts-glass-tooltip">
+      <div style={{ fontWeight: 700, color: '#10B981' }}>{item?.fullTitle || label}</div>
+      <div className="mono" style={{ fontSize: '0.78rem', marginTop: '0.18rem' }}>
+        Stock : <strong>{item?.stock_disponible} {item?.unite || 'kg'}</strong> (seuil {item?.seuil_alerte})
+      </div>
+    </div>
+  );
+}
 
 export function AgentTerrainPage({ onRequireAuth }) {
   const { user, token } = useAuth();
-  const [tab, setTab] = useState('file'); // 'file' | 'stock'
+  const toast = useToast();
+
+  const [tab, setTab] = useState('file');
+  const [statusFilter, setStatusFilter] = useState('');
   const [signalements, setSignalements] = useState([]);
   const [stockProduits, setStockProduits] = useState([]);
   const [alertesSeuil, setAlertesSeuil] = useState([]);
   const [mouvements, setMouvements] = useState([]);
-  const [modal, setModal] = useState(null); // { type: 'collecter'|'rejeter'|'publier', sig }
+
+  const [modal, setModal] = useState(null);
+  const [modalStep, setModalStep] = useState(0);
   const [modalInput, setModalInput] = useState('');
+  const [submittingModal, setSubmittingModal] = useState(false);
+
   const [ajustement, setAjustement] = useState({
     produit_id: '',
     type_mouvement: 'AJUSTEMENT',
     quantite_delta: '',
     motif: ''
   });
-  const [feedback, setFeedback] = useState(null);
 
   const isAllowed = user && (user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN');
 
@@ -47,7 +96,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
       setAlertesSeuil(alrData.produits || []);
       setMouvements(mvtData.mouvements || []);
     } catch (err) {
-      setFeedback({ type: 'error', message: err.message });
+      toast.apiError(err);
     }
   }
 
@@ -55,13 +104,37 @@ export function AgentTerrainPage({ onRequireAuth }) {
     loadAll();
   }, [token, isAllowed]);
 
+  const filteredSignalements = useMemo(() => {
+    if (!statusFilter) return signalements;
+    return signalements.filter((s) => s.statut === statusFilter);
+  }, [signalements, statusFilter]);
+
+  const stockChartData = useMemo(() => {
+    return stockProduits.slice(0, 10).map((p) => ({
+      name: p.titre.length > 14 ? `${p.titre.slice(0, 14)}…` : p.titre,
+      fullTitle: p.titre,
+      stock_disponible: Number(p.stock_disponible || 0),
+      seuil_alerte: Number(p.seuil_alerte || 10),
+      unite: p.unite || 'kg',
+      alerte: Boolean(p.alerte_seuil_bas)
+    }));
+  }, [stockProduits]);
+
+  const avgThreshold = useMemo(() => {
+    if (stockChartData.length === 0) return 10;
+    return Math.round(stockChartData.reduce((acc, item) => acc + item.seuil_alerte, 0) / stockChartData.length);
+  }, [stockChartData]);
+
   if (!user) {
     return (
-      <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <Lock size={20} color="var(--error)" aria-hidden="true" />
-          <span>Authentification requise pour accéder à la console Agent Terrain.</span>
-        </div>
+      <div className="card" style={{ maxWidth: '520px', margin: '1.5rem auto', textAlign: 'center', padding: '2.2rem 1.8rem' }}>
+        <span className="brand-mark" style={{ margin: '0 auto 0.9rem', width: 46, height: 46 }}>
+          <Lock size={20} />
+        </span>
+        <h2 style={{ margin: '0 0 0.45rem' }}>Agent &amp; Stock</h2>
+        <p style={{ margin: '0 0 1.25rem', color: 'var(--on-surface-variant)' }}>
+          Connectez-vous pour gérer les collectes et les stocks.
+        </p>
         <button type="button" className="btn btn-primary" onClick={onRequireAuth}>
           Se connecter
         </button>
@@ -71,28 +144,43 @@ export function AgentTerrainPage({ onRequireAuth }) {
 
   if (!isAllowed) {
     return (
-      <div className="alert-banner alert-403" role="alert" style={{ marginBottom: 0 }}>
-        <ShieldOff size={20} aria-hidden="true" />
-        <strong>403 Forbidden — Accès réservé aux Agents Terrain et Administrateurs.</strong>
+      <div className="alert-banner alert-warning" role="alert" style={{ marginBottom: 0 }}>
+        <ShieldOff size={18} />
+        <span>Accès réservé aux agents de terrain et administrateurs.</span>
       </div>
     );
   }
 
+  function openWorkflowModal(type, sig) {
+    setModal({ type, sig });
+    setModalStep(0);
+    if (type === 'collecter') setModalInput(String(sig.quantite_estimee || 100));
+    else if (type === 'publier') setModalInput(String(sig.prix_souhaite || 500));
+    else setModalInput('');
+  }
+
   async function handleAssigner(id) {
-    setFeedback(null);
     try {
       await apiRequest(`/api/signalements/${id}/assigner`, { method: 'PATCH', token });
-      setFeedback({ type: 'success', message: 'Signalement pris en charge (ASSIGNE).' });
+      toast.success('Lot pris en charge.');
       await loadAll();
     } catch (err) {
-      setFeedback({ type: 'error', message: err.message });
+      toast.apiError(err);
     }
+  }
+
+  function handleModalNext() {
+    if (modal?.type === 'rejeter' && !modalInput.trim()) {
+      toast.warning('Indiquez un motif avant de continuer.');
+      return;
+    }
+    setModalStep(1);
   }
 
   async function handleModalSubmit(e) {
     e.preventDefault();
     if (!modal) return;
-    setFeedback(null);
+    setSubmittingModal(true);
     try {
       if (modal.type === 'collecter') {
         await apiRequest(`/api/signalements/${modal.sig.id}/collecter`, {
@@ -100,33 +188,35 @@ export function AgentTerrainPage({ onRequireAuth }) {
           token,
           body: { quantite_collectee: Number(modalInput) }
         });
-        setFeedback({ type: 'success', message: 'Récolte collectée et entrée de stock enregistrée (ENTREE).' });
+        toast.success('Collecte enregistrée en stock.');
       } else if (modal.type === 'rejeter') {
         await apiRequest(`/api/signalements/${modal.sig.id}/rejeter`, {
           method: 'PATCH',
           token,
-          body: { motif_rejet: modalInput }
+          body: { motif_rejet: modalInput.trim() }
         });
-        setFeedback({ type: 'success', message: 'Signalement rejeté avec motif tracé.' });
+        toast.info('Lot rejeté.');
       } else if (modal.type === 'publier') {
         await apiRequest(`/api/signalements/${modal.sig.id}/publier`, {
           method: 'PATCH',
           token,
           body: { prix_unitaire: Number(modalInput) }
         });
-        setFeedback({ type: 'success', message: 'Produit publié en boutique (EN_VENTE).' });
+        toast.success('Lot publié en boutique.');
       }
       setModal(null);
       setModalInput('');
+      setModalStep(0);
       await loadAll();
     } catch (err) {
-      setFeedback({ type: 'error', message: err.message });
+      toast.apiError(err);
+    } finally {
+      setSubmittingModal(false);
     }
   }
 
   async function handleAjustement(e) {
     e.preventDefault();
-    setFeedback(null);
     try {
       await apiRequest('/api/stock/ajustements', {
         method: 'POST',
@@ -139,23 +229,25 @@ export function AgentTerrainPage({ onRequireAuth }) {
         }
       });
       setAjustement({ produit_id: '', type_mouvement: 'AJUSTEMENT', quantite_delta: '', motif: '' });
-      setFeedback({ type: 'success', message: 'Mouvement compensatoire enregistré.' });
+      toast.success('Mouvement enregistré.');
       await loadAll();
     } catch (err) {
-      setFeedback({ type: 'error', message: err.message });
+      toast.apiError(err);
     }
   }
+
+  const wizardSteps =
+    modal?.type === 'collecter'
+      ? [{ id: 'verif', title: 'Lot' }, { id: 'pesee', title: 'Pesée' }]
+      : modal?.type === 'publier'
+      ? [{ id: 'controle', title: 'Stock' }, { id: 'tarif', title: 'Prix' }]
+      : [{ id: 'motif', title: 'Motif' }, { id: 'confirm', title: 'Confirmation' }];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
       <header className="page-header" style={{ marginBottom: 0 }}>
-        <div>
-          <h1 className="page-title">Console Agent Terrain &amp; Stock</h1>
-          <p className="page-subtitle">
-            Collecte terrain, publication boutique et registre de stock immuable.
-          </p>
-        </div>
-        <div className="tablist-pill" role="tablist" aria-label="Vues Agent Terrain">
+        <h1 className="page-title">Agent Terrain &amp; Stock</h1>
+        <div className="tablist-pill" role="tablist">
           <button
             type="button"
             role="tab"
@@ -163,8 +255,8 @@ export function AgentTerrainPage({ onRequireAuth }) {
             className={`tab-pill ${tab === 'file' ? 'active' : ''}`}
             onClick={() => setTab('file')}
           >
-            <Truck size={16} aria-hidden="true" />
-            <span>File Signalements ({signalements.length})</span>
+            <Truck size={15} />
+            <span>Signalements ({signalements.length})</span>
           </button>
           <button
             type="button"
@@ -173,98 +265,84 @@ export function AgentTerrainPage({ onRequireAuth }) {
             className={`tab-pill ${tab === 'stock' ? 'active' : ''}`}
             onClick={() => setTab('stock')}
           >
-            <Package size={16} aria-hidden="true" />
-            <span>Stock &amp; Mouvements</span>
+            <Package size={15} />
+            <span>Stock</span>
           </button>
         </div>
       </header>
 
       {alertesSeuil.length > 0 && (
-        <div role="status" className="alert-banner alert-warning" style={{ marginBottom: 0 }}>
-          <AlertTriangle size={18} aria-hidden="true" />
+        <div role="status" className="alert-banner alert-warning" style={{ marginBottom: 0, fontSize: '0.86rem' }}>
+          <AlertTriangle size={17} />
           <span>
-            <strong>Alerte seuil bas :</strong> {alertesSeuil.length} produit(s) ont un stock inférieur ou égal au seuil (
-            {alertesSeuil.map((p) => `${p.titre}: ${p.stock_disponible}`).join(', ')}).
+            Stock bas ({alertesSeuil.length}) : {alertesSeuil.map((p) => `${p.titre} (${p.stock_disponible})`).join(', ')}
           </span>
         </div>
       )}
 
-      {feedback && (
-        <div
-          role="alert"
-          className={`alert-banner ${feedback.type === 'success' ? 'alert-success' : 'alert-400'}`}
-          style={{ marginBottom: 0 }}
-        >
-          {feedback.type === 'success' ? <CheckCircle2 size={18} aria-hidden="true" /> : <XCircle size={18} aria-hidden="true" />}
-          <span>{feedback.message}</span>
-        </div>
-      )}
-
       {tab === 'file' ? (
-        <section className="card" aria-label="File des signalements">
+        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="chip-group">
+            {QUEUE_STATUS_PILLS.map((pill) => (
+              <button
+                key={pill.value || 'ALL'}
+                type="button"
+                className={`filter-chip ${statusFilter === pill.value ? 'active' : ''}`}
+                onClick={() => setStatusFilter(pill.value)}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
+
           <div className="data-table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Titre</th>
+                  <th>Photo</th>
+                  <th>Lot</th>
                   <th>Région</th>
-                  <th>Quantité</th>
+                  <th>Volume</th>
                   <th>Statut</th>
-                  <th>Actions</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
-                {signalements.map((sig) => (
+                {filteredSignalements.map((sig) => (
                   <tr key={sig.id}>
+                    <td>
+                      <SmartImage
+                        src={getSignalementPrimaryImage(sig)}
+                        fallbackSrc="/images/signalement_parcel_photo.jpg"
+                        token={token}
+                        alt={sig.titre}
+                        style={{ width: 48, height: 36, borderRadius: 6 }}
+                      />
+                    </td>
                     <td style={{ fontWeight: 700 }}>{sig.titre}</td>
                     <td>{sig.region}</td>
-                    <td className="mono tabular-nums">
-                      {sig.quantite_collectee ?? sig.quantite_estimee} {sig.unite}
-                    </td>
+                    <td className="mono">{sig.quantite_collectee ?? sig.quantite_estimee} {sig.unite || 'kg'}</td>
+                    <td><StatusBadge status={sig.statut} /></td>
                     <td>
-                      <StatusBadge status={sig.statut} />
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                         {sig.statut === 'SIGNALE' && (
                           <button type="button" className="btn btn-primary" onClick={() => handleAssigner(sig.id)}>
-                            Prendre en charge
+                            Prendre
                           </button>
                         )}
                         {sig.statut === 'ASSIGNE' && (
                           <>
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              onClick={() => {
-                                setModal({ type: 'collecter', sig });
-                                setModalInput(String(sig.quantite_estimee));
-                              }}
-                            >
+                            <button type="button" className="btn btn-primary" onClick={() => openWorkflowModal('collecter', sig)}>
                               Collecter
                             </button>
-                            <button
-                              type="button"
-                              className="btn btn-danger-outline"
-                              onClick={() => {
-                                setModal({ type: 'rejeter', sig });
-                                setModalInput('');
-                              }}
-                            >
+                            <button type="button" className="btn btn-danger-outline" onClick={() => openWorkflowModal('rejeter', sig)}>
                               Rejeter
                             </button>
                           </>
                         )}
                         {sig.statut === 'COLLECTE_STOCKEE' && (
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            onClick={() => {
-                              setModal({ type: 'publier', sig });
-                              setModalInput(String(sig.prix_souhaite || 500));
-                            }}
-                          >
-                            Publier le lot
+                          <button type="button" className="btn btn-dark" onClick={() => openWorkflowModal('publier', sig)}>
+                            Publier
                           </button>
                         )}
                       </div>
@@ -277,19 +355,54 @@ export function AgentTerrainPage({ onRequireAuth }) {
         </section>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          <section className="card" aria-label="Ajustement compensatoire">
-            <h2 style={{ marginTop: 0, fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <PlusCircle size={18} color="var(--primary)" aria-hidden="true" />
-              <span>Écriture compensatoire (AJUSTEMENT / RETOUR)</span>
+          <section className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Niveaux de stock</h2>
+              <span className="badge mono">Seuil moyen : {avgThreshold} kg</span>
+            </div>
+
+            {stockChartData.length === 0 ? (
+              <p style={{ color: 'var(--on-surface-variant)', margin: 0 }}>Aucun stock enregistré.</p>
+            ) : (
+              <div style={{ width: '100%', height: 250 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={stockChartData} margin={{ top: 10, right: 16, left: -12, bottom: 12 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8E5" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fill: '#596A63', fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: '#596A63', fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <Tooltip content={<StockTooltip />} />
+                    <ReferenceLine y={avgThreshold} stroke="#B45309" strokeDasharray="5 4" strokeWidth={1.5} />
+                    <Bar dataKey="stock_disponible" name="Stock" radius={[7, 7, 0, 0]} maxBarSize={46} isAnimationActive={true}>
+                      {stockChartData.map((entry, idx) => (
+                        <Cell
+                          key={idx}
+                          fill={
+                            entry.stock_disponible <= 0
+                              ? '#B91C1C'
+                              : entry.alerte
+                              ? '#B45309'
+                              : '#0F6B46'
+                          }
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </section>
+
+          <section className="card">
+            <h2 style={{ marginTop: 0, fontSize: '1.15rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <PlusCircle size={17} color="var(--primary)" />
+              <span>Ajustement compensatoire</span>
             </h2>
             <form
               onSubmit={handleAjustement}
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.85rem', alignItems: 'end' }}
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.8rem', alignItems: 'end' }}
             >
               <div>
-                <label htmlFor="adj-prod" className="field-label" style={{ display: 'block', marginBottom: '0.3rem' }}>
-                  Produit
-                </label>
+                <label htmlFor="adj-prod" className="field-label" style={{ display: 'block', marginBottom: '0.28rem' }}>Produit</label>
                 <select
                   id="adj-prod"
                   required
@@ -299,15 +412,13 @@ export function AgentTerrainPage({ onRequireAuth }) {
                   <option value="">Sélectionner...</option>
                   {stockProduits.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.titre} (Stock: {p.stock_disponible})
+                      {p.titre} ({p.stock_disponible})
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label htmlFor="adj-type" className="field-label" style={{ display: 'block', marginBottom: '0.3rem' }}>
-                  Type
-                </label>
+                <label htmlFor="adj-type" className="field-label" style={{ display: 'block', marginBottom: '0.28rem' }}>Type</label>
                 <select
                   id="adj-type"
                   value={ajustement.type_mouvement}
@@ -318,9 +429,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
                 </select>
               </div>
               <div>
-                <label htmlFor="adj-delta" className="field-label" style={{ display: 'block', marginBottom: '0.3rem' }}>
-                  Delta (+/-)
-                </label>
+                <label htmlFor="adj-delta" className="field-label" style={{ display: 'block', marginBottom: '0.28rem' }}>Delta</label>
                 <input
                   id="adj-delta"
                   type="number"
@@ -331,9 +440,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
                 />
               </div>
               <div>
-                <label htmlFor="adj-motif" className="field-label" style={{ display: 'block', marginBottom: '0.3rem' }}>
-                  Motif obligatoire
-                </label>
+                <label htmlFor="adj-motif" className="field-label" style={{ display: 'block', marginBottom: '0.28rem' }}>Motif</label>
                 <input
                   id="adj-motif"
                   type="text"
@@ -342,18 +449,15 @@ export function AgentTerrainPage({ onRequireAuth }) {
                   onChange={(e) => setAjustement((a) => ({ ...a, motif: e.target.value }))}
                 />
               </div>
-              <button type="submit" className="btn btn-primary">
-                Enregistrer
-              </button>
+              <button type="submit" className="btn btn-primary">Enregistrer</button>
             </form>
           </section>
 
           <section className="card" aria-label="Registre stock immuable">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Grand livre des mouvements de stock</h2>
-              <span className="badge mono" style={{ backgroundColor: 'var(--surface-container)', color: 'var(--on-surface-variant)' }}>
-                <FileLock2 size={14} aria-hidden="true" />
-                <span>Registre immuable (lecture seule)</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Mouvements de stock</h2>
+              <span className="badge mono">
+                <FileLock2 size={13} /> Lecture seule
               </span>
             </div>
             <div className="data-table-wrap">
@@ -364,7 +468,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
                     <th>Produit</th>
                     <th>Type</th>
                     <th>Delta</th>
-                    <th>Avant → Après</th>
+                    <th>Stock</th>
                     <th>Motif</th>
                   </tr>
                 </thead>
@@ -373,17 +477,11 @@ export function AgentTerrainPage({ onRequireAuth }) {
                     <tr key={m.id}>
                       <td className="mono">{new Date(m.created_at).toLocaleString('fr-FR')}</td>
                       <td style={{ fontWeight: 700 }}>{m.produit_titre || m.produit_id}</td>
-                      <td>
-                        <span className="badge mono" style={{ backgroundColor: 'var(--surface-container)' }}>
-                          {m.type_mouvement}
-                        </span>
-                      </td>
-                      <td className="mono tabular-nums">
+                      <td><span className="badge mono">{m.type_mouvement}</span></td>
+                      <td className="mono" style={{ color: m.quantite_delta >= 0 ? 'var(--primary)' : 'var(--error)', fontWeight: 700 }}>
                         {m.quantite_delta > 0 ? `+${m.quantite_delta}` : m.quantite_delta}
                       </td>
-                      <td className="mono tabular-nums">
-                        {m.stock_avant} → {m.stock_apres}
-                      </td>
+                      <td className="mono">{m.stock_avant} → {m.stock_apres}</td>
                       <td>{m.motif}</td>
                     </tr>
                   ))}
@@ -401,49 +499,129 @@ export function AgentTerrainPage({ onRequireAuth }) {
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(25, 28, 25, 0.55)',
+            backgroundColor: 'rgba(14, 23, 20, 0.55)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             padding: '1rem',
-            zIndex: 50
+            zIndex: 900
           }}
         >
-          <form
-            onSubmit={handleModalSubmit}
-            className="card surface-enter"
-            style={{ width: '100%', maxWidth: '440px', display: 'flex', flexDirection: 'column', gap: '1rem' }}
-          >
-            <h2 style={{ margin: 0, fontSize: '1.25rem' }}>
-              {modal.type === 'collecter' && `Collecter : ${modal.sig.titre}`}
-              {modal.type === 'rejeter' && `Rejeter : ${modal.sig.titre}`}
-              {modal.type === 'publier' && `Publier : ${modal.sig.titre}`}
-            </h2>
-            <div>
-              <label htmlFor="modal-field" className="field-label" style={{ display: 'block', marginBottom: '0.35rem' }}>
-                {modal.type === 'collecter' && `Quantité réelle collectée (${modal.sig.unite})`}
-                {modal.type === 'rejeter' && 'Motif du rejet (obligatoire)'}
-                {modal.type === 'publier' && `Prix unitaire de vente (FCFA / ${modal.sig.unite})`}
-              </label>
-              <input
-                id="modal-field"
-                type={modal.type === 'rejeter' ? 'text' : 'number'}
-                step={modal.type === 'rejeter' ? undefined : '0.01'}
-                required
-                value={modalInput}
-                onChange={(e) => setModalInput(e.target.value)}
-              />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
-              <button type="button" className="btn btn-secondary" onClick={() => setModal(null)}>
-                Annuler
-              </button>
-              <button type="submit" className="btn btn-primary">
-                Confirmer
+          <div className="card surface-enter" style={{ width: '100%', maxWidth: '500px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <h2 style={{ margin: 0, fontSize: '1.18rem' }}>{modal.sig.titre}</h2>
+              <button
+                type="button"
+                aria-label="Fermer"
+                onClick={() => setModal(null)}
+                className="btn btn-secondary"
+                style={{ minHeight: '34px', padding: '0.25rem 0.45rem' }}
+              >
+                <X size={15} />
               </button>
             </div>
-          </form>
+
+            <MultiStepWizard
+              steps={wizardSteps}
+              currentStep={modalStep}
+              onStepChange={(idx) => setModalStep(idx)}
+              onNext={handleModalNext}
+              onPrev={() => setModalStep(0)}
+              onSubmit={handleModalSubmit}
+              submitting={submittingModal}
+              submitLabel={
+                modal.type === 'collecter' ? 'Valider la collecte' : modal.type === 'publier' ? 'Mettre en vente' : 'Confirmer'
+              }
+            >
+              {modalStep === 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
+                    <SmartImage
+                      src={getSignalementPrimaryImage(modal.sig)}
+                      fallbackSrc="/images/signalement_parcel_photo.jpg"
+                      token={token}
+                      alt={modal.sig.titre}
+                      style={{ width: 92, height: 68, borderRadius: 10, flexShrink: 0 }}
+                    />
+                    <div style={{ fontSize: '0.86rem' }}>
+                      <div style={{ fontWeight: 700 }}>{modal.sig.region} • {modal.sig.categorie}</div>
+                      <div className="mono" style={{ color: 'var(--on-surface-variant)', marginTop: '0.2rem' }}>
+                        {modal.sig.quantite_collectee ?? modal.sig.quantite_estimee} {modal.sig.unite || 'kg'} • {modal.sig.prix_souhaite} FCFA
+                      </div>
+                    </div>
+                  </div>
+
+                  {modal.type === 'rejeter' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                      <div className="chip-group">
+                        {QUICK_REJECTION_MOTIFS.map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            className={`filter-chip ${modalInput === m ? 'active-alert' : ''}`}
+                            style={{ fontSize: '0.76rem', minHeight: '32px', padding: '0.25rem 0.65rem' }}
+                            onClick={() => setModalInput(m)}
+                          >
+                            {m}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        required
+                        value={modalInput}
+                        onChange={(e) => setModalInput(e.target.value)}
+                        placeholder="Motif du rejet..."
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {modalStep === 1 && (
+                <div>
+                  {modal.type === 'collecter' && (
+                    <div className="field" style={{ marginBottom: 0 }}>
+                      <label htmlFor="modal-qte">Quantité collectée ({modal.sig.unite || 'kg'})</label>
+                      <input
+                        id="modal-qte"
+                        type="number"
+                        step="0.01"
+                        min="0.1"
+                        required
+                        className="mono"
+                        value={modalInput}
+                        onChange={(e) => setModalInput(e.target.value)}
+                      />
+                    </div>
+                  )}
+
+                  {modal.type === 'publier' && (
+                    <div className="field" style={{ marginBottom: 0 }}>
+                      <label htmlFor="modal-prix">Prix boutique (FCFA / {modal.sig.unite || 'kg'})</label>
+                      <input
+                        id="modal-prix"
+                        type="number"
+                        step="1"
+                        min="1"
+                        required
+                        className="mono"
+                        value={modalInput}
+                        onChange={(e) => setModalInput(e.target.value)}
+                      />
+                    </div>
+                  )}
+
+                  {modal.type === 'rejeter' && (
+                    <div className="alert-banner alert-error" style={{ marginBottom: 0 }}>
+                      <span>Motif : {modalInput}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </MultiStepWizard>
+          </div>
         </div>
       )}
     </div>

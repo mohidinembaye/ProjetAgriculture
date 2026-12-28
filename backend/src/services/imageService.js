@@ -89,14 +89,25 @@ export function createImageService({ minioAdapter, imageMetaStore }) {
       if (bucket === 'diagnostics' && !user) {
         throw new AppError(401, 'Authentification requise', 'UNAUTHORIZED');
       }
-      if (!ALLOWED_BUCKETS.has(bucket) || !/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(objectKey)) {
+      if (!ALLOWED_BUCKETS.has(bucket) || !/^([0-9a-f-]{36}|seed-[a-z0-9-]+)\.(jpg|png|webp)$/.test(objectKey)) {
         throw new AppError(400, 'Référence image invalide', 'VALIDATION_ERROR');
       }
 
       const meta = await imageMetaStore.findByKey(bucket, objectKey);
 
+      async function readObject(targetBucket) {
+        try {
+          return await minioAdapter.getObject(targetBucket, objectKey);
+        } catch (err) {
+          if (err.code === 'NoSuchKey') {
+            throw new AppError(404, 'Image introuvable', 'NOT_FOUND');
+          }
+          throw err;
+        }
+      }
+
       if (meta?.isPublic) {
-        return minioAdapter.getObject(meta.actualBucket || bucket, objectKey);
+        return readObject(meta.actualBucket || bucket);
       }
 
       if (!user) {
@@ -115,14 +126,7 @@ export function createImageService({ minioAdapter, imageMetaStore }) {
         throw new AppError(403, 'Accès interdit à cette image privée', 'FORBIDDEN');
       }
 
-      try {
-        return await minioAdapter.getObject(bucket, objectKey);
-      } catch (err) {
-        if (err.code === 'NoSuchKey') {
-          throw new AppError(404, 'Image introuvable', 'NOT_FOUND');
-        }
-        throw err;
-      }
+      return readObject(meta.actualBucket || bucket);
     }
   };
 }

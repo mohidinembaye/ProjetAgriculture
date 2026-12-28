@@ -2,16 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { FileLock2, Lock, ShieldCheck, ShieldOff, Sliders, Users } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useToast } from '../components/ToastProvider.jsx';
 import { RoleBadge } from '../components/StatusBadge.jsx';
 
 export function AdminPage({ onRequireAuth }) {
   const { user, token } = useAuth();
-  const [tab, setTab] = useState('users'); // 'users' | 'seuils' | 'audit'
+  const toast = useToast();
+
+  const [tab, setTab] = useState('users');
   const [users, setUsers] = useState([]);
   const [seuils, setSeuils] = useState([]);
   const [audits, setAudits] = useState([]);
   const [seuilEdits, setSeuilEdits] = useState({});
-  const [feedback, setFeedback] = useState(null);
 
   const isAdmin = user?.role === 'ADMIN';
 
@@ -30,7 +32,7 @@ export function AdminPage({ onRequireAuth }) {
       setSeuilEdits(edits);
       setAudits(aData.audits || []);
     } catch (err) {
-      setFeedback({ type: 'error', message: err.message });
+      toast.apiError(err);
     }
   }
 
@@ -40,11 +42,14 @@ export function AdminPage({ onRequireAuth }) {
 
   if (!user) {
     return (
-      <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-          <Lock size={20} color="var(--error)" aria-hidden="true" />
-          <span>Authentification requise pour accéder à l&apos;administration.</span>
-        </div>
+      <div className="card" style={{ maxWidth: '520px', margin: '1.5rem auto', textAlign: 'center', padding: '2.2rem 1.8rem' }}>
+        <span className="brand-mark" style={{ margin: '0 auto 0.9rem', width: 46, height: 46 }}>
+          <Lock size={20} />
+        </span>
+        <h2 style={{ margin: '0 0 0.45rem' }}>Administration</h2>
+        <p style={{ margin: '0 0 1.25rem', color: 'var(--on-surface-variant)' }}>
+          Connectez-vous avec un compte administrateur.
+        </p>
         <button type="button" className="btn btn-primary" onClick={onRequireAuth}>
           Se connecter
         </button>
@@ -54,53 +59,46 @@ export function AdminPage({ onRequireAuth }) {
 
   if (!isAdmin) {
     return (
-      <div className="alert-banner alert-403" role="alert" style={{ marginBottom: 0 }}>
-        <ShieldOff size={20} aria-hidden="true" />
-        <strong>403 Forbidden — Espace strictement réservé au rôle ADMIN.</strong>
+      <div className="alert-banner alert-warning" role="alert" style={{ marginBottom: 0 }}>
+        <ShieldOff size={18} />
+        <span>Accès réservé à l’administration.</span>
       </div>
     );
   }
 
   async function handleRoleChange(userId, role) {
-    setFeedback(null);
     try {
       await apiRequest(`/api/admin/users/${userId}/role`, {
         method: 'PATCH',
         token,
         body: { role }
       });
-      setFeedback({ type: 'success', message: 'Rôle utilisateur mis à jour.' });
+      toast.success(`Rôle mis à jour : ${role}.`);
       await loadAll();
     } catch (err) {
-      setFeedback({ type: 'error', message: err.message });
+      toast.apiError(err);
     }
   }
 
   async function handleSaveSeuil(cle) {
-    setFeedback(null);
     try {
       await apiRequest(`/api/admin/seuils/${cle}`, {
         method: 'PUT',
         token,
         body: { valeur_num: Number(seuilEdits[cle]) }
       });
-      setFeedback({ type: 'success', message: `Seuil "${cle}" mis à jour.` });
+      toast.success(`Seuil ${cle} enregistré.`);
       await loadAll();
     } catch (err) {
-      setFeedback({ type: 'error', message: err.message });
+      toast.apiError(err);
     }
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
       <header className="page-header" style={{ marginBottom: 0 }}>
-        <div>
-          <h1 className="page-title">Administration &amp; Audit</h1>
-          <p className="page-subtitle">
-            Gestion des rôles, seuils Q06 et journal d&apos;audit immuable.
-          </p>
-        </div>
-        <div className="tablist-pill" role="tablist" aria-label="Sections d'administration">
+        <h1 className="page-title">Administration</h1>
+        <div className="tablist-pill" role="tablist">
           <button
             type="button"
             role="tab"
@@ -108,7 +106,7 @@ export function AdminPage({ onRequireAuth }) {
             className={`tab-pill ${tab === 'users' ? 'active' : ''}`}
             onClick={() => setTab('users')}
           >
-            <Users size={16} aria-hidden="true" />
+            <Users size={15} />
             <span>Utilisateurs ({users.length})</span>
           </button>
           <button
@@ -118,7 +116,7 @@ export function AdminPage({ onRequireAuth }) {
             className={`tab-pill ${tab === 'seuils' ? 'active' : ''}`}
             onClick={() => setTab('seuils')}
           >
-            <Sliders size={16} aria-hidden="true" />
+            <Sliders size={15} />
             <span>Seuils</span>
           </button>
           <button
@@ -128,32 +126,22 @@ export function AdminPage({ onRequireAuth }) {
             className={`tab-pill ${tab === 'audit' ? 'active' : ''}`}
             onClick={() => setTab('audit')}
           >
-            <ShieldCheck size={16} aria-hidden="true" />
+            <ShieldCheck size={15} />
             <span>Audit ({audits.length})</span>
           </button>
         </div>
       </header>
 
-      {feedback && (
-        <div
-          role="alert"
-          className={`alert-banner ${feedback.type === 'success' ? 'alert-success' : 'alert-400'}`}
-          style={{ marginBottom: 0 }}
-        >
-          <span>{feedback.message}</span>
-        </div>
-      )}
-
       {tab === 'users' && (
-        <section className="card" aria-label="Utilisateurs et rôles">
+        <section className="card">
           <div className="data-table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
                   <th>Nom</th>
                   <th>Email</th>
-                  <th>Rôle actuel</th>
-                  <th>Modifier le rôle</th>
+                  <th>Rôle</th>
+                  <th>Modifier</th>
                 </tr>
               </thead>
               <tbody>
@@ -161,9 +149,7 @@ export function AdminPage({ onRequireAuth }) {
                   <tr key={u.id}>
                     <td style={{ fontWeight: 700 }}>{u.nom}</td>
                     <td className="mono">{u.email}</td>
-                    <td>
-                      <RoleBadge role={u.role} />
-                    </td>
+                    <td><RoleBadge role={u.role} /></td>
                     <td>
                       <select
                         aria-label={`Rôle de ${u.nom}`}
@@ -184,8 +170,8 @@ export function AdminPage({ onRequireAuth }) {
       )}
 
       {tab === 'seuils' && (
-        <section className="card" aria-label="Configuration des seuils">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+        <section className="card">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
             {seuils.map((s) => (
               <div
                 key={s.cle}
@@ -194,14 +180,14 @@ export function AdminPage({ onRequireAuth }) {
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   flexWrap: 'wrap',
-                  gap: '0.75rem',
-                  borderBottom: '1px solid var(--surface-container-high)',
+                  gap: '0.7rem',
+                  borderBottom: '1px solid var(--outline-variant)',
                   paddingBottom: '0.75rem'
                 }}
               >
                 <div>
                   <div className="mono" style={{ fontWeight: 700 }}>{s.cle}</div>
-                  <div style={{ fontSize: '0.86rem', color: 'var(--on-surface-variant)' }}>{s.description}</div>
+                  <div style={{ fontSize: '0.84rem', color: 'var(--on-surface-variant)' }}>{s.description}</div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <input
@@ -210,9 +196,9 @@ export function AdminPage({ onRequireAuth }) {
                     aria-label={`Valeur pour ${s.cle}`}
                     value={seuilEdits[s.cle] ?? ''}
                     onChange={(e) => setSeuilEdits((prev) => ({ ...prev, [s.cle]: e.target.value }))}
-                    style={{ width: '110px' }}
+                    style={{ width: '105px' }}
                   />
-                  <span className="mono" style={{ fontSize: '0.84rem' }}>{s.unite}</span>
+                  <span className="mono" style={{ fontSize: '0.82rem' }}>{s.unite}</span>
                   <button type="button" className="btn btn-primary" onClick={() => handleSaveSeuil(s.cle)}>
                     Enregistrer
                   </button>
@@ -225,11 +211,10 @@ export function AdminPage({ onRequireAuth }) {
 
       {tab === 'audit' && (
         <section className="card" aria-label="Journal d'audit immuable">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Journal d&apos;audit sécurité &amp; opérations</h2>
-            <span className="badge mono" style={{ backgroundColor: 'var(--surface-container)', color: 'var(--on-surface-variant)' }}>
-              <FileLock2 size={14} aria-hidden="true" />
-              <span>Registre immuable (lecture seule)</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Journal d’audit</h2>
+            <span className="badge mono">
+              <FileLock2 size={13} /> Lecture seule
             </span>
           </div>
           <div className="data-table-wrap">
@@ -251,15 +236,7 @@ export function AdminPage({ onRequireAuth }) {
                     <td>{a.entite_type}</td>
                     <td className="mono">{a.acteur_role || '-'}</td>
                     <td>
-                      <span
-                        className="badge mono"
-                        style={{
-                          backgroundColor: a.resultat === 'SUCCES' ? 'var(--success-container)' : 'var(--surface-container)',
-                          color: a.resultat === 'SUCCES' ? 'var(--on-success-container)' : 'var(--on-surface-variant)'
-                        }}
-                      >
-                        {a.resultat}
-                      </span>
+                      <span className="badge mono">{a.resultat}</span>
                     </td>
                   </tr>
                 ))}

@@ -542,18 +542,34 @@ export function createMemoryStores() {
       },
       async findByKey(bucket, objectKey) {
         for (const p of produits.values()) {
-          if (p.image_object_key === objectKey && (bucket === 'produits' || bucket === p.image_bucket)) {
+          if (
+            p.est_en_vente &&
+            p.image_object_key === objectKey &&
+            (bucket === 'produits' || bucket === p.image_bucket)
+          ) {
             return {
               bucket,
               actualBucket: p.image_bucket || bucket,
               objectKey,
               ownerId: p.agent_id,
-              isPublic: Boolean(p.est_en_vente)
+              isPublic: true
             };
           }
         }
         const rec = imageRecords.get(`${bucket}/${objectKey}`);
         if (rec) return { ...rec };
+        if (bucket === 'signalements') {
+          for (const s of signalements.values()) {
+            if (Array.isArray(s.image_keys) && s.image_keys.includes(objectKey)) {
+              return {
+                bucket,
+                objectKey,
+                ownerId: s.client_id,
+                isPublic: false
+              };
+            }
+          }
+        }
         for (const d of diagnostics.values()) {
           if (d.image_bucket === bucket && d.image_object_key === objectKey) {
             return {

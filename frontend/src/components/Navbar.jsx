@@ -22,13 +22,13 @@ export function Navbar({ activePage, onNavigate }) {
     { id: 'signalements', label: 'Signalements', icon: Sprout },
     ...(user ? [{ id: 'alertes', label: 'Alertes', icon: Bell }] : []),
     ...(user && (user.role === 'AGRICULTEUR' || user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN')
-      ? [{ id: 'ia', label: 'Suite IA', icon: Brain }]
+      ? [{ id: 'ia', label: 'IA & Wolof', icon: Brain }]
       : []),
     ...(user && (user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN')
-      ? [{ id: 'agent', label: 'Agent & Stock', icon: Truck }]
+      ? [{ id: 'agent', label: 'Agent', icon: Truck }]
       : []),
     ...(user && user.role === 'ADMIN'
-      ? [{ id: 'admin', label: 'Administration', icon: ShieldCheck }]
+      ? [{ id: 'admin', label: 'Admin', icon: ShieldCheck }]
       : [])
   ];
 
@@ -43,12 +43,9 @@ export function Navbar({ activePage, onNavigate }) {
             aria-label="Accueil ProjetAgricole"
           >
             <span className="brand-mark">
-              <Leaf size={20} aria-hidden="true" />
+              <Leaf size={18} aria-hidden="true" />
             </span>
-            <span>
-              <span className="brand-title" style={{ display: 'block' }}>ProjetAgricole</span>
-              <span className="brand-sub" style={{ display: 'block' }}>Terroir &amp; Décision 2026</span>
-            </span>
+            <span className="brand-title">ProjetAgricole</span>
           </button>
 
           <nav className="top-nav-links" aria-label="Navigation principale">
@@ -63,7 +60,7 @@ export function Navbar({ activePage, onNavigate }) {
                   className={`nav-btn ${isActive ? 'active' : ''}`}
                   onClick={() => onNavigate(item.id)}
                 >
-                  <Icon size={17} aria-hidden="true" />
+                  <Icon size={15} aria-hidden="true" />
                   <span>{item.label}</span>
                 </button>
               );
@@ -74,33 +71,30 @@ export function Navbar({ activePage, onNavigate }) {
             {user ? (
               <>
                 <span className="user-pill">
-                  <User size={14} color="var(--primary)" aria-hidden="true" />
-                  <span>{user.nom}{user.region ? ` • ${user.region}` : ''}</span>
+                  <User size={13} color="var(--primary)" aria-hidden="true" />
+                  <span>{user.nom}</span>
                 </span>
                 <RoleBadge role={user.role} />
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  style={{ minHeight: '38px', padding: '0.35rem 0.75rem', fontSize: '0.82rem' }}
+                  style={{ minHeight: '36px', padding: '0.3rem 0.8rem', fontSize: '0.82rem' }}
                   onClick={logout}
                 >
-                  <LogOut size={15} aria-hidden="true" />
-                  <span>Déconnexion</span>
+                  <LogOut size={14} aria-hidden="true" />
+                  <span>Quitter</span>
                 </button>
               </>
             ) : (
-              <>
-                <RoleBadge role="VISITEUR" />
-                <button
-                  type="button"
-                  className={`btn ${activePage === 'auth' ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{ minHeight: '38px', padding: '0.35rem 0.85rem', fontSize: '0.85rem' }}
-                  onClick={() => onNavigate('auth')}
-                >
-                  <LogIn size={15} aria-hidden="true" />
-                  <span>Connexion</span>
-                </button>
-              </>
+              <button
+                type="button"
+                className={`btn ${activePage === 'auth' ? 'btn-dark' : 'btn-primary'}`}
+                style={{ minHeight: '36px', padding: '0.32rem 0.9rem', fontSize: '0.84rem' }}
+                onClick={() => onNavigate('auth')}
+              >
+                <LogIn size={14} aria-hidden="true" />
+                <span>Connexion</span>
+              </button>
             )}
           </div>
         </div>
@@ -118,7 +112,7 @@ export function Navbar({ activePage, onNavigate }) {
               className={`nav-btn ${isActive ? 'active' : ''}`}
               onClick={() => onNavigate(item.id)}
             >
-              <Icon size={17} aria-hidden="true" />
+              <Icon size={16} aria-hidden="true" />
               <span>{item.label}</span>
             </button>
           );
@@ -129,12 +123,12 @@ export function Navbar({ activePage, onNavigate }) {
             className={`nav-btn ${activePage === 'auth' ? 'active' : ''}`}
             onClick={() => onNavigate('auth')}
           >
-            <LogIn size={17} aria-hidden="true" />
-            <span>Connexion</span>
+            <LogIn size={16} aria-hidden="true" />
+            <span>Accès</span>
           </button>
         ) : (
           <button type="button" className="nav-btn" onClick={logout} aria-label="Déconnexion">
-            <LogOut size={17} aria-hidden="true" />
+            <LogOut size={16} aria-hidden="true" />
             <span>Quitter</span>
           </button>
         )}
