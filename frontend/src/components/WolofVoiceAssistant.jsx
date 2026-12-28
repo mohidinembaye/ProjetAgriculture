@@ -1013,7 +1013,7 @@ function AssistantCore({ embedded = false, onClose = null }) {
       </div>
 
       {audioClipUrl && (
-        <div style={{ padding: '0.35rem 0.9rem', background: '#FFFFFF', borderTop: '1px solid var(--outline-variant)' }}>
+        <div style={{ padding: '0.35rem 0.9rem', background: 'var(--surface-container-lowest)', borderTop: '1px solid var(--outline-variant)' }}>
           <audio controls src={audioClipUrl} style={{ width: '100%', height: '30px' }} />
         </div>
       )}

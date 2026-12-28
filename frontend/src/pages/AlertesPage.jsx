@@ -23,10 +23,34 @@ import { SenegalAgroMap } from '../components/SenegalAgroMap.jsx';
 const SEVERITY_ORDER = { CRITIQUE: 1, HAUTE: 2, AVERTISSEMENT: 3, INFO: 4 };
 
 const SEVERITY_META = {
-  CRITIQUE: { label: 'CRITIQUE', color: '#991B1B', bg: '#FEF2F2', Icon: AlertTriangle, leftBorder: '3px solid #B91C1C' },
-  HAUTE: { label: 'HAUTE', color: '#991B1B', bg: '#FEF2F2', Icon: AlertCircle, leftBorder: '3px solid #B91C1C' },
-  AVERTISSEMENT: { label: 'AVERTISSEMENT', color: '#92400E', bg: '#FEF8EC', Icon: AlertTriangle, leftBorder: '3px solid #B45309' },
-  INFO: { label: 'INFO', color: '#0F6B46', bg: '#ECF6F1', Icon: Info, leftBorder: '3px solid #0F6B46' }
+  CRITIQUE: {
+    label: 'CRITIQUE',
+    color: 'var(--on-error-container)',
+    bg: 'var(--error-container)',
+    Icon: AlertTriangle,
+    leftBorder: '3px solid var(--error)'
+  },
+  HAUTE: {
+    label: 'HAUTE',
+    color: 'var(--on-error-container)',
+    bg: 'var(--error-container)',
+    Icon: AlertCircle,
+    leftBorder: '3px solid var(--error)'
+  },
+  AVERTISSEMENT: {
+    label: 'AVERTISSEMENT',
+    color: 'var(--on-warning-container)',
+    bg: 'var(--warning-container)',
+    Icon: AlertTriangle,
+    leftBorder: '3px solid var(--warning)'
+  },
+  INFO: {
+    label: 'INFO',
+    color: 'var(--on-success-container)',
+    bg: 'var(--success-container)',
+    Icon: Info,
+    leftBorder: '3px solid var(--primary)'
+  }
 };
 
 const TYPE_PILLS = [

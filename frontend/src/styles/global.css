@@ -389,7 +389,7 @@ select {
 
 .app-footer {
   border-top: 1px solid var(--outline-variant);
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
   color: var(--on-surface-variant);
   padding: 1.5rem var(--gutter-md);
   margin-bottom: 4.5rem;
@@ -471,7 +471,7 @@ select {
 }
 
 .card {
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-lg);
   padding: var(--gutter-lg);
@@ -497,7 +497,7 @@ select {
 }
 
 .bento-card {
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-lg);
   padding: var(--gutter-lg);
@@ -826,7 +826,7 @@ select {
 }
 
 .btn-secondary {
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
   color: var(--on-surface);
   border-color: var(--outline-variant);
 }
@@ -837,7 +837,7 @@ select {
 }
 
 .btn-danger-outline {
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
   color: var(--error);
   border-color: var(--coral-border);
 }
@@ -866,7 +866,7 @@ select {
   padding: 0.45rem 0.95rem;
   border-radius: var(--radius-pill);
   border: 1px solid var(--outline-variant);
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
   color: var(--on-surface-variant);
   font-weight: 600;
   font-size: 0.84rem;
@@ -917,7 +917,7 @@ select {
   padding: 0.85rem 0.95rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--outline-variant);
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
   color: var(--on-surface);
   cursor: pointer;
   text-align: left;
@@ -966,7 +966,7 @@ select {
 
 .tab-pill[aria-selected='true'],
 .tab-pill.active {
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
   color: var(--on-surface);
   box-shadow: var(--shadow-sm);
 }
@@ -1009,7 +1009,7 @@ textarea,
   padding: 0.6rem 0.9rem;
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-md);
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
   color: var(--on-surface);
   transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
 }
@@ -1083,7 +1083,7 @@ textarea:focus,
   gap: 0.75rem;
   padding: 0.9rem 1rem 1rem;
   border-radius: var(--radius-md);
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
   border: 1px solid var(--outline-variant);
   box-shadow: var(--shadow-lg);
   animation: toastSlideIn 260ms var(--ease-spring) both;
@@ -1171,7 +1171,7 @@ textarea:focus,
   border-radius: var(--radius-md);
   margin-bottom: 1rem;
   border: 1px solid var(--outline-variant);
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
 }
 
 .alert-error {
@@ -1343,7 +1343,7 @@ textarea:focus,
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--outline-variant);
-  background: #EAF0ED;
+  background: var(--surface-container);
 }
 
 .agro-map-canvas {
@@ -1353,7 +1353,7 @@ textarea:focus,
 
 .leaflet-container {
   font-family: var(--font-sans) !important;
-  background: #EAF0ED !important;
+  background: var(--surface-container) !important;
 }
 
 .leaflet-popup-content-wrapper {
@@ -2136,7 +2136,7 @@ textarea:focus,
   overflow-x: auto;
   border-radius: var(--radius-md);
   border: 1px solid var(--outline-variant);
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
 }
 
 .data-table {
@@ -2181,7 +2181,7 @@ textarea:focus,
 }
 
 .product-card {
-  background: #FFFFFF;
+  background: var(--surface-container-lowest);
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -3237,4 +3237,142 @@ textarea:focus,
 
 [data-theme="dark"] .glass-card-dark div {
   color: #FFFFFF;
+}
+
+/* =========================================================
+   Badges sémantiques Clair / Sombre (StatusBadge & RoleBadge)
+   ========================================================= */
+.status-badge--signale {
+  color: var(--on-surface-variant);
+  background-color: var(--surface-container);
+  border-color: var(--outline-variant);
+}
+
+.status-badge--assigne {
+  color: var(--on-warning-container);
+  background-color: var(--warning-container);
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+.status-badge--collecte {
+  color: var(--on-success-container);
+  background-color: var(--success-container);
+  border-color: var(--emerald-border);
+}
+
+.status-badge--envente {
+  color: #FFFFFF;
+  background-color: #0F6B46;
+  border-color: #0F6B46;
+}
+
+[data-theme="dark"] .status-badge--envente {
+  color: #FFFFFF;
+  background-color: #059669;
+  border-color: #10B981;
+}
+
+.status-badge--rejete {
+  color: var(--on-error-container);
+  background-color: var(--error-container);
+  border-color: rgba(248, 113, 113, 0.32);
+}
+
+.role-badge--visiteur {
+  color: var(--on-surface-variant);
+  background-color: var(--surface-container);
+  border-color: var(--outline-variant);
+}
+
+.role-badge--agriculteur {
+  color: var(--on-success-container);
+  background-color: var(--success-container);
+  border-color: var(--emerald-border);
+}
+
+.role-badge--agent {
+  color: var(--on-surface);
+  background-color: var(--surface-container-high);
+  border-color: var(--outline-variant);
+}
+
+.role-badge--admin {
+  color: #FFFFFF;
+  background-color: #0E1714;
+  border-color: #0E1714;
+}
+
+[data-theme="dark"] .role-badge--admin {
+  color: #FFFFFF;
+  background-color: #059669;
+  border-color: #10B981;
+}
+
+/* Uniformité & disposition UI/UX Clair / Sombre */
+.data-table th {
+  color: var(--on-surface-variant);
+  background: var(--surface-container-low);
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.data-table td {
+  color: var(--on-surface);
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.bento-card h1,
+.bento-card h2,
+.bento-card h3,
+.bento-card h4,
+.bento-card strong {
+  color: var(--on-surface);
+}
+
+.bento-card p {
+  color: var(--on-surface-variant);
+}
+
+.card-dark,
+.card-dark h1,
+.card-dark h2,
+.card-dark h3,
+.card-dark h4,
+.card-dark strong {
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .data-table tbody tr:hover {
+  background: rgba(16, 185, 129, 0.06);
+}
+
+[data-theme="dark"] .toast-item {
+  background: #13221C;
+  color: #FFFFFF;
+  border-color: var(--outline-variant);
+}
+
+[data-theme="dark"] .choice-card.active,
+[data-theme="dark"] .choice-card:hover {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: #10B981;
+}
+
+[data-theme="dark"] .tablist-pill {
+  background: #0F1A16;
+  border: 1px solid var(--outline-variant);
+}
+
+[data-theme="dark"] .tab-pill {
+  color: #D2E5DC;
+}
+
+[data-theme="dark"] .tab-pill.active,
+[data-theme="dark"] .tab-pill[aria-selected='true'] {
+  background: #1E332B;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .kpi-box {
+  background: #13211B;
+  border-color: var(--outline-variant);
 }

@@ -97,7 +97,7 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
               <MapPin size={16} color="#10B981" aria-hidden="true" />
               <span>{weather.region}</span>
             </h3>
-            <div style={{ fontSize: '0.8rem', color: 'rgba(246,248,247,0.72)', marginTop: '0.15rem' }}>
+            <div style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.9)', marginTop: '0.15rem' }}>
               {weather.condition_fr} — {weather.condition_wolof}
             </div>
           </div>
@@ -144,8 +144,8 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
                     padding: '0.2rem 0.65rem',
                     borderRadius: '9999px',
                     border: active ? '1px solid #10B981' : '1px solid rgba(255,255,255,0.14)',
-                    background: active ? '#10B981' : 'transparent',
-                    color: active ? '#0E1714' : '#F6F8F7',
+                    background: active ? '#10B981' : 'rgba(255,255,255,0.06)',
+                    color: active ? '#FFFFFF' : '#F0F7F4',
                     fontSize: '0.75rem',
                     fontWeight: 600,
                     cursor: 'pointer'
@@ -159,29 +159,29 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
         )}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.55rem' }}>
-          <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '10px', padding: '0.6rem', border: '1px solid rgba(255,255,255,0.08)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.68rem', color: 'rgba(246,248,247,0.68)', fontWeight: 700 }}>
-              <CloudRain size={12} color="#10B981" /> PLUIE 7J
+          <div style={{ background: 'rgba(255,255,255,0.07)', borderRadius: '10px', padding: '0.6rem', border: '1px solid rgba(255,255,255,0.12)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.68rem', color: '#D2E5DC', fontWeight: 700 }}>
+              <CloudRain size={12} color="#34D399" /> PLUIE 7J
             </div>
-            <div className="mono tabular-nums" style={{ fontSize: '1.02rem', fontWeight: 700, marginTop: '0.2rem' }}>
+            <div className="mono tabular-nums" style={{ fontSize: '1.02rem', fontWeight: 700, marginTop: '0.2rem', color: '#FFFFFF' }}>
               {weather.pluie_7j_mm} mm
             </div>
           </div>
 
-          <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '10px', padding: '0.6rem', border: '1px solid rgba(255,255,255,0.08)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.68rem', color: 'rgba(246,248,247,0.68)', fontWeight: 700 }}>
-              <Droplets size={12} color="#10B981" /> HUMIDITÉ
+          <div style={{ background: 'rgba(255,255,255,0.07)', borderRadius: '10px', padding: '0.6rem', border: '1px solid rgba(255,255,255,0.12)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.68rem', color: '#D2E5DC', fontWeight: 700 }}>
+              <Droplets size={12} color="#34D399" /> HUMIDITÉ
             </div>
-            <div className="mono tabular-nums" style={{ fontSize: '1.02rem', fontWeight: 700, marginTop: '0.2rem' }}>
+            <div className="mono tabular-nums" style={{ fontSize: '1.02rem', fontWeight: 700, marginTop: '0.2rem', color: '#FFFFFF' }}>
               {weather.humidite_pct}%
             </div>
           </div>
 
-          <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '10px', padding: '0.6rem', border: '1px solid rgba(255,255,255,0.08)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.68rem', color: 'rgba(246,248,247,0.68)', fontWeight: 700 }}>
-              <Wind size={12} color="#10B981" /> VENT
+          <div style={{ background: 'rgba(255,255,255,0.07)', borderRadius: '10px', padding: '0.6rem', border: '1px solid rgba(255,255,255,0.12)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.68rem', color: '#D2E5DC', fontWeight: 700 }}>
+              <Wind size={12} color="#34D399" /> VENT
             </div>
-            <div className="mono tabular-nums" style={{ fontSize: '1.02rem', fontWeight: 700, marginTop: '0.2rem' }}>
+            <div className="mono tabular-nums" style={{ fontSize: '1.02rem', fontWeight: 700, marginTop: '0.2rem', color: '#FFFFFF' }}>
               {weather.vent_kmh} km/h
             </div>
           </div>
@@ -190,9 +190,9 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
         <div style={{ width: '100%', height: compact ? 140 : 165 }}>
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={weather.previsions_7j} margin={{ top: 6, right: 6, left: -24, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" vertical={false} />
-              <XAxis dataKey="jour" tick={{ fill: '#A8B8B1', fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis yAxisId="temp" tick={{ fill: '#A8B8B1', fontSize: 11 }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.12)" vertical={false} />
+              <XAxis dataKey="jour" tick={{ fill: '#D8EAE2', fontSize: 11 }} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="temp" tick={{ fill: '#D8EAE2', fontSize: 11 }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
               <YAxis yAxisId="rain" orientation="right" hide />
               <Tooltip content={<WeatherChartTooltip />} />
               <Bar
