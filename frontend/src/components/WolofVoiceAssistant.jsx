@@ -5,7 +5,10 @@ import {
   Leaf,
   Mic,
   Package,
+  Pause,
+  Play,
   Send,
+  SlidersHorizontal,
   Square,
   TrendingUp,
   Volume2,
@@ -265,6 +268,78 @@ function LiveDataMiniCard({ donnees }) {
   return null;
 }
 
+function pickBestFrenchVoice(voices) {
+  if (!Array.isArray(voices) || voices.length === 0) return null;
+  const frVoices = voices.filter((v) => String(v.lang || '').toLowerCase().startsWith('fr'));
+  const pool = frVoices.length > 0 ? frVoices : voices;
+
+  const scoreVoice = (v) => {
+    const name = String(v.name || '').toLowerCase();
+    const lang = String(v.lang || '').toLowerCase();
+    let score = 0;
+    if (lang === 'fr-sn') score += 50;
+    else if (lang === 'fr-fr') score += 40;
+    else if (lang.startsWith('fr-')) score += 30;
+    if (name.includes('natural') || name.includes('neural') || name.includes('online')) score += 35;
+    if (name.includes('google')) score += 25;
+    if (name.includes('denise') || name.includes('henri') || name.includes('eloise') || name.includes('amelie') || name.includes('thomas') || name.includes('audrey')) score += 20;
+    if (!v.localService) score += 10;
+    if (name.includes('espeak') || name.includes('compact')) score -= 30;
+    return score;
+  };
+
+  return [...pool].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] || null;
+}
+
+function prepareSpeechText(rawText) {
+  return String(rawText || '')
+    .replace(/°C/g, ' degrés ')
+    .replace(/FCFA\s*\/\s*kg/gi, ' francs CFA par kilo ')
+    .replace(/FCFA/gi, ' francs CFA ')
+    .replace(/km\/h/gi, ' kilomètres par heure ')
+    .replace(/\b(\d+)\s*mm\b/gi, '$1 millimètres')
+    .replace(/\b(\d+)\s*m²\b/gi, '$1 mètres carrés')
+    .replace(/\b(\d+)\s*t\/ha\b/gi, '$1 tonnes par hectare')
+    .replace(/\b(\d+)\s*L\b/g, '$1 litres')
+    .replace(/\b7j\b/gi, 'sept jours')
+    .replace(/(\d{1,2})h\s*[–-]\s*(\d{1,2})h/gi, '$1 heures à $2 heures')
+    .replace(/(\d+),(\d+)/g, '$1 virgule $2')
+    .replace(/→/g, ' vers ')
+    .replace(/•/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function splitSpeechChunks(text) {
+  const cleaned = prepareSpeechText(text);
+  if (!cleaned) return [];
+  const parts = cleaned.match(/[^.!?]+[.!?]*/g) || [cleaned];
+  return parts.map((p) => p.trim()).filter(Boolean);
+}
+
+function SoundwaveEqualizer() {
+  return (
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true">
+      <rect x="1" y="4" width="2.5" height="6" rx="1.25" fill="currentColor">
+        <animate attributeName="height" values="4;12;4" dur="0.7s" repeatCount="indefinite" />
+        <animate attributeName="y" values="5;1;5" dur="0.7s" repeatCount="indefinite" />
+      </rect>
+      <rect x="5.5" y="2" width="2.5" height="10" rx="1.25" fill="currentColor">
+        <animate attributeName="height" values="12;4;12" dur="0.6s" repeatCount="indefinite" />
+        <animate attributeName="y" values="1;5;1" dur="0.6s" repeatCount="indefinite" />
+      </rect>
+      <rect x="10" y="3" width="2.5" height="8" rx="1.25" fill="currentColor">
+        <animate attributeName="height" values="5;13;5" dur="0.8s" repeatCount="indefinite" />
+        <animate attributeName="y" values="4.5;0.5;4.5" dur="0.8s" repeatCount="indefinite" />
+      </rect>
+      <rect x="14.5" y="5" width="2.5" height="4" rx="1.25" fill="currentColor">
+        <animate attributeName="height" values="10;3;10" dur="0.65s" repeatCount="indefinite" />
+        <animate attributeName="y" values="2;5.5;2" dur="0.65s" repeatCount="indefinite" />
+      </rect>
+    </svg>
+  );
+}
+
 function AssistantCore({ embedded = false, onClose = null }) {
   const { user, token } = useAuth();
   const toast = useToast();
@@ -276,6 +351,13 @@ function AssistantCore({ embedded = false, onClose = null }) {
   const [recordedSeconds, setRecordedSeconds] = useState(0);
   const [audioClipUrl, setAudioClipUrl] = useState(null);
   const [speakingId, setSpeakingId] = useState(null);
+  const [speechPaused, setSpeechPaused] = useState(false);
+  const [showVoiceSettings, setShowVoiceSettings] = useState(false);
+  const [availableVoices, setAvailableVoices] = useState([]);
+  const [selectedVoiceUri, setSelectedVoiceUri] = useState('');
+  const [speechRate, setSpeechRate] = useState(0.95);
+  const [autoSpeak, setAutoSpeak] = useState(true);
+  const [voiceMode, setVoiceMode] = useState('both'); // 'both' | 'wolof' | 'fr'
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
@@ -291,6 +373,29 @@ function AssistantCore({ embedded = false, onClose = null }) {
   const audioChunksRef = useRef([]);
   const timerRef = useRef(null);
   const listRef = useRef(null);
+  const speechQueueRef = useRef({ activeId: null, cancelled: false });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return undefined;
+
+    function loadVoices() {
+      const list = window.speechSynthesis.getVoices() || [];
+      const frList = list.filter((v) => String(v.lang || '').toLowerCase().startsWith('fr'));
+      const displayList = frList.length > 0 ? frList : list;
+      setAvailableVoices(displayList);
+      setSelectedVoiceUri((prev) => {
+        if (prev && displayList.some((v) => v.voiceURI === prev)) return prev;
+        const best = pickBestFrenchVoice(displayList);
+        return best ? best.voiceURI : '';
+      });
+    }
+
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+    return () => {
+      window.speechSynthesis.onvoiceschanged = null;
+    };
+  }, []);
 
   useEffect(() => {
     if (listRef.current) {
@@ -334,10 +439,14 @@ function AssistantCore({ embedded = false, onClose = null }) {
         }
       });
       const normalized = normalizeAssistantResponse(res, clean, base.region);
-      setMessages((prev) => [...prev, { id: `a-${Date.now()}`, role: 'assistant', ...normalized }]);
+      const assistantMsg = { id: `a-${Date.now()}`, role: 'assistant', ...normalized };
+      setMessages((prev) => [...prev, assistantMsg]);
+      if (autoSpeak) speakMessage(assistantMsg);
     } catch {
       const fallback = buildLocalWolofFallback(clean, base.region);
-      setMessages((prev) => [...prev, { id: `a-${Date.now()}`, role: 'assistant', ...fallback }]);
+      const assistantMsg = { id: `a-${Date.now()}`, role: 'assistant', ...fallback };
+      setMessages((prev) => [...prev, assistantMsg]);
+      if (autoSpeak) speakMessage(assistantMsg);
     } finally {
       setSending(false);
     }
@@ -441,25 +550,90 @@ function AssistantCore({ embedded = false, onClose = null }) {
     }
   }
 
-  function handleSpeak(msg) {
+  function stopSpeaking() {
+    speechQueueRef.current.cancelled = true;
+    speechQueueRef.current.activeId = null;
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingId(null);
+    setSpeechPaused(false);
+  }
+
+  function buildMessageSpeechText(msg) {
+    if (voiceMode === 'wolof') return msg.reponse_wolof || msg.texte_vocal || msg.reponse_fr;
+    if (voiceMode === 'fr') return msg.reponse_fr || msg.texte_vocal || msg.reponse_wolof;
+    if (msg.reponse_wolof && msg.reponse_fr && msg.reponse_wolof !== msg.reponse_fr) {
+      return `${msg.reponse_wolof}. ${msg.reponse_fr}`;
+    }
+    return msg.texte_vocal || msg.reponse_wolof || msg.reponse_fr;
+  }
+
+  function speakMessage(msg) {
     if (typeof window === 'undefined' || !window.speechSynthesis) {
       toast.info('Synthèse vocale indisponible sur ce navigateur.');
       return;
     }
+
+    stopSpeaking();
+    const chunks = splitSpeechChunks(buildMessageSpeechText(msg));
+    if (chunks.length === 0) return;
+
+    const chosenVoice =
+      availableVoices.find((v) => v.voiceURI === selectedVoiceUri) || pickBestFrenchVoice(availableVoices);
+
+    speechQueueRef.current = { activeId: msg.id, cancelled: false };
+    setSpeakingId(msg.id);
+    setSpeechPaused(false);
+
+    const speakChunk = (idx) => {
+      if (speechQueueRef.current.cancelled || speechQueueRef.current.activeId !== msg.id) return;
+      if (idx >= chunks.length) {
+        setSpeakingId(null);
+        setSpeechPaused(false);
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(chunks[idx]);
+      if (chosenVoice) {
+        utterance.voice = chosenVoice;
+        utterance.lang = chosenVoice.lang || 'fr-FR';
+      } else {
+        utterance.lang = 'fr-FR';
+      }
+      utterance.rate = speechRate;
+      utterance.pitch = 1.02;
+      utterance.volume = 1;
+      utterance.onend = () => {
+        if (speechQueueRef.current.cancelled) return;
+        setTimeout(() => speakChunk(idx + 1), 160);
+      };
+      utterance.onerror = () => {
+        setSpeakingId(null);
+        setSpeechPaused(false);
+      };
+      window.speechSynthesis.speak(utterance);
+    };
+
+    speakChunk(0);
+  }
+
+  function handleSpeak(msg) {
     if (speakingId === msg.id) {
-      window.speechSynthesis.cancel();
-      setSpeakingId(null);
+      stopSpeaking();
       return;
     }
+    speakMessage(msg);
+  }
 
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(msg.texte_vocal || `${msg.reponse_wolof}. ${msg.reponse_fr}`);
-    utterance.lang = 'fr-FR';
-    utterance.rate = 0.96;
-    utterance.onend = () => setSpeakingId(null);
-    utterance.onerror = () => setSpeakingId(null);
-    setSpeakingId(msg.id);
-    window.speechSynthesis.speak(utterance);
+  function handleTogglePause() {
+    if (typeof window === 'undefined' || !window.speechSynthesis || !speakingId) return;
+    if (speechPaused) {
+      window.speechSynthesis.resume();
+      setSpeechPaused(false);
+    } else {
+      window.speechSynthesis.pause();
+      setSpeechPaused(true);
+    }
   }
 
   return (
@@ -478,19 +652,29 @@ function AssistantCore({ embedded = false, onClose = null }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
           <Mic size={18} color="#10B981" />
           <div>
-            <div style={{ fontWeight: 700, fontSize: '0.96rem' }}>Assistant IA Wolof</div>
-            <div style={{ fontSize: '0.74rem', color: 'rgba(246,248,247,0.7)' }}>Voix et texte bilingue</div>
+            <div style={{ fontWeight: 700, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <span>Assistant IA Wolof</span>
+              {speakingId && (
+                <span style={{ color: '#10B981', display: 'inline-flex', alignItems: 'center' }}>
+                  <SoundwaveEqualizer />
+                </span>
+              )}
+            </div>
+            <div style={{ fontSize: '0.74rem', color: 'rgba(246,248,247,0.7)' }}>
+              {speakingId ? (speechPaused ? 'Lecture en pause' : 'Lecture vocale active') : 'Voix naturelle et texte bilingue'}
+            </div>
           </div>
         </div>
-        {onClose && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
           <button
             type="button"
-            aria-label="Fermer l’assistant Wolof"
-            onClick={onClose}
+            aria-label="Réglages de la voix"
+            aria-expanded={showVoiceSettings}
+            onClick={() => setShowVoiceSettings((v) => !v)}
             style={{
-              background: 'transparent',
-              border: '1px solid rgba(255,255,255,0.16)',
-              color: '#FFFFFF',
+              background: showVoiceSettings ? 'rgba(16,185,129,0.22)' : 'transparent',
+              border: showVoiceSettings ? '1px solid #10B981' : '1px solid rgba(255,255,255,0.16)',
+              color: showVoiceSettings ? '#10B981' : '#FFFFFF',
               borderRadius: '8px',
               minWidth: '34px',
               minHeight: '34px',
@@ -500,10 +684,107 @@ function AssistantCore({ embedded = false, onClose = null }) {
               cursor: 'pointer'
             }}
           >
-            <X size={16} />
+            <SlidersHorizontal size={15} />
           </button>
-        )}
+          {onClose && (
+            <button
+              type="button"
+              aria-label="Fermer l’assistant Wolof"
+              onClick={() => {
+                stopSpeaking();
+                onClose();
+              }}
+              style={{
+                background: 'transparent',
+                border: '1px solid rgba(255,255,255,0.16)',
+                color: '#FFFFFF',
+                borderRadius: '8px',
+                minWidth: '34px',
+                minHeight: '34px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer'
+              }}
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
       </div>
+
+      {showVoiceSettings && (
+        <div
+          style={{
+            padding: '0.75rem 1.1rem',
+            background: '#F4F7F5',
+            borderBottom: '1px solid var(--outline-variant)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.55rem',
+            fontSize: '0.78rem'
+          }}
+        >
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 700, color: 'var(--on-surface-variant)' }}>Langue :</span>
+            {[
+              { id: 'both', label: 'Wolof + FR' },
+              { id: 'wolof', label: 'Wolof' },
+              { id: 'fr', label: 'Français' }
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`filter-chip ${voiceMode === opt.id ? 'active' : ''}`}
+                style={{ minHeight: '26px', padding: '0.15rem 0.6rem', fontSize: '0.72rem' }}
+                onClick={() => setVoiceMode(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 700, color: 'var(--on-surface-variant)' }}>Vitesse :</span>
+            {[0.8, 0.95, 1.1].map((rate) => (
+              <button
+                key={rate}
+                type="button"
+                className={`filter-chip mono ${speechRate === rate ? 'active' : ''}`}
+                style={{ minHeight: '26px', padding: '0.15rem 0.6rem', fontSize: '0.72rem' }}
+                onClick={() => setSpeechRate(rate)}
+              >
+                {rate}×
+              </button>
+            ))}
+            <button
+              type="button"
+              className={`filter-chip ${autoSpeak ? 'active' : ''}`}
+              style={{ minHeight: '26px', padding: '0.15rem 0.6rem', fontSize: '0.72rem', marginLeft: 'auto' }}
+              onClick={() => setAutoSpeak((v) => !v)}
+            >
+              {autoSpeak ? 'Lecture auto : ON' : 'Lecture auto : OFF'}
+            </button>
+          </div>
+
+          {availableVoices.length > 0 && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, color: 'var(--on-surface-variant)' }}>
+              <span>Voix :</span>
+              <select
+                value={selectedVoiceUri}
+                onChange={(e) => setSelectedVoiceUri(e.target.value)}
+                style={{ flex: 1, minHeight: '30px', padding: '0.2rem 0.5rem', fontSize: '0.75rem' }}
+              >
+                {availableVoices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    {v.name} ({v.lang})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
 
       <div
         style={{
@@ -609,15 +890,28 @@ function AssistantCore({ embedded = false, onClose = null }) {
                 <span className="badge" style={{ color: 'var(--primary)', background: 'var(--emerald-soft)', borderColor: 'var(--emerald-border)' }}>
                   Wolof
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleSpeak(m)}
-                  className="btn btn-secondary"
-                  style={{ minHeight: '30px', padding: '0.18rem 0.6rem', fontSize: '0.74rem' }}
-                >
-                  {speakingId === m.id ? <VolumeX size={13} /> : <Volume2 size={13} />}
-                  <span>{speakingId === m.id ? 'Arrêter' : 'Déggal'}</span>
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                  {speakingId === m.id && (
+                    <button
+                      type="button"
+                      onClick={handleTogglePause}
+                      className="btn btn-secondary"
+                      aria-label={speechPaused ? 'Reprendre la lecture' : 'Mettre en pause'}
+                      style={{ minHeight: '30px', padding: '0.18rem 0.5rem', fontSize: '0.74rem' }}
+                    >
+                      {speechPaused ? <Play size={13} /> : <Pause size={13} />}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleSpeak(m)}
+                    className="btn btn-secondary"
+                    style={{ minHeight: '30px', padding: '0.18rem 0.6rem', fontSize: '0.74rem' }}
+                  >
+                    {speakingId === m.id ? <VolumeX size={13} /> : <Volume2 size={13} />}
+                    <span>{speakingId === m.id ? 'Arrêter' : 'Déggal'}</span>
+                  </button>
+                </div>
               </div>
 
               <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--on-surface)' }}>
