@@ -16,6 +16,7 @@ export async function createMinioAdapter(minioConfig) {
   }
 
   return {
+    ensureBucket,
     async putObject(bucket, objectKey, buffer, contentType) {
       await ensureBucket(bucket);
       await client.putObject(bucket, objectKey, buffer, buffer.length, {
@@ -49,10 +50,16 @@ export async function createMinioAdapter(minioConfig) {
 
 export function createMockMinioAdapter() {
   const objects = new Map();
+  const buckets = new Set();
 
   return {
     objects,
+    buckets,
+    async ensureBucket(bucket) {
+      buckets.add(bucket);
+    },
     async putObject(bucket, objectKey, buffer, contentType) {
+      buckets.add(bucket);
       objects.set(`${bucket}/${objectKey}`, {
         bucket,
         objectKey,

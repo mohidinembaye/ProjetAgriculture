@@ -1,72 +1,74 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
+  Apple,
+  Carrot,
   CheckCircle2,
   Compass,
+  Flame,
+  LayoutGrid,
+  MapPin,
+  PackageCheck,
   PauseCircle,
   PlayCircle,
   RefreshCw,
   ShoppingCart,
+  Sprout,
+  Tag,
   Trash2,
-  XCircle
+  Wheat
 } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useToast } from '../components/ToastProvider.jsx';
 import { AmbientVideoBg } from '../components/AmbientVideoBg.jsx';
+import { SmartImage } from '../components/SmartImage.jsx';
+import { SenegalAgroMap } from '../components/SenegalAgroMap.jsx';
+import { WeatherLiveWidget } from '../components/WeatherLiveWidget.jsx';
+import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
+import { getProductFallbackImage, getProductPrimaryImage } from '../utils/media.js';
 
-const CATEGORY_TABS = [
-  { value: '', label: 'Tous' },
-  { value: 'FRUITS', label: 'Fruits' },
-  { value: 'LEGUMES', label: 'Légumes' },
-  { value: 'CEREALES', label: 'Céréales' },
-  { value: 'TUBERCULES', label: 'Tubercules' }
+const CATEGORY_CHIPS = [
+  { value: '', label: 'Tous', icon: LayoutGrid },
+  { value: 'FRUITS', label: 'Fruits', icon: Apple },
+  { value: 'LEGUMES', label: 'Légumes', icon: Carrot },
+  { value: 'CEREALES', label: 'Céréales', icon: Wheat },
+  { value: 'TUBERCULES', label: 'Tubercules', icon: Sprout }
 ];
 
-function getProductFallbackImage(produit) {
-  const titre = (produit?.titre || '').toLowerCase();
-  if (titre.includes('mangue')) return '/images/prod_mangues_casamance.jpg';
-  if (titre.includes('oignon')) return '/images/prod_oignon_potou.jpg';
-  if (titre.includes('riz')) return '/images/prod_riz_vallee.jpg';
-  if (titre.includes('mil')) return '/images/prod_mil_souna.jpg';
-
-  switch (produit?.categorie) {
-    case 'FRUITS':
-      return '/images/prod_mangues_casamance.jpg';
-    case 'LEGUMES':
-      return '/images/prod_oignon_potou.jpg';
-    case 'CEREALES':
-      return '/images/prod_riz_vallee.jpg';
-    case 'TUBERCULES':
-      return '/images/prod_mil_souna.jpg';
-    default:
-      return '/images/hero_senegal_harvest.jpg';
-  }
-}
+const STATUS_PILLS = [
+  { id: 'ALL', label: 'Tout', icon: PackageCheck },
+  { id: 'IN_STOCK', label: 'En stock', icon: CheckCircle2 },
+  { id: 'LIMITED', label: 'Stock bas', icon: Flame },
+  { id: 'BUDGET', label: '≤ 600 FCFA', icon: Tag }
+];
 
 export function BoutiquePage({ onRequireAuth }) {
   const { user, token } = useAuth();
-  const [produits, setProduits] = useState([]);
+  const toast = useToast();
+
+  const [allProduits, setAllProduits] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({ q: '', categorie: '', region: '', enStock: false });
-  const [cart, setCart] = useState([]); // [{ produit, quantite }]
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedRegion, setSelectedRegion] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [cart, setCart] = useState([]);
   const [commandes, setCommandes] = useState([]);
-  const [feedback, setFeedback] = useState(null); // { type, message, conflictDetails? }
   const [submitting, setSubmitting] = useState(false);
   const [ambientPaused, setAmbientPaused] = useState(false);
 
-  async function loadProduits() {
+  async function loadProduits(showToast = false) {
     setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (filters.q) params.set('q', filters.q);
-      if (filters.categorie) params.set('categorie', filters.categorie);
-      if (filters.region) params.set('region', filters.region);
-      if (filters.enStock) params.set('en_stock', 'true');
+      if (selectedCategory) params.set('categorie', selectedCategory);
+      if (selectedRegion) params.set('region', selectedRegion);
+      if (statusFilter === 'IN_STOCK') params.set('en_stock', 'true');
       const qs = params.toString();
       const data = await apiRequest(`/api/boutique/produits${qs ? `?${qs}` : ''}`);
-      setProduits(data.produits || []);
+      setAllProduits(data.produits || []);
+      if (showToast) toast.info('Catalogue actualisé.');
     } catch (err) {
-      setFeedback({ type: 'error', message: err.message });
+      toast.apiError(err);
     } finally {
       setLoading(false);
     }
@@ -80,21 +82,27 @@ export function BoutiquePage({ onRequireAuth }) {
     try {
       const data = await apiRequest('/api/commandes', { token });
       setCommandes(data.commandes || []);
-    } catch {
-      // ignore
-    }
+    } catch {}
   }
 
   useEffect(() => {
     loadProduits();
-  }, [filters.categorie, filters.region, filters.enStock]);
+  }, [selectedCategory, selectedRegion, statusFilter]);
 
   useEffect(() => {
     loadCommandes();
   }, [token]);
 
+  const produits = useMemo(() => {
+    return allProduits.filter((p) => {
+      if (statusFilter === 'IN_STOCK') return Number(p.stock_disponible) > 0;
+      if (statusFilter === 'LIMITED') return Number(p.stock_disponible) > 0 && Boolean(p.alerte_seuil_bas);
+      if (statusFilter === 'BUDGET') return Number(p.prix_unitaire) <= 600;
+      return true;
+    });
+  }, [allProduits, statusFilter]);
+
   function addToCart(produit) {
-    setFeedback(null);
     setCart((prev) => {
       const idx = prev.findIndex((item) => item.produit.id === produit.id);
       if (idx >= 0) {
@@ -104,6 +112,7 @@ export function BoutiquePage({ onRequireAuth }) {
       }
       return [...prev, { produit, quantite: 1 }];
     });
+    toast.success(`${produit.titre} ajouté au panier.`, { duration: 2400 });
   }
 
   function updateCartQty(produitId, qty) {
@@ -129,19 +138,19 @@ export function BoutiquePage({ onRequireAuth }) {
               : item
           )
     );
-    setFeedback(null);
+    toast.info('Quantité ajustée au stock disponible.');
     loadProduits();
   }
 
   async function handleCheckout() {
     if (!user || !token) {
+      toast.info('Connectez-vous pour valider votre commande.');
       onRequireAuth?.();
       return;
     }
     if (cart.length === 0) return;
 
     setSubmitting(true);
-    setFeedback(null);
     try {
       const items = cart.map((c) => ({ produit_id: c.produit.id, quantite: c.quantite }));
       const data = await apiRequest('/api/commandes', {
@@ -150,22 +159,21 @@ export function BoutiquePage({ onRequireAuth }) {
         body: { items }
       });
       setCart([]);
-      setFeedback({
-        type: 'success',
-        message: `Commande confirmée (${data.commande.montant_total} FCFA).${
-          data.alerte_seuil_bas ? ' Alerte stock bas déclenchée.' : ''
-        }`
-      });
+      toast.success(
+        `Commande confirmée (${Number(data.commande.montant_total).toLocaleString('fr-FR')} FCFA).`,
+        { title: 'Commande validée' }
+      );
       await Promise.all([loadProduits(), loadCommandes()]);
     } catch (err) {
-      if (err.status === 409) {
-        setFeedback({
-          type: 'conflict',
-          message: err.message,
-          conflictDetails: err.details
+      if (err.status === 409 && err.details?.produit_id) {
+        toast.apiError(err, 'checkout', {
+          action: {
+            label: `Ajuster (${err.details.stock_disponible})`,
+            onClick: () => adjustToRealStock(err.details)
+          }
         });
       } else {
-        setFeedback({ type: 'error', message: err.message });
+        toast.apiError(err, 'checkout');
       }
     } finally {
       setSubmitting(false);
@@ -173,468 +181,412 @@ export function BoutiquePage({ onRequireAuth }) {
   }
 
   async function handleCancelOrder(id) {
-    setFeedback(null);
     try {
       await apiRequest(`/api/commandes/${id}/annuler`, { method: 'POST', token });
-      setFeedback({ type: 'success', message: 'Commande annulée et stock restitué (RETOUR).' });
+      toast.success('Commande annulée et stock restitué.');
       await Promise.all([loadProduits(), loadCommandes()]);
     } catch (err) {
-      setFeedback({ type: 'error', message: err.message });
+      toast.apiError(err);
     }
   }
 
   const estimatedTotal = cart.reduce((sum, item) => sum + item.produit.prix_unitaire * item.quantite, 0);
   const totalStock = produits.reduce((sum, p) => sum + Number(p.stock_disponible || 0), 0);
+  const activeWeatherRegion = selectedRegion || user?.region || 'Thiès';
 
   return (
     <div>
-      {/* Hero 2026 avec arrière-plan vidéo agricole + poster animé */}
+      {/* Hero minimaliste sur photo agricole animée */}
       <AmbientVideoBg
         poster="/images/hero_senegal_harvest.jpg"
-        alt="Champs irrigués et vergers de manguiers au Sénégal au lever du soleil"
+        alt="Récoltes agricoles du Sénégal"
         paused={ambientPaused}
       >
         <div className="hero-inner">
-          <div className="bento-7" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <div className="glass-pill" style={{ alignSelf: 'flex-start' }}>
-              <span
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: '9999px',
-                  backgroundColor: 'var(--accent)'
-                }}
-              />
-              <span>Campagne Agricole 2026 • Flux Direct Coopératives</span>
-            </div>
-
+          <div className="bento-7" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
             <h1 className="hero-title">
-              Récoltes vérifiées du Sénégal, de la parcelle à votre table.
+              Récoltes directes du Sénégal, <span className="hero-title-accent">météo et IA intégrées.</span>
             </h1>
 
             <p className="hero-desc">
-              Chaque lot est géolocalisé, inspecté par nos agents de terrain et stocké avec traçabilité immuable dans les régions des Niayes, de Casamance et de la Vallée du Fleuve.
+              Lots vérifiés par nos agents de terrain dans les 6 grandes zones agricoles.
             </p>
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
-              <a href="#catalogue-recoltes" className="btn btn-primary" style={{ padding: '0.7rem 1.35rem' }}>
-                <Compass size={17} aria-hidden="true" />
-                <span>Explorer les récoltes</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.7rem', alignItems: 'center' }}>
+              <a href="#carte-meteo-senegal" className="btn btn-primary">
+                <Compass size={16} aria-hidden="true" />
+                <span>Carte météo</span>
+              </a>
+              <a href="#catalogue-recoltes" className="glass-pill" style={{ minHeight: '44px', padding: '0.5rem 1.05rem', textDecoration: 'none' }}>
+                <ShoppingCart size={15} aria-hidden="true" />
+                <span>Catalogue</span>
               </a>
               <button
                 type="button"
                 className="glass-pill"
-                style={{ cursor: 'pointer', minHeight: '44px', padding: '0.55rem 1.1rem', fontSize: '0.88rem' }}
+                style={{ cursor: 'pointer', minHeight: '44px' }}
                 onClick={() => setAmbientPaused((p) => !p)}
               >
-                {ambientPaused ? <PlayCircle size={17} aria-hidden="true" /> : <PauseCircle size={17} aria-hidden="true" />}
-                <span>{ambientPaused ? 'Reprendre vidéo ambiante' : 'Vidéo ambiante active'}</span>
+                {ambientPaused ? <PlayCircle size={15} /> : <PauseCircle size={15} />}
+                <span>{ambientPaused ? 'Animer' : 'Pause'}</span>
               </button>
             </div>
           </div>
 
-          <div className="bento-5" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
-            <div
-              className="glass-card"
-              style={{
-                gridColumn: 'span 2',
-                padding: '1.25rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '1rem'
-              }}
-            >
-              <div>
-                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--on-surface-variant)' }}>
-                  Volume certifié disponible
-                </div>
-                <div
-                  className="font-headline tabular-nums"
-                  style={{ fontSize: '1.65rem', color: 'var(--primary)', marginTop: '0.2rem' }}
-                >
-                  {totalStock > 0 ? `${totalStock.toLocaleString('fr-FR')} kg` : '14 820 kg'}
-                </div>
+          <div className="bento-5" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div className="glass-card-dark" style={{ gridColumn: 'span 2', padding: '1.15rem' }}>
+              <div style={{ fontSize: '0.72rem', color: 'rgba(246,248,247,0.7)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                Stock certifié disponible
               </div>
-              <span
-                className="badge"
-                style={{
-                  backgroundColor: 'var(--success-container)',
-                  color: 'var(--on-success-container)'
-                }}
-              >
-                Stock réel suivi
-              </span>
+              <div className="font-headline tabular-nums" style={{ fontSize: '1.8rem', marginTop: '0.2rem' }}>
+                {totalStock > 0 ? `${totalStock.toLocaleString('fr-FR')} kg` : '14 820 kg'}
+              </div>
             </div>
 
-            <div className="glass-card" style={{ padding: '1rem' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--on-surface-variant)' }}>
-                Lots en boutique
-              </div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.45rem', marginTop: '0.2rem' }}>
+            <div className="glass-card-dark" style={{ padding: '1rem' }}>
+              <div style={{ fontSize: '0.72rem', color: 'rgba(246,248,247,0.7)' }}>Lots en vente</div>
+              <div className="font-headline tabular-nums" style={{ fontSize: '1.5rem', marginTop: '0.15rem' }}>
                 {produits.length}
               </div>
-              <div style={{ fontSize: '0.82rem', color: 'var(--on-surface-variant)', marginTop: '0.15rem' }}>
-                6 régions du Sénégal
-              </div>
             </div>
 
-            <div className="glass-card" style={{ padding: '1rem' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--on-surface-variant)' }}>
-                Livraison Dakar &amp; Thiès
-              </div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.45rem', marginTop: '0.2rem' }}>
-                24 h
-              </div>
-              <div style={{ fontSize: '0.82rem', color: 'var(--on-surface-variant)', marginTop: '0.15rem' }}>
-                Chaîne fraîche suivie
+            <div className="glass-card-dark" style={{ padding: '1rem' }}>
+              <div style={{ fontSize: '0.72rem', color: 'rgba(246,248,247,0.7)' }}>Zones suivies</div>
+              <div className="font-headline tabular-nums" style={{ fontSize: '1.5rem', marginTop: '0.15rem' }}>
+                6 régions
               </div>
             </div>
           </div>
         </div>
       </AmbientVideoBg>
 
-      {/* Catalogue & Panier */}
-      <div id="catalogue-recoltes" className="page-container" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-        <header className="page-header" style={{ marginBottom: 0 }}>
-          <div>
-            <h2 className="page-title">Catalogue des récoltes vérifiées</h2>
-            <p className="page-subtitle">
-              Produits agricoles récoltés, contrôlés et disponibles en stock réel.
-            </p>
+      <div className="page-container" style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+        {/* Carte Interactive + Météo 7 jours */}
+        <section id="carte-meteo-senegal" className="bento-grid" aria-label="Carte et météo">
+          <div className="card bento-7">
+            <SenegalAgroMap
+              produits={produits}
+              selectedRegion={selectedRegion}
+              onRegionSelect={(reg) => setSelectedRegion(reg)}
+              height="395px"
+              title="Zones agricoles & météo"
+            />
           </div>
-          <button type="button" className="btn btn-secondary" onClick={loadProduits}>
-            <RefreshCw size={16} aria-hidden="true" />
-            <span>Actualiser</span>
-          </button>
-        </header>
-
-        <section className="card" aria-label="Filtres boutique">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.9rem', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.75rem', flex: 1 }}>
-              <div>
-                <label htmlFor="filter-q" className="field-label" style={{ display: 'block', marginBottom: '0.3rem' }}>
-                  Recherche
-                </label>
-                <input
-                  id="filter-q"
-                  type="search"
-                  placeholder="Mangues, oignons..."
-                  value={filters.q}
-                  onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
-                  onKeyDown={(e) => e.key === 'Enter' && loadProduits()}
-                />
-              </div>
-              <div>
-                <label htmlFor="filter-cat" className="field-label" style={{ display: 'block', marginBottom: '0.3rem' }}>
-                  Catégorie
-                </label>
-                <select
-                  id="filter-cat"
-                  value={filters.categorie}
-                  onChange={(e) => setFilters((f) => ({ ...f, categorie: e.target.value }))}
-                >
-                  <option value="">Toutes</option>
-                  <option value="FRUITS">Fruits</option>
-                  <option value="LEGUMES">Légumes</option>
-                  <option value="CEREALES">Céréales</option>
-                  <option value="TUBERCULES">Tubercules</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="filter-reg" className="field-label" style={{ display: 'block', marginBottom: '0.3rem' }}>
-                  Région
-                </label>
-                <input
-                  id="filter-reg"
-                  type="text"
-                  placeholder="Thiès, Dakar..."
-                  value={filters.region}
-                  onChange={(e) => setFilters((f) => ({ ...f, region: e.target.value }))}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
-              <div className="tablist-pill" role="group" aria-label="Filtrer par catégorie rapide">
-                {CATEGORY_TABS.map((cat) => (
-                  <button
-                    key={cat.value || 'ALL'}
-                    type="button"
-                    className={`tab-pill ${filters.categorie === cat.value ? 'active' : ''}`}
-                    onClick={() => setFilters((f) => ({ ...f, categorie: cat.value }))}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
-              </div>
-
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', minHeight: 'var(--touch-target)', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={filters.enStock}
-                  onChange={(e) => setFilters((f) => ({ ...f, enStock: e.target.checked }))}
-                />
-                <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>En stock uniquement</span>
-              </label>
-
-              <button type="button" className="btn btn-primary" onClick={loadProduits}>
-                Filtrer
-              </button>
-            </div>
+          <div className="bento-5">
+            <WeatherLiveWidget
+              region={activeWeatherRegion}
+              onRegionChange={(reg) => setSelectedRegion(reg)}
+            />
           </div>
         </section>
 
-        {feedback && (
-          <div
-            role="alert"
-            className={`alert-banner ${
-              feedback.type === 'success'
-                ? 'alert-success'
-                : feedback.type === 'conflict'
-                ? 'alert-409'
-                : 'alert-400'
-            }`}
-            style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', marginBottom: 0 }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontWeight: 700 }}>
-              {feedback.type === 'success' ? (
-                <CheckCircle2 size={18} aria-hidden="true" />
-              ) : feedback.type === 'conflict' ? (
-                <AlertTriangle size={18} aria-hidden="true" />
-              ) : (
-                <XCircle size={18} aria-hidden="true" />
+        {/* Catalogue & Filtres visuels (ZÉRO barre de recherche) */}
+        <section id="catalogue-recoltes" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <header className="page-header" style={{ marginBottom: 0 }}>
+            <h2 className="page-title">Catalogue</h2>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              {(selectedCategory || selectedRegion || statusFilter !== 'ALL') && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setSelectedCategory('');
+                    setSelectedRegion('');
+                    setStatusFilter('ALL');
+                  }}
+                >
+                  Réinitialiser
+                </button>
               )}
-              <span>{feedback.message}</span>
-            </div>
-            {feedback.type === 'conflict' && feedback.conflictDetails?.produit_id && (
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => adjustToRealStock(feedback.conflictDetails)}
-              >
+              <button type="button" className="btn btn-secondary" onClick={() => loadProduits(true)}>
                 <RefreshCw size={15} aria-hidden="true" />
-                <span>Ajuster au stock réel ({feedback.conflictDetails.stock_disponible})</span>
+                <span>Actualiser</span>
               </button>
-            )}
-          </div>
-        )}
+            </div>
+          </header>
 
-        <div className="bento-grid">
-          <section className="bento-8" aria-label="Catalogue des produits">
-            {loading ? (
-              <div className="card">
-                <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Chargement du catalogue...</p>
-              </div>
-            ) : produits.length === 0 ? (
-              <div className="card">
-                <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>
-                  Aucun produit en vente pour ces critères.
-                </p>
-              </div>
-            ) : (
-              <div className="product-grid">
-                {produits.map((p) => {
-                  const fallbackImg = getProductFallbackImage(p);
-                  const imgSrc = p.image_url || fallbackImg;
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }} aria-label="Filtres visuels">
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0.75rem' }}>
+              <div className="chip-group" role="group" aria-label="Catégories">
+                {CATEGORY_CHIPS.map((cat) => {
+                  const Icon = cat.icon;
                   return (
-                    <article key={p.id} className="product-card">
-                      <div>
-                        <div className="product-media">
-                          <img
-                            src={imgSrc}
-                            alt={p.titre}
-                            onError={(e) => {
-                              if (e.currentTarget.src !== window.location.origin + fallbackImg) {
-                                e.currentTarget.src = fallbackImg;
-                              }
-                            }}
-                          />
-                          <span
-                            className="badge"
-                            style={{
-                              position: 'absolute',
-                              top: '0.65rem',
-                              left: '0.65rem',
-                              color:
-                                p.stock_disponible <= 0
-                                  ? 'var(--on-error-container)'
-                                  : p.alerte_seuil_bas
-                                  ? 'var(--on-warning-container)'
-                                  : 'var(--on-success-container)',
-                              backgroundColor:
-                                p.stock_disponible <= 0
-                                  ? 'var(--error-container)'
-                                  : p.alerte_seuil_bas
-                                  ? 'var(--warning-container)'
-                                  : 'var(--success-container)'
-                            }}
-                          >
-                            {p.stock_disponible <= 0
-                              ? 'Rupture'
-                              : p.alerte_seuil_bas
-                              ? `Stock faible • ${p.stock_disponible} ${p.unite}`
-                              : `Vérifié • ${p.stock_disponible} ${p.unite}`}
-                          </span>
-                        </div>
-
-                        <div style={{ padding: '1.1rem 1.15rem 0.75rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary)' }}>
-                              {p.region}
-                            </span>
-                            <span className="badge" style={{ backgroundColor: 'var(--surface-container)', color: 'var(--on-surface-variant)' }}>
-                              {p.categorie}
-                            </span>
-                          </div>
-                          <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--on-surface)' }}>{p.titre}</h3>
-                        </div>
-                      </div>
-
-                      <footer
-                        style={{
-                          padding: '0.85rem 1.15rem 1.1rem',
-                          borderTop: '1px solid var(--surface-container-high)',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: '0.6rem'
-                        }}
-                      >
-                        <strong className="mono tabular-nums" style={{ fontSize: '0.96rem', color: 'var(--primary)' }}>
-                          {p.prix_unitaire} FCFA/{p.unite}
-                        </strong>
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          style={{ minHeight: '38px', padding: '0.4rem 0.85rem', fontSize: '0.84rem' }}
-                          disabled={p.stock_disponible <= 0}
-                          onClick={() => addToCart(p)}
-                        >
-                          <ShoppingCart size={15} aria-hidden="true" />
-                          <span>{p.stock_disponible > 0 ? 'Ajouter au panier' : 'Rupture'}</span>
-                        </button>
-                      </footer>
-                    </article>
+                    <button
+                      key={cat.value || 'ALL'}
+                      type="button"
+                      className={`filter-chip ${selectedCategory === cat.value ? 'active' : ''}`}
+                      onClick={() => setSelectedCategory(cat.value)}
+                    >
+                      <Icon size={15} aria-hidden="true" />
+                      <span>{cat.label}</span>
+                    </button>
                   );
                 })}
               </div>
-            )}
-          </section>
 
-          <aside className="card bento-4" aria-label="Panier" style={{ position: 'sticky', top: '84px' }}>
-            <h2 style={{ marginTop: 0, fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <ShoppingCart size={19} color="var(--primary)" aria-hidden="true" />
-              <span>Panier ({cart.length})</span>
-            </h2>
-            {cart.length === 0 ? (
-              <p style={{ color: 'var(--on-surface-variant)', fontSize: '0.92rem', marginBottom: 0 }}>
-                Votre panier est vide. Sélectionnez une récolte vérifiée pour commencer.
-              </p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                {cart.map((item) => (
-                  <div
-                    key={item.produit.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      borderBottom: '1px solid var(--surface-container-high)',
-                      paddingBottom: '0.6rem'
-                    }}
+              <div className="chip-group" role="group" aria-label="Disponibilité">
+                {STATUS_PILLS.map((pill) => {
+                  const Icon = pill.icon;
+                  return (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      className={`filter-chip ${statusFilter === pill.id ? 'active-subtle' : ''}`}
+                      onClick={() => setStatusFilter(pill.id)}
+                    >
+                      <Icon size={14} aria-hidden="true" />
+                      <span>{pill.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="chip-group" role="group" aria-label="Régions">
+              <button
+                type="button"
+                className={`filter-chip ${selectedRegion === '' ? 'active-subtle' : ''}`}
+                style={{ minHeight: '34px', padding: '0.28rem 0.78rem', fontSize: '0.8rem' }}
+                onClick={() => setSelectedRegion('')}
+              >
+                <MapPin size={13} />
+                <span>Toutes régions</span>
+              </button>
+              {SENEGAL_ZONES.map((z) => {
+                const active = selectedRegion.toLowerCase() === z.region.toLowerCase();
+                return (
+                  <button
+                    key={z.region}
+                    type="button"
+                    className={`filter-chip ${active ? 'active-subtle' : ''}`}
+                    style={{ minHeight: '34px', padding: '0.28rem 0.78rem', fontSize: '0.8rem' }}
+                    onClick={() => setSelectedRegion(active ? '' : z.region)}
                   >
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>{item.produit.titre}</div>
-                      <div className="mono" style={{ fontSize: '0.78rem', color: 'var(--on-surface-variant)' }}>
-                        {item.produit.prix_unitaire} FCFA / {item.produit.unite}
+                    {z.region}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="bento-grid">
+            <section className="bento-8" aria-label="Produits">
+              {loading ? (
+                <div className="product-grid">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div key={n} className="product-card" style={{ minHeight: 280 }}>
+                      <div className="smart-image-wrap loading" style={{ height: 192 }} />
+                      <div style={{ padding: '1rem' }}>
+                        <div className="smart-image-wrap loading" style={{ height: 16, borderRadius: 6, width: '65%' }} />
                       </div>
                     </div>
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      aria-label={`Quantité pour ${item.produit.titre}`}
-                      value={item.quantite}
-                      onChange={(e) => updateCartQty(item.produit.id, e.target.value)}
-                      style={{ width: '74px' }}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      style={{ minHeight: '38px', padding: '0.35rem 0.55rem' }}
-                      aria-label={`Retirer ${item.produit.titre}`}
-                      onClick={() => updateCartQty(item.produit.id, 0)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                ))}
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    fontWeight: 700,
-                    fontSize: '1.08rem'
-                  }}
-                >
-                  <span>Total estimé :</span>
-                  <span className="mono tabular-nums" style={{ color: 'var(--primary)' }}>
-                    {estimatedTotal.toLocaleString('fr-FR')} FCFA
-                  </span>
+                  ))}
                 </div>
-                <button type="button" className="btn btn-primary" disabled={submitting} onClick={handleCheckout}>
-                  {submitting ? 'Validation...' : user ? 'Commander' : 'Se connecter pour commander'}
-                </button>
-              </div>
-            )}
+              ) : produits.length === 0 ? (
+                <div className="card" style={{ textAlign: 'center', padding: '2.2rem 1.5rem' }}>
+                  <p style={{ margin: '0 0 1rem', color: 'var(--on-surface-variant)' }}>
+                    Aucun lot disponible pour cette sélection.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setSelectedCategory('');
+                      setSelectedRegion('');
+                      setStatusFilter('ALL');
+                    }}
+                  >
+                    Voir tous les lots
+                  </button>
+                </div>
+              ) : (
+                <div className="product-grid">
+                  {produits.map((p) => {
+                    const primaryImg = getProductPrimaryImage(p);
+                    const fallbackImg = getProductFallbackImage(p);
 
-            {user && commandes.length > 0 && (
-              <div style={{ marginTop: '1.5rem', borderTop: '1px solid var(--outline-variant)', paddingTop: '1rem' }}>
-                <h3 style={{ margin: '0 0 0.75rem', fontSize: '1rem' }}>Mes commandes récentes</h3>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                  {commandes.slice(0, 5).map((cmd) => (
+                    return (
+                      <article key={p.id} className="product-card">
+                        <div>
+                          <div className="product-media">
+                            <SmartImage
+                              src={primaryImg}
+                              fallbackSrc={fallbackImg}
+                              alt={p.titre}
+                              style={{ width: '100%', height: '100%' }}
+                            />
+                            <span
+                              className="badge mono"
+                              style={{
+                                position: 'absolute',
+                                top: '0.65rem',
+                                left: '0.65rem',
+                                background: p.stock_disponible <= 0 ? 'var(--error)' : 'rgba(14, 23, 20, 0.84)',
+                                color: '#FFFFFF',
+                                borderColor: 'transparent'
+                              }}
+                            >
+                              {p.stock_disponible <= 0
+                                ? 'Rupture'
+                                : `${p.stock_disponible} ${p.unite}`}
+                            </span>
+                          </div>
+
+                          <div style={{ padding: '1rem 1.15rem 0.65rem', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                            <span style={{ fontSize: '0.76rem', fontWeight: 600, color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                              <MapPin size={12} aria-hidden="true" />
+                              {p.region}
+                            </span>
+                            <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--on-surface)' }}>{p.titre}</h3>
+                          </div>
+                        </div>
+
+                        <footer
+                          style={{
+                            padding: '0.8rem 1.15rem 1.05rem',
+                            borderTop: '1px solid var(--outline-variant)',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '0.5rem'
+                          }}
+                        >
+                          <div>
+                            <strong className="mono tabular-nums" style={{ fontSize: '0.98rem' }}>
+                              {Number(p.prix_unitaire).toLocaleString('fr-FR')} FCFA
+                            </strong>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>/{p.unite}</span>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ minHeight: '36px', padding: '0.35rem 0.85rem', fontSize: '0.82rem' }}
+                            disabled={p.stock_disponible <= 0}
+                            onClick={() => addToCart(p)}
+                          >
+                            <ShoppingCart size={14} aria-hidden="true" />
+                            <span>{p.stock_disponible > 0 ? 'Ajouter' : 'Épuisé'}</span>
+                          </button>
+                        </footer>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Panier épuré */}
+            <aside className="card bento-4" aria-label="Panier" style={{ position: 'sticky', top: '82px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+                <h2 style={{ margin: 0, fontSize: '1.18rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <ShoppingCart size={18} color="var(--primary)" aria-hidden="true" />
+                  <span>Panier</span>
+                </h2>
+                <span className="badge mono">{cart.reduce((s, i) => s + i.quantite, 0)}</span>
+              </div>
+
+              {cart.length === 0 ? (
+                <p style={{ color: 'var(--on-surface-variant)', fontSize: '0.88rem', margin: 0 }}>
+                  Votre panier est vide.
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+                  {cart.map((item) => (
                     <div
-                      key={cmd.id}
+                      key={item.produit.id}
                       style={{
-                        padding: '0.65rem 0.75rem',
-                        borderRadius: 'var(--radius-md)',
-                        backgroundColor: 'var(--surface-container-low)',
-                        border: '1px solid var(--outline-variant)',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         gap: '0.5rem',
-                        fontSize: '0.85rem'
+                        borderBottom: '1px solid var(--outline-variant)',
+                        paddingBottom: '0.6rem'
                       }}
                     >
-                      <div>
-                        <div className="mono tabular-nums" style={{ fontWeight: 700 }}>
-                          {cmd.montant_total} FCFA
-                        </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{item.produit.titre}</div>
                         <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>
-                          {cmd.statut}
+                          {item.produit.prix_unitaire} FCFA/{item.produit.unite}
                         </div>
                       </div>
-                      {cmd.statut === 'CONFIRMEE' && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          style={{ minHeight: '34px', padding: '0.25rem 0.65rem', fontSize: '0.8rem' }}
-                          onClick={() => handleCancelOrder(cmd.id)}
-                        >
-                          Annuler
-                        </button>
-                      )}
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        aria-label={`Quantité pour ${item.produit.titre}`}
+                        value={item.quantite}
+                        onChange={(e) => updateCartQty(item.produit.id, e.target.value)}
+                        style={{ width: '70px' }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ minHeight: '36px', padding: '0.3rem 0.5rem' }}
+                        aria-label={`Retirer ${item.produit.titre}`}
+                        onClick={() => updateCartQty(item.produit.id, 0)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </div>
                   ))}
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700, fontSize: '1.02rem' }}>
+                    <span>Total</span>
+                    <span className="mono tabular-nums" style={{ color: 'var(--primary)' }}>
+                      {estimatedTotal.toLocaleString('fr-FR')} FCFA
+                    </span>
+                  </div>
+
+                  <button type="button" className="btn btn-primary" disabled={submitting} onClick={handleCheckout}>
+                    {submitting ? 'Validation...' : user ? 'Commander' : 'Se connecter'}
+                  </button>
                 </div>
-              </div>
-            )}
-          </aside>
-        </div>
+              )}
+
+              {user && commandes.length > 0 && (
+                <div style={{ marginTop: '1.35rem', borderTop: '1px solid var(--outline-variant)', paddingTop: '1rem' }}>
+                  <h3 style={{ margin: '0 0 0.65rem', fontSize: '0.94rem' }}>Commandes récentes</h3>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    {commandes.slice(0, 5).map((cmd) => (
+                      <div
+                        key={cmd.id}
+                        style={{
+                          padding: '0.6rem 0.75rem',
+                          borderRadius: 'var(--radius-default)',
+                          backgroundColor: 'var(--surface-container-low)',
+                          border: '1px solid var(--outline-variant)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          fontSize: '0.84rem'
+                        }}
+                      >
+                        <div>
+                          <div className="mono tabular-nums" style={{ fontWeight: 700 }}>
+                            {Number(cmd.montant_total).toLocaleString('fr-FR')} FCFA
+                          </div>
+                          <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)' }}>
+                            {cmd.statut}
+                          </div>
+                        </div>
+                        {cmd.statut === 'CONFIRMEE' && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            style={{ minHeight: '32px', padding: '0.2rem 0.65rem', fontSize: '0.76rem' }}
+                            onClick={() => handleCancelOrder(cmd.id)}
+                          >
+                            Annuler
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </aside>
+          </div>
+        </section>
       </div>
     </div>
   );

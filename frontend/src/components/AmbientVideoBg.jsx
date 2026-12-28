@@ -1,13 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-const DEFAULT_AGRI_VIDEO =
-  'https://cdn.coverr.co/videos/coverr-aerial-view-of-green-fields-1575/1080p.mp4';
+const DEFAULT_AGRI_VIDEO = '/videos/hero-harvest.mp4';
 
 /**
- * Arrière-plan vidéo agricole immersif (2026) :
- * - Image poster locale animée par `ambient-drift` (16s) pour fonctionner même hors-ligne.
- * - Balise <video autoPlay muted loop playsInline> superposée avec repli silencieux en cas d'erreur réseau.
- * - Voile sombre dégradé pour garantir un contraste WCAG AA/AAA du texte.
+ * Arrière-plan immersif sobre :
+ * - Base sombre #0E1714, photo agricole Ken Burns + vidéo ambiante optionnelle.
+ * - Halo émeraude discret et grille fine minimaliste.
  */
 export function AmbientVideoBg({
   poster,
@@ -60,6 +58,9 @@ export function AmbientVideoBg({
         className={`ambient-bg-overlay ${variant === 'vertical' ? 'ambient-bg-overlay--vertical' : ''}`}
         aria-hidden="true"
       />
+      <div className="ambient-bg-grid" aria-hidden="true" />
+      <div className={`ambient-orb ambient-orb--emerald ${paused ? 'ambient-paused' : ''}`} aria-hidden="true" />
+      <div className={`ambient-orb ambient-orb--soft ${paused ? 'ambient-paused' : ''}`} aria-hidden="true" />
       {children}
     </div>
   );

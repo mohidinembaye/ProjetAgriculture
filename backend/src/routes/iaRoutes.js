@@ -138,5 +138,18 @@ export function createIaRouter({ iaService, authMiddleware }) {
     }
   );
 
+  router.post(
+    '/assistant-wolof',
+    authMiddleware.optionalAuth,
+    async (req, res, next) => {
+      try {
+        const response = await iaService.askWolofAssistant(req.body, req.user);
+        return res.status(200).json(response);
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
   return router;
 }

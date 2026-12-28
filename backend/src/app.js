@@ -11,6 +11,7 @@ import { createCommandeService } from './services/commandeService.js';
 import { createAdminService } from './services/adminService.js';
 import { createIaService } from './services/iaService.js';
 import { createAlerteService } from './services/alerteService.js';
+import { createMeteoService } from './services/meteoService.js';
 import { createWeatherAdapter } from './adapters/weatherAdapter.js';
 import { createDiseaseDetector } from './ai/diseaseDetector.js';
 import { createHealthRouter } from './routes/healthRoutes.js';
@@ -23,6 +24,25 @@ import { createCommandeRouter } from './routes/commandeRoutes.js';
 import { createAdminRouter } from './routes/adminRoutes.js';
 import { createIaRouter } from './routes/iaRoutes.js';
 import { createAlerteRouter } from './routes/alerteRoutes.js';
+import { createMeteoRouter } from './routes/meteoRoutes.js';
+
+export function parseCorsOrigin(corsOrigin) {
+  if (!corsOrigin || corsOrigin === '*') return '*';
+  if (Array.isArray(corsOrigin)) {
+    const list = corsOrigin.map((o) => String(o).trim()).filter(Boolean);
+    return list.length > 0 ? list : '*';
+  }
+  const raw = String(corsOrigin).trim();
+  if (!raw || raw === '*') return '*';
+  if (raw.includes(',')) {
+    const origins = raw
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean);
+    return origins.length > 0 ? origins : '*';
+  }
+  return raw;
+}
 
 export function createApp({
   config,
@@ -37,7 +57,7 @@ export function createApp({
   }
 
   const app = express();
-  app.use(cors({ origin: config.corsOrigin || '*' }));
+  app.use(cors({ origin: parseCorsOrigin(config.corsOrigin) }));
   app.use(express.json({ limit: '1mb' }));
 
   const authMiddleware = createAuthMiddleware({
@@ -90,6 +110,7 @@ export function createApp({
     diseaseDetector,
     minioAdapter,
     imageMetaStore: stores.imageMetaStore,
+    produitStore: stores.produitStore,
     auditStore: stores.auditStore
   });
 
@@ -99,6 +120,10 @@ export function createApp({
     weatherAdapter,
     iaStore: stores.iaStore,
     auditStore: stores.auditStore
+  });
+
+  const meteoService = createMeteoService({
+    weatherAdapter
   });
 
   app.use('/api/health', createHealthRouter({ dbHealthCheck, minioAdapter }));
@@ -111,6 +136,7 @@ export function createApp({
   app.use('/api/admin', createAdminRouter({ adminService, authMiddleware }));
   app.use('/api/ia', createIaRouter({ iaService, authMiddleware }));
   app.use('/api/alertes', createAlerteRouter({ alerteService, authMiddleware }));
+  app.use('/api/meteo', createMeteoRouter({ meteoService }));
 
   // Endpoint public de configuration UI non-sensible (indique si mode démo actif)
   app.get('/api/config/public', (_req, res) => {

@@ -1,7 +1,7 @@
 import { AppError } from '../utils/errors.js';
 import { SUPPORTED_CROPS } from './yieldPredictor.js';
 
-const DISEASE_CATALOG = {
+export const DISEASE_CATALOG = {
   TOMATE: {
     maladie_detectee: 'Mildiou',
     score_confiance: 0.87,

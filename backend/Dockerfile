@@ -17,6 +17,7 @@ ENV PORT=3001
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY src ./src
+COPY seed-assets ./seed-assets
 
 RUN chown -R node:node /app
 

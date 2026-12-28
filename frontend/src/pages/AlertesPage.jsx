@@ -3,84 +3,69 @@ import {
   AlertCircle,
   AlertTriangle,
   Bell,
+  Bug,
   Check,
   CheckCircle2,
   CloudLightning,
   Info,
   Lock,
+  Package,
+  Radar,
   RefreshCw,
   Sun,
   TrendingUp
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/apiClient.js';
+import { useToast } from '../components/ToastProvider.jsx';
+import { SenegalAgroMap } from '../components/SenegalAgroMap.jsx';
 
 const SEVERITY_ORDER = { CRITIQUE: 1, HAUTE: 2, AVERTISSEMENT: 3, INFO: 4 };
 
 const SEVERITY_META = {
-  CRITIQUE: {
-    label: 'CRITIQUE',
-    color: 'var(--on-error-container)',
-    bg: 'var(--error-container)',
-    Icon: AlertTriangle,
-    leftBorder: '4px solid var(--error)'
-  },
-  HAUTE: {
-    label: 'HAUTE',
-    color: 'var(--on-error-container)',
-    bg: 'var(--error-container)',
-    Icon: AlertCircle,
-    leftBorder: '4px solid var(--error)'
-  },
-  AVERTISSEMENT: {
-    label: 'AVERTISSEMENT',
-    color: 'var(--on-warning-container)',
-    bg: 'var(--warning-container)',
-    Icon: AlertTriangle,
-    leftBorder: '4px solid var(--warning)'
-  },
-  INFO: {
-    label: 'INFO',
-    color: 'var(--color-info)',
-    bg: 'var(--color-info-bg)',
-    Icon: Info,
-    leftBorder: '4px solid var(--color-info)'
-  }
+  CRITIQUE: { label: 'CRITIQUE', color: '#991B1B', bg: '#FEF2F2', Icon: AlertTriangle, leftBorder: '3px solid #B91C1C' },
+  HAUTE: { label: 'HAUTE', color: '#991B1B', bg: '#FEF2F2', Icon: AlertCircle, leftBorder: '3px solid #B91C1C' },
+  AVERTISSEMENT: { label: 'AVERTISSEMENT', color: '#92400E', bg: '#FEF8EC', Icon: AlertTriangle, leftBorder: '3px solid #B45309' },
+  INFO: { label: 'INFO', color: '#0F6B46', bg: '#ECF6F1', Icon: Info, leftBorder: '3px solid #0F6B46' }
 };
 
-function getTypeIcon(type) {
-  switch (type) {
-    case 'SECHERESSE':
-      return Sun;
-    case 'METEO_DANGEREUSE':
-      return CloudLightning;
-    case 'PRIX_FAVORABLE':
-      return TrendingUp;
-    default:
-      return Bell;
-  }
-}
+const TYPE_PILLS = [
+  { value: '', label: 'Tous', icon: Bell },
+  { value: 'SECHERESSE', label: 'Sécheresse', icon: Sun },
+  { value: 'MALADIE_ZONE', label: 'Maladie', icon: Bug },
+  { value: 'METEO_DANGEREUSE', label: 'Météo', icon: CloudLightning },
+  { value: 'PRIX_FAVORABLE', label: 'Prix', icon: TrendingUp },
+  { value: 'STOCK_BAS', label: 'Stock', icon: Package }
+];
+
+const SEVERITY_PILLS = [
+  { value: '', label: 'Toutes' },
+  { value: 'CRITIQUE', label: 'Critique' },
+  { value: 'HAUTE', label: 'Haute' },
+  { value: 'AVERTISSEMENT', label: 'Avertissement' },
+  { value: 'INFO', label: 'Info' }
+];
 
 export function AlertesPage({ onRequireAuth }) {
   const { user, token } = useAuth();
+  const toast = useToast();
+
   const [alertes, setAlertes] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [errorBanner, setErrorBanner] = useState(null);
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [filterType, setFilterType] = useState('');
   const [filterSeverity, setFilterSeverity] = useState('');
 
-  // Formulaire évaluation zone (AGENT_TERRAIN / ADMIN)
   const [evalRegion, setEvalRegion] = useState('Louga');
   const [evalLat, setEvalLat] = useState('15.6144');
   const [evalLon, setEvalLon] = useState('-16.2287');
   const [evaluating, setEvaluating] = useState(false);
-  const [evalInfo, setEvalInfo] = useState('');
 
-  async function loadAlertes() {
+  const canEvaluate = user?.role === 'AGENT_TERRAIN' || user?.role === 'ADMIN';
+
+  async function loadAlertes(showToast = false) {
     if (!token) return;
     setLoading(true);
-    setErrorBanner(null);
     try {
       const params = new URLSearchParams();
       if (onlyUnread) params.set('non_lues', 'true');
@@ -93,70 +78,66 @@ export function AlertesPage({ onRequireAuth }) {
         return diff !== 0 ? diff : String(b.created_at).localeCompare(String(a.created_at));
       });
       setAlertes(sorted);
+      if (showToast) toast.info('Alertes actualisées.');
     } catch (err) {
-      setErrorBanner({ status: err.status || 500, message: err.message });
+      toast.apiError(err);
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    if (user && token) {
-      loadAlertes();
-    }
+    if (user && token) loadAlertes();
   }, [token, user?.id, onlyUnread, filterType, filterSeverity]);
 
   if (!user) {
     return (
-      <section className="card" style={{ maxWidth: '580px', margin: '1rem auto' }}>
-        <h2 style={{ marginTop: 0 }}>Centre d’Alertes Intelligentes</h2>
-        <p style={{ color: 'var(--on-surface-variant)' }}>
-          Connectez-vous pour consulter les alertes sécheresse, maladies et opportunités de marché de votre zone.
+      <section className="card" style={{ maxWidth: '520px', margin: '1.5rem auto', textAlign: 'center', padding: '2.2rem 1.8rem' }}>
+        <span className="brand-mark" style={{ margin: '0 auto 0.9rem', width: 46, height: 46 }}>
+          <Lock size={20} />
+        </span>
+        <h2 style={{ margin: '0 0 0.45rem' }}>Alertes</h2>
+        <p style={{ margin: '0 0 1.25rem', color: 'var(--on-surface-variant)' }}>
+          Connectez-vous pour consulter les alertes géolocalisées.
         </p>
         <button type="button" className="btn btn-primary" onClick={onRequireAuth}>
-          <Lock size={16} aria-hidden="true" />
-          <span>Se connecter</span>
+          Se connecter
         </button>
       </section>
     );
   }
 
   async function handleMarkRead(id) {
-    setErrorBanner(null);
     try {
-      const data = await apiRequest(`/api/alertes/${id}/lire`, {
-        method: 'PATCH',
-        token
-      });
+      const data = await apiRequest(`/api/alertes/${id}/lire`, { method: 'PATCH', token });
       setAlertes((prev) => {
         const updated = prev.map((a) => (a.id === id ? data.alerte : a));
         return onlyUnread ? updated.filter((a) => !a.est_lue) : updated;
       });
+      toast.success('Marquée comme lue.', { duration: 2200 });
     } catch (err) {
-      setErrorBanner({ status: err.status || 400, message: err.message });
+      toast.apiError(err);
     }
   }
 
   async function handleEvaluateZone(e) {
     e.preventDefault();
-    setErrorBanner(null);
-    setEvalInfo('');
     setEvaluating(true);
     try {
       const data = await apiRequest('/api/alertes/evaluer', {
         method: 'POST',
         token,
-        body: {
-          region: evalRegion,
-          latitude: Number(evalLat),
-          longitude: Number(evalLon)
-        }
+        body: { region: evalRegion, latitude: Number(evalLat), longitude: Number(evalLon) }
       });
       const count = (data.alertes_generees || []).length;
-      setEvalInfo(`${count} alerte(s) générée(s) pour ${evalRegion}.`);
+      if (count > 0) {
+        toast.warning(`${count} alerte(s) détectée(s) sur ${evalRegion}.`);
+      } else {
+        toast.success(`Aucun risque critique sur ${evalRegion}.`);
+      }
       await loadAlertes();
     } catch (err) {
-      setErrorBanner({ status: err.status || 400, message: err.message });
+      toast.apiError(err);
     } finally {
       setEvaluating(false);
     }
@@ -168,164 +149,148 @@ export function AlertesPage({ onRequireAuth }) {
     <div style={{ display: 'grid', gap: '1.35rem' }}>
       <header className="page-header" style={{ marginBottom: 0 }}>
         <div>
-          <h1 className="page-title">Centre d’Alertes Intelligentes</h1>
-          <p className="page-subtitle">
-            Alertes géolocalisées (sécheresse, foyers maladies, météo sévère, prix favorables) —{' '}
-            <strong className="mono">{unreadCount} non lue(s)</strong>
-          </p>
+          <h1 className="page-title">Alertes ({unreadCount} non lues)</h1>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={loadAlertes} disabled={loading}>
-          <RefreshCw size={16} aria-hidden="true" />
+        <button type="button" className="btn btn-secondary" onClick={() => loadAlertes(true)} disabled={loading}>
+          <RefreshCw size={15} aria-hidden="true" />
           <span>Actualiser</span>
         </button>
       </header>
 
-      {errorBanner && (
-        <div role="alert" className="alert-banner alert-400" style={{ marginBottom: 0 }}>
-          <div>
-            <strong>Erreur HTTP {errorBanner.status} :</strong> {errorBanner.message}
-          </div>
-        </div>
-      )}
+      <section className="card">
+        <SenegalAgroMap
+          alertes={alertes}
+          selectable={canEvaluate}
+          selectedRegion={evalRegion}
+          selectedPosition={canEvaluate ? { latitude: Number(evalLat), longitude: Number(evalLon) } : null}
+          onSelectLocation={({ latitude, longitude, region }) => {
+            setEvalLat(String(latitude));
+            setEvalLon(String(longitude));
+            setEvalRegion(region);
+          }}
+          height="340px"
+          title="Zones d’alerte (rayon 20 km)"
+        />
 
-      {(user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN') && (
-        <section className="card">
-          <h2 style={{ marginTop: 0, fontSize: '1.15rem' }}>Évaluation des risques par zone (Q06)</h2>
-          <form onSubmit={handleEvaluateZone} style={{ display: 'grid', gap: '0.85rem', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
-            <label className="form-field" style={{ marginBottom: 0 }}>
-              <span>Région</span>
-              <input type="text" value={evalRegion} onChange={(e) => setEvalRegion(e.target.value)} className="input" required />
-            </label>
-            <label className="form-field" style={{ marginBottom: 0 }}>
-              <span>Latitude</span>
-              <input type="number" step="0.0001" value={evalLat} onChange={(e) => setEvalLat(e.target.value)} className="input mono" required />
-            </label>
-            <label className="form-field" style={{ marginBottom: 0 }}>
-              <span>Longitude</span>
-              <input type="number" step="0.0001" value={evalLon} onChange={(e) => setEvalLon(e.target.value)} className="input mono" required />
-            </label>
-            <div style={{ alignSelf: 'end' }}>
-              <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={evaluating}>
-                {evaluating ? 'Évaluation...' : 'Évaluer la zone'}
-              </button>
-            </div>
+        {canEvaluate && (
+          <form
+            onSubmit={handleEvaluateZone}
+            style={{
+              marginTop: '0.9rem',
+              paddingTop: '0.9rem',
+              borderTop: '1px solid var(--outline-variant)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.75rem'
+            }}
+          >
+            <span className="mono" style={{ fontSize: '0.82rem', color: 'var(--on-surface-variant)' }}>
+              Zone cible : <strong style={{ color: 'var(--on-surface)' }}>{evalRegion}</strong> ({evalLat}, {evalLon})
+            </span>
+            <button type="submit" className="btn btn-primary" disabled={evaluating}>
+              <Radar size={15} />
+              <span>{evaluating ? 'Analyse...' : `Évaluer ${evalRegion}`}</span>
+            </button>
           </form>
-          {evalInfo && (
-            <p role="status" style={{ margin: '0.75rem 0 0', color: 'var(--success)', fontWeight: 700 }}>
-              {evalInfo}
-            </p>
-          )}
-        </section>
-      )}
-
-      <section className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer', minHeight: 'var(--touch-target)' }}>
-          <input
-            type="checkbox"
-            checked={onlyUnread}
-            onChange={(e) => setOnlyUnread(e.target.checked)}
-          />
-          <span style={{ fontWeight: 700 }}>Non lues uniquement</span>
-        </label>
-
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontWeight: 700 }}>Type :</span>
-          <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="input" style={{ width: 'auto' }}>
-            <option value="">Tous</option>
-            <option value="SECHERESSE">Sécheresse</option>
-            <option value="MALADIE_ZONE">Foyer Maladie</option>
-            <option value="METEO_DANGEREUSE">Météo dangereuse</option>
-            <option value="PRIX_FAVORABLE">Prix favorable</option>
-            <option value="STOCK_BAS">Stock bas</option>
-          </select>
-        </label>
-
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontWeight: 700 }}>Sévérité :</span>
-          <select value={filterSeverity} onChange={(e) => setFilterSeverity(e.target.value)} className="input" style={{ width: 'auto' }}>
-            <option value="">Toutes</option>
-            <option value="CRITIQUE">Critique</option>
-            <option value="HAUTE">Haute</option>
-            <option value="AVERTISSEMENT">Avertissement</option>
-            <option value="INFO">Info</option>
-          </select>
-        </label>
+        )}
       </section>
 
-      <section style={{ display: 'grid', gap: '0.9rem' }}>
+      <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="chip-group">
+            {TYPE_PILLS.map((t) => {
+              const Icon = t.icon;
+              return (
+                <button
+                  key={t.value || 'ALL'}
+                  type="button"
+                  className={`filter-chip ${filterType === t.value ? 'active' : ''}`}
+                  onClick={() => setFilterType(t.value)}
+                >
+                  <Icon size={14} />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            className={`filter-chip ${onlyUnread ? 'active-subtle' : ''}`}
+            onClick={() => setOnlyUnread((u) => !u)}
+          >
+            <Bell size={14} />
+            <span>Non lues</span>
+          </button>
+        </div>
+
+        <div className="chip-group">
+          {SEVERITY_PILLS.map((s) => (
+            <button
+              key={s.value || 'ALL'}
+              type="button"
+              className={`filter-chip ${
+                filterSeverity === s.value
+                  ? s.value === 'CRITIQUE' || s.value === 'HAUTE'
+                    ? 'active-alert'
+                    : 'active-subtle'
+                  : ''
+              }`}
+              style={{ minHeight: '34px', padding: '0.26rem 0.78rem', fontSize: '0.78rem' }}
+              onClick={() => setFilterSeverity(s.value)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section style={{ display: 'grid', gap: '0.8rem' }}>
         {alertes.length === 0 ? (
-          <div className="card">
-            <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>
-              Aucune alerte correspondant aux critères sélectionnés.
-            </p>
+          <div className="card" style={{ textAlign: 'center', padding: '1.8rem' }}>
+            <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucune alerte active.</p>
           </div>
         ) : (
           alertes.map((alerte) => {
             const sev = SEVERITY_META[alerte.severite] || SEVERITY_META.INFO;
             const SevIcon = sev.Icon;
-            const TypeIcon = getTypeIcon(alerte.type_alerte);
-
             return (
               <article
                 key={alerte.id}
                 className="bento-card"
-                style={{
-                  borderLeft: sev.leftBorder,
-                  opacity: alerte.est_lue ? 0.78 : 1,
-                  display: 'grid',
-                  gap: '0.55rem'
-                }}
+                style={{ borderLeft: sev.leftBorder, opacity: alerte.est_lue ? 0.72 : 1, display: 'grid', gap: '0.45rem' }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
-                    <span
-                      className="badge mono"
-                      style={{
-                        background: sev.bg,
-                        color: sev.color
-                      }}
-                    >
-                      <SevIcon size={13} aria-hidden="true" />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <span className="badge mono" style={{ background: sev.bg, color: sev.color, borderColor: 'transparent' }}>
+                      <SevIcon size={12} />
                       <span>{sev.label}</span>
                     </span>
-                    <span
-                      className="mono"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '0.3rem',
-                        fontSize: '0.8rem',
-                        color: 'var(--on-surface-variant)',
-                        fontWeight: 700
-                      }}
-                    >
-                      <TypeIcon size={14} aria-hidden="true" />
-                      <span>{alerte.type_alerte}</span>
+                    <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--on-surface-variant)' }}>
+                      {alerte.type_alerte} • {alerte.region}
                     </span>
-                    <span style={{ fontSize: '0.85rem', color: 'var(--on-surface-variant)' }}>• {alerte.region}</span>
                   </div>
 
                   {alerte.est_lue ? (
-                    <span
-                      className="badge"
-                      style={{
-                        backgroundColor: 'var(--success-container)',
-                        color: 'var(--on-success-container)'
-                      }}
-                    >
-                      <CheckCircle2 size={13} aria-hidden="true" />
-                      <span>Lue</span>
+                    <span className="badge" style={{ color: 'var(--primary)', background: 'var(--emerald-soft)' }}>
+                      <CheckCircle2 size={12} /> Lue
                     </span>
                   ) : (
-                    <button type="button" className="btn btn-secondary" onClick={() => handleMarkRead(alerte.id)}>
-                      <Check size={16} aria-hidden="true" />
-                      <span>Marquer comme lue</span>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ minHeight: '34px', padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}
+                      onClick={() => handleMarkRead(alerte.id)}
+                    >
+                      <Check size={14} /> Marquer lue
                     </button>
                   )}
                 </div>
 
-                <h3 style={{ margin: 0, fontSize: '1.08rem' }}>{alerte.titre}</h3>
-                <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>{alerte.message}</p>
+                <h3 style={{ margin: 0, fontSize: '1.02rem' }}>{alerte.titre}</h3>
+                <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--on-surface-variant)' }}>{alerte.message}</p>
               </article>
             );
           })

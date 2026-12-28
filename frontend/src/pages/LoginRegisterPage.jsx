@@ -1,148 +1,163 @@
 import React, { useState } from 'react';
-import { AlertCircle, ArrowLeft, Eye, EyeOff, Lock, Mail, RefreshCw, Sprout } from 'lucide-react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  MapPin,
+  ShieldCheck,
+  Sprout,
+  User
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useToast } from '../components/ToastProvider.jsx';
 import { AmbientVideoBg } from '../components/AmbientVideoBg.jsx';
+import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
+import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
+
+const REGISTER_STEPS = [
+  { id: 'identite', title: 'Identité & Région' },
+  { id: 'securite', title: 'Sécurité & Accès' }
+];
 
 export function LoginRegisterPage({ onSuccess, onBack }) {
   const { login, register, enableDemoSeed } = useAuth();
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const toast = useToast();
+
+  const [mode, setMode] = useState('login');
+  const [regStep, setRegStep] = useState(0);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [nom, setNom] = useState('');
   const [region, setRegion] = useState('Thiès');
   const [submitting, setSubmitting] = useState(false);
-  const [errorState, setErrorState] = useState(null); // { status, message }
+  const [fieldErrors, setFieldErrors] = useState({});
 
-  async function handleSubmit(e) {
+  function clearFieldError(field) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
+  async function handleLoginSubmit(e) {
     e.preventDefault();
-    setErrorState(null);
+    const errs = {};
+    if (!email.trim() || !email.includes('@')) errs.email = 'Adresse email invalide.';
+    if (password.length < 8) errs.password = '8 caractères minimum.';
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      toast.warning('Vérifiez les champs indiqués.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      if (mode === 'login') {
-        await login(email, password);
-      } else {
-        await register({ email, password, nom, region });
-      }
-      if (onSuccess) onSuccess();
+      const loggedUser = await login(email.trim(), password);
+      toast.success(`Bonjour ${loggedUser.nom}.`, { title: 'Connecté' });
+      onSuccess?.();
     } catch (err) {
-      setErrorState({
-        status: err.status || 400,
-        message: err.message || 'Une erreur est survenue'
-      });
+      toast.apiError(err, 'auth');
     } finally {
       setSubmitting(false);
     }
   }
 
+  function handleRegisterNext() {
+    if (regStep === 0) {
+      if (nom.trim().length < 2) {
+        setFieldErrors({ nom: 'Indiquez votre nom complet.' });
+        toast.warning('Renseignez votre nom pour continuer.');
+        return;
+      }
+      setFieldErrors({});
+      setRegStep(1);
+    }
+  }
+
+  async function handleRegisterSubmit(e) {
+    e.preventDefault();
+    const errs = {};
+    if (!email.trim() || !email.includes('@')) errs.email = 'Adresse email invalide.';
+    if (password.length < 8) errs.password = '8 caractères minimum.';
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      toast.warning('Complétez vos identifiants.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const createdUser = await register({ email: email.trim(), password, nom: nom.trim(), region });
+      toast.success(`Bienvenue ${createdUser.nom}.`, { title: 'Compte créé' });
+      onSuccess?.();
+    } catch (err) {
+      if (err.status === 409) {
+        toast.apiError(err, 'auth', {
+          action: {
+            label: 'Se connecter',
+            onClick: () => {
+              setMode('login');
+              setRegStep(0);
+            }
+          }
+        });
+      } else {
+        toast.apiError(err, 'auth');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const pwdStrength = password.length >= 12 ? 3 : password.length >= 8 ? 2 : password.length >= 4 ? 1 : 0;
+
   return (
     <div className="auth-split">
-      {/* Split gauche : Vidéo agricole ambiante + poster animé */}
       <AmbientVideoBg
         poster="/images/auth_farm_sunrise.jpg"
-        alt="Agronome sénégalais inspectant les cultures dans les Niayes au lever du jour"
+        videoSrc="/videos/farm-sunrise.mp4"
+        alt="Cultures agricoles au lever du jour"
         variant="vertical"
         className="auth-split-left"
       >
-        <div
-          style={{
-            position: 'relative',
-            zIndex: 10,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.75rem'
-          }}
-        >
-          {onBack ? (
-            <button
-              type="button"
-              className="glass-pill"
-              style={{ cursor: 'pointer', minHeight: '38px' }}
-              onClick={onBack}
-            >
-              <ArrowLeft size={15} aria-hidden="true" />
-              <span>Retour à la Boutique</span>
+        <div style={{ position: 'relative', zIndex: 10 }}>
+          {onBack && (
+            <button type="button" className="glass-pill" style={{ cursor: 'pointer', minHeight: '36px' }} onClick={onBack}>
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Boutique</span>
             </button>
-          ) : (
-            <span />
           )}
-          <span className="glass-pill mono">Niayes • En direct</span>
         </div>
 
-        <div
-          style={{
-            position: 'relative',
-            zIndex: 10,
-            maxWidth: '32rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.9rem',
-            marginTop: '2rem'
-          }}
-        >
-          <span
-            className="badge"
-            style={{
-              alignSelf: 'flex-start',
-              backgroundColor: 'var(--accent)',
-              color: 'var(--on-accent)'
-            }}
-          >
-            Plateforme Agritech 2026
-          </span>
-          <h1
-            className="font-headline"
-            style={{
-              margin: 0,
-              fontSize: 'clamp(1.75rem, 2.8vw, 2.4rem)',
-              lineHeight: 1.2,
-              color: 'var(--inverse-on-surface)'
-            }}
-          >
-            Un accès unifié pour producteurs, agents de terrain et acheteurs.
+        <div style={{ position: 'relative', zIndex: 10, maxWidth: '30rem', marginTop: '2rem' }}>
+          <h1 className="font-headline" style={{ margin: 0, fontSize: 'clamp(1.75rem, 2.8vw, 2.35rem)', color: '#FFFFFF', lineHeight: 1.18 }}>
+            Votre espace agricole, simple et direct.
           </h1>
-          <p style={{ margin: 0, fontSize: '1rem', color: 'rgba(239, 242, 236, 0.9)' }}>
-            Déclarez vos récoltes, suivez les inspections GPS en temps réel et pilotez vos stocks en toute transparence.
+          <p style={{ margin: '0.75rem 0 0', fontSize: '0.96rem', color: 'rgba(246, 248, 247, 0.8)' }}>
+            Récoltes, météo en direct et assistant IA en Wolof.
           </p>
         </div>
       </AmbientVideoBg>
 
-      {/* Split droit : Carte d'authentification glassmorphique */}
       <section className="auth-split-right" aria-labelledby="auth-title">
-        <div
-          className="glass-card"
-          style={{
-            width: '100%',
-            maxWidth: '460px',
-            padding: '2rem',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '1.15rem',
-            border: '1px solid var(--outline-variant)'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+        <div className="card" style={{ width: '100%', maxWidth: '480px', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
             <span className="brand-mark">
-              <Sprout size={20} aria-hidden="true" />
+              <Sprout size={19} aria-hidden="true" />
             </span>
-            <div>
-              <h2 id="auth-title" style={{ margin: 0, fontSize: '1.4rem' }}>
-                {mode === 'login' ? 'Connexion à votre espace' : 'Créer un compte Agriculteur'}
-              </h2>
-              <p style={{ margin: '0.15rem 0 0', fontSize: '0.88rem', color: 'var(--on-surface-variant)' }}>
-                Accès sécurisé RBAC/ABAC ProjetAgricole
-              </p>
-            </div>
+            <h2 id="auth-title" style={{ margin: 0, fontSize: '1.35rem' }}>
+              {mode === 'login' ? 'Connexion' : 'Créer un compte'}
+            </h2>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Mode d'authentification"
-            className="tablist-pill"
-            style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%' }}
-          >
+          <div role="tablist" className="tablist-pill" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', width: '100%' }}>
             <button
               type="button"
               role="tab"
@@ -151,7 +166,7 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
               style={{ justifyContent: 'center' }}
               onClick={() => {
                 setMode('login');
-                setErrorState(null);
+                setFieldErrors({});
               }}
             >
               Connexion
@@ -164,151 +179,228 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
               style={{ justifyContent: 'center' }}
               onClick={() => {
                 setMode('register');
-                setErrorState(null);
+                setRegStep(0);
+                setFieldErrors({});
               }}
             >
-              Créer un compte
+              Inscription
             </button>
           </div>
 
-          {errorState && (
-            <div
-              role="alert"
-              className={`alert-banner ${
-                errorState.status === 409 ? 'alert-409' : `alert-${errorState.status === 401 ? '401' : '400'}`
-              }`}
-              style={{ marginBottom: 0 }}
-            >
-              {errorState.status === 401 && <Lock size={20} aria-hidden="true" />}
-              {errorState.status === 409 && <RefreshCw size={20} aria-hidden="true" />}
-              {errorState.status !== 401 && errorState.status !== 409 && <AlertCircle size={20} aria-hidden="true" />}
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700 }}>
-                  {errorState.status === 401
-                    ? 'Identifiants invalides (401)'
-                    : errorState.status === 409
-                    ? 'Compte déjà existant (409)'
-                    : `Validation requise (${errorState.status})`}
-                </div>
-                <div style={{ fontSize: '0.9rem' }}>{errorState.message}</div>
-                {errorState.status === 409 && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    style={{ marginTop: '0.55rem' }}
-                    onClick={() => {
-                      setMode('login');
-                      setErrorState(null);
-                    }}
-                  >
-                    Se connecter avec cet email
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} noValidate>
-            {mode === 'register' && (
-              <>
-                <div className="field">
-                  <label htmlFor="auth-nom">Nom complet</label>
+          {mode === 'login' ? (
+            <form onSubmit={handleLoginSubmit} noValidate>
+              <div className="field">
+                <label htmlFor="auth-email">Email</label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <Mail size={15} style={{ position: 'absolute', left: '0.9rem', color: 'var(--on-surface-variant)', pointerEvents: 'none' }} />
                   <input
-                    id="auth-nom"
-                    type="text"
+                    id="auth-email"
+                    type="email"
                     required
-                    minLength={2}
-                    value={nom}
-                    onChange={(e) => setNom(e.target.value)}
-                    placeholder="Aminata Diop"
+                    value={email}
+                    className={fieldErrors.email ? 'input-invalid' : ''}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearFieldError('email');
+                    }}
+                    placeholder="aminata@ferme.sn"
+                    style={{ paddingLeft: '2.45rem' }}
                   />
                 </div>
-                <div className="field">
-                  <label htmlFor="auth-region">Région</label>
-                  <select id="auth-region" value={region} onChange={(e) => setRegion(e.target.value)}>
-                    <option value="Thiès">Thiès</option>
-                    <option value="Dakar">Dakar</option>
-                    <option value="Louga">Louga</option>
-                    <option value="Saint-Louis">Saint-Louis</option>
-                    <option value="Kaolack">Kaolack</option>
-                    <option value="Ziguinchor">Ziguinchor</option>
-                  </select>
+                {fieldErrors.email && <span className="field-hint-error">{fieldErrors.email}</span>}
+              </div>
+
+              <div className="field">
+                <label htmlFor="auth-password">Mot de passe</label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <Lock size={15} style={{ position: 'absolute', left: '0.9rem', color: 'var(--on-surface-variant)', pointerEvents: 'none' }} />
+                  <input
+                    id="auth-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={8}
+                    value={password}
+                    className={fieldErrors.password ? 'input-invalid' : ''}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearFieldError('password');
+                    }}
+                    placeholder="••••••••"
+                    style={{ paddingLeft: '2.45rem', paddingRight: '2.6rem' }}
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? 'Masquer' : 'Afficher'}
+                    onClick={() => setShowPassword((s) => !s)}
+                    style={{
+                      position: 'absolute',
+                      right: '0.35rem',
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'var(--on-surface-variant)',
+                      cursor: 'pointer',
+                      minHeight: '34px',
+                      minWidth: '34px'
+                    }}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
-              </>
-            )}
-
-            <div className="field">
-              <label htmlFor="auth-email">Adresse email</label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <Mail
-                  size={16}
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    left: '0.85rem',
-                    color: 'var(--on-surface-variant)',
-                    pointerEvents: 'none'
-                  }}
-                />
-                <input
-                  id="auth-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="aminata@ferme.sn"
-                  style={{ paddingLeft: '2.4rem' }}
-                />
+                {fieldErrors.password && <span className="field-hint-error">{fieldErrors.password}</span>}
               </div>
-            </div>
 
-            <div className="field">
-              <label htmlFor="auth-password">Mot de passe (8 caractères minimum)</label>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <input
-                  id="auth-password"
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  style={{ paddingRight: '2.75rem' }}
-                />
-                <button
-                  type="button"
-                  aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-                  onClick={() => setShowPassword((s) => !s)}
-                  style={{
-                    position: 'absolute',
-                    right: '0.35rem',
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--on-surface-variant)',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minHeight: '36px',
-                    minWidth: '36px'
-                  }}
-                >
-                  {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
-                </button>
-              </div>
-            </div>
+              <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={submitting}>
+                {submitting ? 'Connexion...' : 'Se connecter'}
+              </button>
+            </form>
+          ) : (
+            <MultiStepWizard
+              steps={REGISTER_STEPS}
+              currentStep={regStep}
+              onStepChange={(idx) => setRegStep(idx)}
+              onNext={handleRegisterNext}
+              onPrev={() => setRegStep((s) => Math.max(0, s - 1))}
+              onSubmit={handleRegisterSubmit}
+              submitting={submitting}
+              submitLabel="Créer le compte"
+            >
+              {regStep === 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="reg-nom">Nom complet</label>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                      <User size={15} style={{ position: 'absolute', left: '0.9rem', color: 'var(--on-surface-variant)', pointerEvents: 'none' }} />
+                      <input
+                        id="reg-nom"
+                        type="text"
+                        required
+                        value={nom}
+                        className={fieldErrors.nom ? 'input-invalid' : ''}
+                        onChange={(e) => {
+                          setNom(e.target.value);
+                          clearFieldError('nom');
+                        }}
+                        placeholder="Aminata Diop"
+                        style={{ paddingLeft: '2.45rem' }}
+                      />
+                    </div>
+                    {fieldErrors.nom && <span className="field-hint-error">{fieldErrors.nom}</span>}
+                  </div>
 
-            <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={submitting}>
-              {submitting ? 'Traitement...' : mode === 'login' ? 'Se connecter' : 'Créer mon compte agriculteur'}
-            </button>
-          </form>
+                  <div>
+                    <label className="field-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
+                      Région
+                    </label>
+                    <div className="choice-grid">
+                      {SENEGAL_ZONES.map((z) => {
+                        const selected = region === z.region;
+                        return (
+                          <button
+                            key={z.region}
+                            type="button"
+                            className={`choice-card ${selected ? 'selected' : ''}`}
+                            onClick={() => setRegion(z.region)}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+                              <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>{z.region}</span>
+                              {selected ? <CheckCircle2 size={14} color="var(--primary)" /> : <MapPin size={13} color="var(--outline)" />}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {regStep === 1 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--on-surface-variant)' }}>
+                    <span>{nom}</span>
+                    <span className="mono">{region}</span>
+                  </div>
+
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="reg-email">Email</label>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                      <Mail size={15} style={{ position: 'absolute', left: '0.9rem', color: 'var(--on-surface-variant)', pointerEvents: 'none' }} />
+                      <input
+                        id="reg-email"
+                        type="email"
+                        required
+                        value={email}
+                        className={fieldErrors.email ? 'input-invalid' : ''}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          clearFieldError('email');
+                        }}
+                        placeholder="aminata@ferme.sn"
+                        style={{ paddingLeft: '2.45rem' }}
+                      />
+                    </div>
+                    {fieldErrors.email && <span className="field-hint-error">{fieldErrors.email}</span>}
+                  </div>
+
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="reg-password">Mot de passe (8+ caractères)</label>
+                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                      <ShieldCheck size={15} style={{ position: 'absolute', left: '0.9rem', color: 'var(--on-surface-variant)', pointerEvents: 'none' }} />
+                      <input
+                        id="reg-password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={8}
+                        value={password}
+                        className={fieldErrors.password ? 'input-invalid' : ''}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          clearFieldError('password');
+                        }}
+                        placeholder="••••••••"
+                        style={{ paddingLeft: '2.45rem', paddingRight: '2.6rem' }}
+                      />
+                      <button
+                        type="button"
+                        aria-label={showPassword ? 'Masquer' : 'Afficher'}
+                        onClick={() => setShowPassword((s) => !s)}
+                        style={{
+                          position: 'absolute',
+                          right: '0.35rem',
+                          background: 'transparent',
+                          border: 'none',
+                          color: 'var(--on-surface-variant)',
+                          cursor: 'pointer',
+                          minHeight: '34px',
+                          minWidth: '34px'
+                        }}
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.3rem', marginTop: '0.35rem' }}>
+                      {[1, 2, 3].map((lvl) => (
+                        <div
+                          key={lvl}
+                          style={{
+                            height: 4,
+                            borderRadius: 9999,
+                            background: pwdStrength >= lvl ? 'var(--primary)' : 'var(--surface-container-high)'
+                          }}
+                        />
+                      ))}
+                    </div>
+                    {fieldErrors.password && <span className="field-hint-error">{fieldErrors.password}</span>}
+                  </div>
+                </div>
+              )}
+            </MultiStepWizard>
+          )}
 
           {enableDemoSeed && (
-            <div className="alert-banner alert-info" style={{ marginTop: 0, marginBottom: 0 }}>
-              <div style={{ fontSize: '0.86rem' }}>
-                <strong>Mode démo activé</strong> : utilisez les comptes générés par le script de seed local (
-                <span className="mono">aminata@ferme.sn</span>, <span className="mono">agent@projetagricole.sn</span>).
-              </div>
+            <div className="alert-banner alert-info" style={{ margin: 0, fontSize: '0.8rem' }}>
+              <span>
+                Démo : <span className="mono">aminata@ferme.sn</span> / <span className="mono">agent@projetagricole.sn</span>
+              </span>
             </div>
           )}
         </div>
