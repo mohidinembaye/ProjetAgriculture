@@ -502,8 +502,8 @@ export function IaDashboardPage({ onRequireAuth }) {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={yieldBarData} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2E8E5" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fill: '#596A63', fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fill: '#596A63', fontSize: 11 }} axisLine={false} tickLine={false} unit=" t" />
+                    <XAxis dataKey="name" tick={{ fill: 'var(--on-surface-variant)', fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} unit=" t" />
                     <Tooltip content={<ChartGlassTooltip suffix=" t" />} />
                     <Bar dataKey="tonnes" name="Tonnes" radius={[8, 8, 0, 0]} barSize={52} isAnimationActive={true}>
                       {yieldBarData.map((entry, idx) => (
@@ -643,8 +643,8 @@ export function IaDashboardPage({ onRequireAuth }) {
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2E8E5" vertical={false} />
-                    <XAxis dataKey="jour" tick={{ fill: '#596A63', fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fill: '#596A63', fontSize: 11 }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
+                    <XAxis dataKey="jour" tick={{ fill: 'var(--on-surface-variant)', fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
                     <Tooltip content={<ChartGlassTooltip suffix=" FCFA" />} />
                     {Number(seuilFavorable) > 0 && (
                       <ReferenceLine y={Number(seuilFavorable)} stroke="#0E1714" strokeDasharray="5 4" strokeWidth={1.5} />
@@ -780,9 +780,9 @@ export function IaDashboardPage({ onRequireAuth }) {
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={irrigationChartData} margin={{ top: 10, right: 14, left: -12, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2E8E5" vertical={false} />
-                    <XAxis dataKey="jour" tick={{ fill: '#596A63', fontSize: 12 }} axisLine={false} tickLine={false} />
-                    <YAxis yAxisId="mm" tick={{ fill: '#596A63', fontSize: 11 }} axisLine={false} tickLine={false} unit="mm" />
-                    <YAxis yAxisId="temp" orientation="right" tick={{ fill: '#596A63', fontSize: 11 }} axisLine={false} tickLine={false} unit="°C" />
+                    <XAxis dataKey="jour" tick={{ fill: 'var(--on-surface-variant)', fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <YAxis yAxisId="mm" tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} unit="mm" />
+                    <YAxis yAxisId="temp" orientation="right" tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} unit="°C" />
                     <Tooltip content={<ChartGlassTooltip />} />
                     <Legend />
                     <Bar yAxisId="mm" dataKey="pluie_mm" name="Pluie (mm)" fill="#CBD5E1" radius={[5, 5, 0, 0]} barSize={14} isAnimationActive={true} />

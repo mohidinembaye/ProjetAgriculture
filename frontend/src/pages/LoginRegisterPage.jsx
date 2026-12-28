@@ -159,7 +159,7 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
           <h1 className="font-headline" style={{ margin: 0, fontSize: 'clamp(1.75rem, 2.8vw, 2.35rem)', color: '#FFFFFF', lineHeight: 1.18 }}>
             Votre espace agricole, simple et direct.
           </h1>
-          <p style={{ margin: 0, fontSize: '0.96rem', color: 'rgba(246, 248, 247, 0.8)' }}>
+          <p style={{ margin: 0, fontSize: '0.96rem', color: '#F0F7F4' }}>
             Récoltes, météo en direct et assistant IA en Wolof.
           </p>
 

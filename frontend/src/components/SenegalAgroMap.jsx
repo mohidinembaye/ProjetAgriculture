@@ -237,7 +237,7 @@ export function SenegalAgroMap({
           <div style="background:#0E1714;color:#FFFFFF;padding:11px 13px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <div>
               <strong style="font-size:14px;">${escapeHtml(zone.region)}</strong>
-              <div style="font-size:11px;color:rgba(246,248,247,0.7);">${escapeHtml(zone.condition_fr)}</div>
+              <div style="font-size:11px;color:#E2F2EA;">${escapeHtml(zone.condition_fr)}</div>
             </div>
             <span style="font-family:var(--font-mono);font-size:16px;font-weight:700;color:#10B981;">${escapeHtml(
               zone.temp_actuelle_c

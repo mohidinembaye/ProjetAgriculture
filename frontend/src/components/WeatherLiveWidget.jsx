@@ -220,7 +220,7 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
           </ResponsiveContainer>
         </div>
 
-        <div style={{ fontSize: '0.8rem', color: 'rgba(246,248,247,0.8)', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '0.7rem' }}>
+        <div style={{ fontSize: '0.82rem', color: '#F0F7F4', borderTop: '1px solid rgba(255,255,255,0.14)', paddingTop: '0.7rem' }}>
           {weather.conseil_agricole}
         </div>
       </div>
