@@ -21,6 +21,7 @@ import { apiRequest } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../components/ToastProvider.jsx';
 import { AmbientVideoBg } from '../components/AmbientVideoBg.jsx';
+import { LiquidWaveDivider } from '../components/LiquidWaveDivider.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
 import { SenegalAgroMap } from '../components/SenegalAgroMap.jsx';
 import { WeatherLiveWidget } from '../components/WeatherLiveWidget.jsx';
@@ -196,14 +197,20 @@ export function BoutiquePage({ onRequireAuth }) {
 
   return (
     <div>
-      {/* Hero minimaliste sur photo agricole animée */}
+      {/* Grand Hero immersif avec photo/vidéo agrandie et vraie vague liquide animée */}
       <AmbientVideoBg
         poster="/images/hero_senegal_harvest.jpg"
         alt="Récoltes agricoles du Sénégal"
         paused={ambientPaused}
+        className="hero-showcase"
       >
         <div className="hero-inner">
-          <div className="bento-7" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+          <div className="bento-7" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="glass-pill hero-eyebrow">
+              <span className="pulse-dot" style={{ background: '#34D399' }} aria-hidden="true" />
+              <span>Agriculture de précision • Sénégal</span>
+            </div>
+
             <h1 className="hero-title">
               Récoltes directes du Sénégal, <span className="hero-title-accent">météo et IA intégrées.</span>
             </h1>
@@ -258,6 +265,7 @@ export function BoutiquePage({ onRequireAuth }) {
             </div>
           </div>
         </div>
+        <LiquidWaveDivider variant="hero" />
       </AmbientVideoBg>
 
       <div className="page-container" style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>

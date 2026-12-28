@@ -6,6 +6,7 @@ import { ToastProvider } from './components/ToastProvider.jsx';
 import { Navbar } from './components/Navbar.jsx';
 import { AmbientMotionLayer } from './components/AmbientMotionLayer.jsx';
 import { LiveAgroTicker } from './components/LiveAgroTicker.jsx';
+import { LiquidWaveDivider } from './components/LiquidWaveDivider.jsx';
 import { WolofVoiceAssistant } from './components/WolofVoiceAssistant.jsx';
 import { LoginRegisterPage } from './pages/LoginRegisterPage.jsx';
 import { SignalementsPage } from './pages/SignalementsPage.jsx';
@@ -68,6 +69,8 @@ function AppShell() {
       </main>
 
       <WolofVoiceAssistant mode="floating" />
+
+      <LiquidWaveDivider variant="footer" />
 
       <footer className="app-footer app-footer--animated">
         <div className="footer-sheen" aria-hidden="true" />
