@@ -3,6 +3,7 @@ import { Leaf } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ToastProvider } from './components/ToastProvider.jsx';
 import { Navbar } from './components/Navbar.jsx';
+import { AmbientMotionLayer } from './components/AmbientMotionLayer.jsx';
 import { WolofVoiceAssistant } from './components/WolofVoiceAssistant.jsx';
 import { LoginRegisterPage } from './pages/LoginRegisterPage.jsx';
 import { SignalementsPage } from './pages/SignalementsPage.jsx';
@@ -38,9 +39,13 @@ function AppShell() {
 
   return (
     <div className="app-shell">
+      <AmbientMotionLayer />
       <Navbar activePage={activePage} onNavigate={setPage} />
       <main className="main-shell">
-        <div className={isFullBleed ? 'surface-enter' : 'main-content surface-enter'}>
+        <div
+          key={activePage}
+          className={isFullBleed ? 'page-reveal' : 'main-content page-reveal'}
+        >
           {activePage === 'auth' && !user ? (
             <LoginRegisterPage onSuccess={() => setPage('boutique')} onBack={() => setPage('boutique')} />
           ) : activePage === 'signalements' ? (
@@ -61,10 +66,12 @@ function AppShell() {
 
       <WolofVoiceAssistant mode="floating" />
 
-      <footer className="app-footer">
+      <footer className="app-footer app-footer--animated">
+        <div className="footer-sheen" aria-hidden="true" />
         <div className="app-footer-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Leaf size={15} color="var(--primary)" aria-hidden="true" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+            <span className="pulse-dot" style={{ background: '#10B981' }} aria-hidden="true" />
+            <Leaf size={15} color="var(--primary)" className="leaf-sway" aria-hidden="true" />
             <strong style={{ color: 'var(--on-surface)' }}>ProjetAgricole Sénégal</strong>
           </div>
           <div className="mono" style={{ fontSize: '0.76rem' }}>

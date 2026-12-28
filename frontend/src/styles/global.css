@@ -2207,3 +2207,298 @@ textarea:focus,
   border-color: var(--primary);
   background: var(--emerald-soft);
 }
+
+/* =========================================================
+   Système d'animations décoratives 2026 (GPU, sobre, 0 emoji)
+   ========================================================= */
+.app-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.main-shell,
+.app-footer {
+  position: relative;
+  z-index: 1;
+}
+
+.ambient-motion-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ambient-orb-bg {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(78px);
+  will-change: transform;
+}
+
+.ambient-orb-bg--1 {
+  width: 440px;
+  height: 440px;
+  top: -130px;
+  right: -90px;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, transparent 72%);
+  animation: orbFloatA 22s ease-in-out infinite;
+}
+
+.ambient-orb-bg--2 {
+  width: 390px;
+  height: 390px;
+  bottom: -110px;
+  left: -100px;
+  background: radial-gradient(circle, rgba(15, 107, 70, 0.12) 0%, transparent 72%);
+  animation: orbFloatB 26s ease-in-out infinite;
+}
+
+.ambient-orb-bg--3 {
+  width: 320px;
+  height: 320px;
+  top: 42%;
+  left: 52%;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.07) 0%, transparent 70%);
+  animation: orbFloatA 30s ease-in-out infinite reverse;
+}
+
+.ambient-topo-svg {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 220px;
+  opacity: 0.14;
+}
+
+.ambient-topo-svg--top {
+  top: 64px;
+}
+
+.ambient-topo-svg--bottom {
+  bottom: 0;
+  opacity: 0.11;
+}
+
+@keyframes topoFlow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -240;
+  }
+}
+
+.topo-line--1 {
+  animation: topoFlow 24s linear infinite;
+}
+
+.topo-line--2 {
+  animation: topoFlow 32s linear infinite reverse;
+}
+
+.topo-line--3 {
+  animation: topoFlow 28s linear infinite;
+}
+
+.ambient-dot-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(15, 107, 70, 0.07) 1px, transparent 1px);
+  background-size: 30px 30px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 0%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 0%, transparent 78%);
+  opacity: 0.55;
+}
+
+.ambient-motes {
+  position: absolute;
+  inset: 0;
+}
+
+.ambient-mote {
+  position: absolute;
+  bottom: -24px;
+  animation: moteRise linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes moteRise {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.24;
+  }
+  50% {
+    transform: translate3d(18px, -50vh, 0) rotate(140deg);
+  }
+  88% {
+    opacity: 0.18;
+  }
+  100% {
+    transform: translate3d(-14px, -108vh, 0) rotate(300deg);
+    opacity: 0;
+  }
+}
+
+/* Transitions de pages fluides */
+@keyframes pageReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.page-reveal {
+  animation: pageReveal 340ms var(--ease-spring) both;
+}
+
+/* Balance organique de la feuille de marque */
+@keyframes leafSway {
+  0%, 100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+.leaf-sway {
+  animation: leafSway 4.8s ease-in-out infinite;
+  transform-origin: bottom left;
+}
+
+/* Élévation et halo subtil sur les cartes & produits */
+.card,
+.kpi-card,
+.product-card {
+  transition:
+    transform 240ms var(--ease-spring),
+    box-shadow 240ms ease,
+    border-color 220ms ease;
+}
+
+.kpi-card:hover,
+.product-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(15, 107, 70, 0.34);
+  box-shadow: 0 16px 34px rgba(14, 23, 20, 0.09);
+}
+
+/* Entrée échelonnée douce sur les grilles de cartes */
+.product-grid > *:nth-child(1),
+.kpi-grid > *:nth-child(1) {
+  animation: surfaceEnter 320ms var(--ease-spring) 0ms both;
+}
+.product-grid > *:nth-child(2),
+.kpi-grid > *:nth-child(2) {
+  animation: surfaceEnter 320ms var(--ease-spring) 55ms both;
+}
+.product-grid > *:nth-child(3),
+.kpi-grid > *:nth-child(3) {
+  animation: surfaceEnter 320ms var(--ease-spring) 110ms both;
+}
+.product-grid > *:nth-child(4),
+.kpi-grid > *:nth-child(4) {
+  animation: surfaceEnter 320ms var(--ease-spring) 165ms both;
+}
+.product-grid > *:nth-child(5) {
+  animation: surfaceEnter 320ms var(--ease-spring) 220ms both;
+}
+.product-grid > *:nth-child(6) {
+  animation: surfaceEnter 320ms var(--ease-spring) 275ms both;
+}
+
+/* Reflet lumineux sur les boutons principaux */
+.btn-primary {
+  position: relative;
+  overflow: hidden;
+  transition: transform 180ms var(--ease-spring), box-shadow 180ms ease, background 180ms ease;
+}
+
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  transition: transform 560ms ease;
+  pointer-events: none;
+}
+
+.btn-primary:hover::after {
+  transform: translateX(120%);
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(15, 107, 70, 0.26);
+}
+
+/* Liseré animé sur le footer */
+.app-footer--animated {
+  position: relative;
+  overflow: hidden;
+}
+
+.footer-sheen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(16, 185, 129, 0.65) 50%,
+    transparent 100%
+  );
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: footerSheenMove 6.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes footerSheenMove {
+  0% {
+    background-position: -45% 0;
+  }
+  100% {
+    background-position: 145% 0;
+  }
+}
+
+/* Respect strict de l'accessibilité prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .ambient-orb-bg,
+  .topo-line--1,
+  .topo-line--2,
+  .topo-line--3,
+  .ambient-mote,
+  .page-reveal,
+  .leaf-sway,
+  .footer-sheen,
+  .sunu-msg-progress,
+  .sunu-mic-btn--recording,
+  .product-grid > *,
+  .kpi-grid > * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .btn-primary::after {
+    display: none !important;
+  }
+}
