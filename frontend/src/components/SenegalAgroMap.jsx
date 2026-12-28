@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { CloudSun, Compass, MapPin, Package, ShieldAlert } from 'lucide-react';
+import { CloudSun, Compass, Globe, Map as MapIcon, MapPin, Package, ShieldAlert } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
 import {
   SENEGAL_CENTER,
@@ -69,9 +69,11 @@ export function SenegalAgroMap({
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
+  const tileLayerRef = useRef(null);
   const layersRef = useRef(null);
   const [zones, setZones] = useState(externalZones || SENEGAL_ZONES);
   const [liveSource, setLiveSource] = useState(false);
+  const [mapStyle, setMapStyle] = useState('street'); // 'street' | 'satellite'
 
   useEffect(() => {
     if (Array.isArray(externalZones) && externalZones.length > 0) {
@@ -108,26 +110,29 @@ export function SenegalAgroMap({
       zoomControl: true
     });
 
-    const cartoTiles = L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    const initialTiles = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
       {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        subdomains: 'abcd',
+        attribution: 'Tiles &copy; Esri',
         maxZoom: 18
       }
     );
 
-    cartoTiles.on('tileerror', () => {
-      if (!map._osmFallbackAdded) {
-        map._osmFallbackAdded = true;
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap',
-          maxZoom: 18
-        }).addTo(map);
+    initialTiles.on('tileerror', () => {
+      if (!map._topoFallbackAdded) {
+        map._topoFallbackAdded = true;
+        L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+          {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 18
+          }
+        ).addTo(map);
       }
     });
 
-    cartoTiles.addTo(map);
+    initialTiles.addTo(map);
+    tileLayerRef.current = initialTiles;
 
     layersRef.current = {
       zones: L.layerGroup().addTo(map),
@@ -142,13 +147,47 @@ export function SenegalAgroMap({
       map.invalidateSize();
     }, 180);
 
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => {
+        map.invalidateSize();
+      });
+      observer.observe(containerRef.current);
+    }
+
     return () => {
       clearTimeout(timer);
+      if (observer) observer.disconnect();
       map.remove();
       mapRef.current = null;
+      tileLayerRef.current = null;
       layersRef.current = null;
     };
   }, [zoom]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const url =
+      mapStyle === 'satellite'
+        ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+        : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+
+    if (tileLayerRef.current && tileLayerRef.current._url === url) return;
+
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+
+    const nextLayer = L.tileLayer(url, {
+      attribution: 'Tiles &copy; Esri',
+      maxZoom: 18
+    });
+    nextLayer.addTo(map);
+    nextLayer.bringToBack();
+    tileLayerRef.current = nextLayer;
+  }, [mapStyle]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -364,10 +403,64 @@ export function SenegalAgroMap({
           <Compass size={17} color="var(--primary)" aria-hidden="true" />
           <strong style={{ fontSize: '0.95rem', color: 'var(--on-surface)' }}>{title}</strong>
         </div>
-        <span className="badge mono">
-          <CloudSun size={13} color="var(--primary)" aria-hidden="true" />
-          <span>{liveSource ? 'Météo Live' : '6 Zones'}</span>
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <div
+            role="group"
+            aria-label="Fond de carte"
+            style={{
+              display: 'inline-flex',
+              padding: '2px',
+              borderRadius: '9999px',
+              border: '1px solid var(--outline-variant)',
+              background: 'var(--surface-container-low)'
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setMapStyle('street')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                border: 'none',
+                borderRadius: '9999px',
+                padding: '4px 10px',
+                fontSize: '0.74rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                background: mapStyle === 'street' ? 'var(--primary)' : 'transparent',
+                color: mapStyle === 'street' ? '#FFFFFF' : 'var(--on-surface-variant)'
+              }}
+            >
+              <MapIcon size={12} aria-hidden="true" />
+              <span>Plan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMapStyle('satellite')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                border: 'none',
+                borderRadius: '9999px',
+                padding: '4px 10px',
+                fontSize: '0.74rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                background: mapStyle === 'satellite' ? 'var(--primary)' : 'transparent',
+                color: mapStyle === 'satellite' ? '#FFFFFF' : 'var(--on-surface-variant)'
+              }}
+            >
+              <Globe size={12} aria-hidden="true" />
+              <span>Satellite</span>
+            </button>
+          </div>
+          <span className="badge mono">
+            <CloudSun size={13} color="var(--primary)" aria-hidden="true" />
+            <span>{liveSource ? 'Météo Live' : '6 Zones'}</span>
+          </span>
+        </div>
       </div>
 
       <div className="agro-map-frame">
