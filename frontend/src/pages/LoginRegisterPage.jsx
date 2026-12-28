@@ -2,13 +2,16 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
+  CloudSun,
   Eye,
   EyeOff,
   Lock,
   Mail,
   MapPin,
+  Mic,
   ShieldCheck,
   Sprout,
+  Truck,
   User
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -22,8 +25,14 @@ const REGISTER_STEPS = [
   { id: 'securite', title: 'Sécurité & Accès' }
 ];
 
+function RoleIcon({ role }) {
+  if (role === 'ADMIN') return <ShieldCheck size={16} aria-hidden="true" />;
+  if (role === 'AGENT_TERRAIN') return <Truck size={16} aria-hidden="true" />;
+  return <Sprout size={16} aria-hidden="true" />;
+}
+
 export function LoginRegisterPage({ onSuccess, onBack }) {
-  const { login, register, enableDemoSeed } = useAuth();
+  const { login, register, enableDemoSeed, demoAccounts, demoPassword } = useAuth();
   const toast = useToast();
 
   const [mode, setMode] = useState('login');
@@ -31,11 +40,21 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [selectedDemoRole, setSelectedDemoRole] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [nom, setNom] = useState('');
   const [region, setRegion] = useState('Thiès');
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
+
+  function handlePrefillDemo(account) {
+    setMode('login');
+    setEmail(account.email);
+    setPassword(demoPassword || '');
+    setSelectedDemoRole(account.role);
+    setFieldErrors({});
+    toast.success(`Champs préremplis pour ${account.label}.`, { title: 'Compte de test' });
+  }
 
   function clearFieldError(field) {
     setFieldErrors((prev) => {
@@ -136,18 +155,76 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
           )}
         </div>
 
-        <div style={{ position: 'relative', zIndex: 10, maxWidth: '30rem', marginTop: '2rem' }}>
+        <div style={{ position: 'relative', zIndex: 10, maxWidth: '30rem', marginTop: '2rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <h1 className="font-headline" style={{ margin: 0, fontSize: 'clamp(1.75rem, 2.8vw, 2.35rem)', color: '#FFFFFF', lineHeight: 1.18 }}>
             Votre espace agricole, simple et direct.
           </h1>
-          <p style={{ margin: '0.75rem 0 0', fontSize: '0.96rem', color: 'rgba(246, 248, 247, 0.8)' }}>
+          <p style={{ margin: 0, fontSize: '0.96rem', color: 'rgba(246, 248, 247, 0.8)' }}>
             Récoltes, météo en direct et assistant IA en Wolof.
           </p>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
+            <span className="glass-pill">
+              <CloudSun size={14} color="#10B981" aria-hidden="true" />
+              <span>6 zones live</span>
+            </span>
+            <span className="glass-pill">
+              <ShieldCheck size={14} color="#10B981" aria-hidden="true" />
+              <span>Stock ACID</span>
+            </span>
+            <span className="glass-pill">
+              <Mic size={14} color="#10B981" aria-hidden="true" />
+              <span>IA Wolof</span>
+            </span>
+          </div>
         </div>
       </AmbientVideoBg>
 
-      <section className="auth-split-right" aria-labelledby="auth-title">
-        <div className="card" style={{ width: '100%', maxWidth: '480px', padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+      <section
+        className="auth-split-right"
+        aria-labelledby="auth-title"
+        style={{
+          position: 'relative',
+          overflow: 'hidden',
+          backgroundImage:
+            'radial-gradient(circle at 18% 12%, rgba(16,185,129,0.09), transparent 42%), radial-gradient(circle at 85% 88%, rgba(15,107,70,0.07), transparent 40%), linear-gradient(rgba(15,107,70,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(15,107,70,0.03) 1px, transparent 1px)',
+          backgroundSize: '100% 100%, 100% 100%, 28px 28px, 28px 28px'
+        }}
+      >
+        <div
+          className="card"
+          style={{
+            position: 'relative',
+            overflow: 'hidden',
+            width: '100%',
+            maxWidth: '490px',
+            padding: '2rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '1.2rem',
+            boxShadow: '0 18px 42px rgba(14, 23, 20, 0.08)'
+          }}
+        >
+          {/* Décoration SVG botanique discrète en coin */}
+          <svg
+            width="130"
+            height="130"
+            viewBox="0 0 120 120"
+            fill="none"
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              top: '-24px',
+              right: '-24px',
+              opacity: 0.07,
+              pointerEvents: 'none',
+              color: 'var(--primary)'
+            }}
+          >
+            <path d="M18 102C20 52 54 18 104 18C104 68 70 102 18 102Z" stroke="currentColor" strokeWidth="3" />
+            <path d="M20 100C44 74 72 46 100 20" stroke="currentColor" strokeWidth="2" />
+            <circle cx="88" cy="34" r="24" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 4" />
+          </svg>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
             <span className="brand-mark">
               <Sprout size={19} aria-hidden="true" />
@@ -396,11 +473,51 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
             </MultiStepWizard>
           )}
 
-          {enableDemoSeed && (
-            <div className="alert-banner alert-info" style={{ margin: 0, fontSize: '0.8rem' }}>
-              <span>
-                Démo : <span className="mono">aminata@ferme.sn</span> / <span className="mono">agent@projetagricole.sn</span>
-              </span>
+          {enableDemoSeed && demoAccounts.length > 0 && (
+            <div
+              style={{
+                borderTop: '1px solid var(--outline-variant)',
+                paddingTop: '1rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.6rem'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.74rem', fontWeight: 700, color: 'var(--on-surface-variant)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <span>Comptes de test</span>
+                <span className="mono" style={{ color: 'var(--primary)' }}>Préremplir</span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+                {demoAccounts.map((acc) => {
+                  const isActive = selectedDemoRole === acc.role && email === acc.email;
+                  return (
+                    <button
+                      key={acc.role}
+                      type="button"
+                      onClick={() => handlePrefillDemo(acc)}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '0.3rem',
+                        padding: '0.65rem 0.45rem',
+                        borderRadius: '12px',
+                        border: isActive ? '1.5px solid var(--primary)' : '1px solid var(--outline-variant)',
+                        background: isActive ? 'rgba(15, 107, 70, 0.08)' : 'var(--surface-container-low)',
+                        color: isActive ? 'var(--primary)' : 'var(--on-surface)',
+                        cursor: 'pointer',
+                        fontSize: '0.76rem',
+                        fontWeight: 700,
+                        transition: 'transform 150ms ease, border-color 150ms ease, background 150ms ease'
+                      }}
+                    >
+                      <RoleIcon role={acc.role} />
+                      <span>{acc.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

@@ -9,11 +9,22 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)));
   const [enableDemoSeed, setEnableDemoSeed] = useState(false);
+  const [demoAccounts, setDemoAccounts] = useState([]);
+  const [demoPassword, setDemoPassword] = useState('');
 
   useEffect(() => {
     apiRequest('/api/config/public')
-      .then((cfg) => setEnableDemoSeed(Boolean(cfg?.enableDemoSeed)))
-      .catch(() => setEnableDemoSeed(false));
+      .then((cfg) => {
+        const active = Boolean(cfg?.enableDemoSeed);
+        setEnableDemoSeed(active);
+        setDemoAccounts(active && Array.isArray(cfg?.demoAccounts) ? cfg.demoAccounts : []);
+        setDemoPassword(active && typeof cfg?.demoPassword === 'string' ? cfg.demoPassword : '');
+      })
+      .catch(() => {
+        setEnableDemoSeed(false);
+        setDemoAccounts([]);
+        setDemoPassword('');
+      });
   }, []);
 
   useEffect(() => {
@@ -62,7 +73,9 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, enableDemoSeed, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, token, loading, enableDemoSeed, demoAccounts, demoPassword, login, register, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );
