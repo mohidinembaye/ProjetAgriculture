@@ -286,6 +286,27 @@ export function createSignalementStore(pool) {
       } finally {
         client.release();
       }
+    },
+
+    async updateByOwner({ id, titre, categorie, description, quantiteEstimee, unite, prixSouhaite, region }) {
+      const { rows } = await pool.query(
+        `UPDATE signalements
+         SET titre = $1,
+             categorie = $2,
+             description = $3,
+             quantite_estimee = $4,
+             unite = $5,
+             prix_souhaite = $6,
+             region = $7,
+             updated_at = NOW()
+         WHERE id = $8
+         RETURNING id`,
+        [titre, categorie, description, quantiteEstimee, unite, prixSouhaite, region, id]
+      );
+      if (!rows[0]) {
+        throw new AppError(404, 'Signalement introuvable', 'NOT_FOUND');
+      }
+      return this.findById(id);
     }
   };
 }

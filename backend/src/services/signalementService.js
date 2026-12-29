@@ -108,6 +108,73 @@ export function createSignalementService({ signalementStore, auditStore, imageMe
       return signalementStore.listByClientId(user.id);
     },
 
+    async updateSignalement(id, input, user, { ipAddress = null } = {}) {
+      if (!id || !UUID_REGEX.test(id)) {
+        throw new AppError(400, 'Identifiant signalement invalide (UUID attendu)', 'INVALID_UUID');
+      }
+      const existing = await signalementStore.findById(id);
+      if (!existing) {
+        throw new AppError(404, 'Signalement introuvable', 'NOT_FOUND');
+      }
+      if (user.role !== 'ADMIN' && existing.client_id !== user.id) {
+        throw new AppError(403, 'Vous ne pouvez modifier que vos propres récoltes', 'FORBIDDEN');
+      }
+      if (existing.statut !== 'SIGNALE' && existing.statut !== 'ASSIGNE') {
+        throw new AppError(
+          409,
+          'Impossible de modifier un lot déjà collecté, publié ou rejeté',
+          'INVALID_STATUS_TRANSITION'
+        );
+      }
+
+      const titre = input?.titre !== undefined ? String(input.titre).trim() : existing.titre;
+      const categorie = input?.categorie !== undefined ? String(input.categorie).trim() : existing.categorie;
+      const region = input?.region !== undefined ? String(input.region).trim() : existing.region;
+      const unite = input?.unite !== undefined ? String(input.unite).trim() || 'kg' : existing.unite;
+      const description =
+        input?.description !== undefined ? String(input.description).trim() || null : existing.description;
+      const quantiteEstimee =
+        input?.quantite !== undefined || input?.quantite_estimee !== undefined
+          ? Number(input?.quantite ?? input?.quantite_estimee)
+          : Number(existing.quantite_estimee);
+      const prixSouhaite =
+        input?.prix_souhaite !== undefined ? Number(input.prix_souhaite) : Number(existing.prix_souhaite);
+
+      if (!titre || !categorie || !region) {
+        throw new AppError(400, 'Titre, catégorie et région sont obligatoires', 'VALIDATION_ERROR');
+      }
+      if (!Number.isFinite(quantiteEstimee) || quantiteEstimee <= 0) {
+        throw new AppError(400, 'La quantité doit être strictement positive (> 0)', 'INVALID_QUANTITY');
+      }
+      if (!Number.isFinite(prixSouhaite) || prixSouhaite < 0) {
+        throw new AppError(400, 'Le prix souhaité doit être >= 0', 'INVALID_PRICE');
+      }
+
+      const updated = await signalementStore.updateByOwner({
+        id,
+        titre,
+        categorie,
+        description,
+        quantiteEstimee,
+        unite,
+        prixSouhaite,
+        region
+      });
+
+      await auditStore.record({
+        acteurId: user.id,
+        acteurRole: user.role,
+        action: 'SIGNALEMENT_MODIFIE',
+        entiteType: 'SIGNALEMENT',
+        entiteId: updated.id,
+        resultat: 'SUCCES',
+        ipAddress,
+        details: { titre: updated.titre, prix_souhaite: updated.prix_souhaite, quantite_estimee: updated.quantite_estimee }
+      });
+
+      return updated;
+    },
+
     async assignerSignalement(id, user, { ipAddress = null } = {}) {
       if (!id || !UUID_REGEX.test(id)) {
         throw new AppError(400, 'Identifiant signalement invalide (UUID attendu)', 'INVALID_UUID');

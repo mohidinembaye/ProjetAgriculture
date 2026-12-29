@@ -21,29 +21,63 @@ import { useTheme } from '../context/ThemeContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { RoleBadge } from './StatusBadge.jsx';
 
+function buildNavItems(user) {
+  if (!user) {
+    return [
+      { id: 'accueil', label: 'Accueil', icon: Home },
+      { id: 'catalogue', label: 'Catalogue', icon: ShoppingBag }
+    ];
+  }
+  if (user.role === 'CLIENT') {
+    return [
+      { id: 'accueil', label: 'Accueil', icon: Home },
+      { id: 'catalogue', label: 'Catalogue', icon: ShoppingBag },
+      { id: 'commandes', label: 'Commandes', icon: Package }
+    ];
+  }
+  if (user.role === 'AGRICULTEUR') {
+    return [
+      { id: 'accueil', label: 'Accueil', icon: Home },
+      { id: 'signalements', label: 'Mes récoltes', icon: Sprout },
+      { id: 'catalogue', label: 'Catalogue', icon: ShoppingBag },
+      { id: 'alertes', label: 'Vigilance', icon: Bell },
+      { id: 'ia', label: 'Conseil IA', icon: Brain }
+    ];
+  }
+  if (user.role === 'AGENT_TERRAIN') {
+    return [
+      { id: 'agent', label: 'Collectes', icon: Truck },
+      { id: 'alertes', label: 'Vigilance', icon: Bell },
+      { id: 'ia', label: 'Conseil IA', icon: Brain }
+    ];
+  }
+  if (user.role === 'ADMIN') {
+    return [
+      { id: 'admin', label: 'Pilotage', icon: ShieldCheck },
+      { id: 'agent', label: 'Collectes', icon: Truck },
+      { id: 'alertes', label: 'Vigilance', icon: Bell },
+      { id: 'ia', label: 'Conseil IA', icon: Brain }
+    ];
+  }
+  return [
+    { id: 'accueil', label: 'Accueil', icon: Home },
+    { id: 'catalogue', label: 'Catalogue', icon: ShoppingBag }
+  ];
+}
+
 export function Navbar({ activePage, onNavigate }) {
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { itemCount, openCart } = useCart();
 
   const isClient = user?.role === 'CLIENT';
-
-  const navItems = [
-    { id: 'accueil', label: 'Accueil', icon: Home },
-    { id: 'catalogue', label: 'Catalogue', icon: ShoppingBag },
-    ...(isClient ? [{ id: 'commandes', label: 'Commandes', icon: Package }] : []),
-    { id: 'signalements', label: 'Signalements', icon: Sprout },
-    ...(user ? [{ id: 'alertes', label: 'Alertes', icon: Bell }] : []),
-    ...(user && (user.role === 'AGRICULTEUR' || user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN')
-      ? [{ id: 'ia', label: 'IA & Wolof', icon: Brain }]
-      : []),
-    ...(user && (user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN')
-      ? [{ id: 'agent', label: 'Agent', icon: Truck }]
-      : []),
-    ...(user && user.role === 'ADMIN'
-      ? [{ id: 'admin', label: 'Admin', icon: ShieldCheck }]
-      : [])
-  ];
+  const navItems = buildNavItems(user);
+  const homeTarget =
+    user?.role === 'ADMIN'
+      ? 'admin'
+      : user?.role === 'AGENT_TERRAIN'
+      ? 'agent'
+      : 'accueil';
 
   return (
     <>
@@ -52,7 +86,7 @@ export function Navbar({ activePage, onNavigate }) {
           <button
             type="button"
             className="brand-btn"
-            onClick={() => onNavigate('accueil')}
+            onClick={() => onNavigate(homeTarget)}
             aria-label="Accueil ProjetAgricole"
           >
             <span className="brand-mark">
@@ -117,7 +151,10 @@ export function Navbar({ activePage, onNavigate }) {
                   type="button"
                   className="btn btn-secondary nav-logout-btn"
                   aria-label="Déconnexion"
-                  onClick={logout}
+                  onClick={() => {
+                    logout();
+                    onNavigate('accueil');
+                  }}
                 >
                   <LogOut size={14} aria-hidden="true" />
                   <span className="hide-mobile">Quitter</span>
@@ -165,7 +202,15 @@ export function Navbar({ activePage, onNavigate }) {
             <span>Accès</span>
           </button>
         ) : (
-          <button type="button" className="nav-btn" onClick={logout} aria-label="Déconnexion">
+          <button
+            type="button"
+            className="nav-btn"
+            onClick={() => {
+              logout();
+              onNavigate('accueil');
+            }}
+            aria-label="Déconnexion"
+          >
             <LogOut size={16} aria-hidden="true" />
             <span>Quitter</span>
           </button>

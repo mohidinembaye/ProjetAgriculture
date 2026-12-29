@@ -6,9 +6,11 @@ import {
   CheckCircle2,
   Lock,
   MapPin,
+  Pencil,
   Sprout,
   Upload,
-  Wheat
+  Wheat,
+  X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/apiClient.js';
@@ -63,6 +65,8 @@ export function SignalementsPage({ onRequireAuth }) {
   const [uploadedKey, setUploadedKey] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [editingSig, setEditingSig] = useState(null);
+  const [editSaving, setEditSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
 
@@ -393,30 +397,33 @@ export function SignalementsPage({ onRequireAuth }) {
         </div>
 
         <div className="card bento-5" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Mes lots ({signalements.length})</h2>
+          <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Mes récoltes ({signalements.length})</h2>
 
-          <div className="chip-group">
-            {STATUS_FILTER_PILLS.map((p) => (
-              <button
-                key={p.value || 'ALL'}
-                type="button"
-                className={`filter-chip ${statusFilter === p.value ? 'active' : ''}`}
-                style={{ minHeight: '32px', padding: '0.25rem 0.72rem', fontSize: '0.76rem' }}
-                onClick={() => setStatusFilter(p.value)}
-              >
-                {p.label}
-              </button>
-            ))}
+          <div className="form-field">
+            <label htmlFor="sig-status-select">Filtrer par statut</label>
+            <select
+              id="sig-status-select"
+              className="input"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              {STATUS_FILTER_PILLS.map((p) => (
+                <option key={p.value || 'ALL'} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           {loadingList ? (
             <p style={{ color: 'var(--on-surface-variant)' }}>Chargement...</p>
           ) : filteredSignalements.length === 0 ? (
-            <p style={{ color: 'var(--on-surface-variant)', margin: 0 }}>Aucun signalement.</p>
+            <p style={{ color: 'var(--on-surface-variant)', margin: 0 }}>Aucune récolte déclarée.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               {filteredSignalements.map((sig) => {
                 const stepIdx = STEPS.indexOf(sig.statut);
+                const canEdit = sig.statut === 'SIGNALE' || sig.statut === 'ASSIGNE';
                 return (
                   <article key={sig.id} className="bento-card" style={{ padding: '0.9rem' }}>
                     <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
@@ -438,6 +445,29 @@ export function SignalementsPage({ onRequireAuth }) {
                       </div>
                     </div>
 
+                    {canEdit && (
+                      <div style={{ marginTop: '0.6rem', display: 'flex', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          style={{ minHeight: '38px', padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}
+                          onClick={() =>
+                            setEditingSig({
+                              id: sig.id,
+                              titre: sig.titre || '',
+                              categorie: sig.categorie || 'FRUITS',
+                              region: sig.region || 'Thiès',
+                              quantite_estimee: String(sig.quantite_estimee ?? ''),
+                              prix_souhaite: String(sig.prix_souhaite ?? '')
+                            })
+                          }
+                        >
+                          <Pencil size={13} aria-hidden="true" />
+                          <span>Modifier</span>
+                        </button>
+                      </div>
+                    )}
+
                     {sig.statut === 'REJETE' ? (
                       <div className="alert-banner alert-error" style={{ marginTop: '0.65rem', marginBottom: 0, padding: '0.55rem 0.75rem', fontSize: '0.82rem' }}>
                         <span>{sig.motif_rejet || 'Rejeté'}</span>
@@ -458,6 +488,143 @@ export function SignalementsPage({ onRequireAuth }) {
           )}
         </div>
       </div>
+
+      {editingSig && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Modifier ma récolte"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(14, 23, 20, 0.58)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+            zIndex: 950
+          }}
+        >
+          <form
+            className="card surface-enter"
+            style={{ width: '100%', maxWidth: '460px', maxHeight: 'calc(100dvh - 2rem)', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setEditSaving(true);
+              try {
+                await apiRequest(`/api/signalements/${editingSig.id}`, {
+                  method: 'PATCH',
+                  token,
+                  body: {
+                    titre: editingSig.titre,
+                    categorie: editingSig.categorie,
+                    region: editingSig.region,
+                    quantite_estimee: Number(editingSig.quantite_estimee),
+                    prix_souhaite: Number(editingSig.prix_souhaite)
+                  }
+                });
+                toast.success('Récolte mise à jour.');
+                setEditingSig(null);
+                await loadSignalements();
+              } catch (err) {
+                toast.apiError(err);
+              } finally {
+                setEditSaving(false);
+              }
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ margin: 0, fontSize: '1.12rem' }}>Modifier ma récolte</h2>
+              <button
+                type="button"
+                className="theme-toggle-btn"
+                aria-label="Fermer"
+                onClick={() => setEditingSig(null)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="edit-sig-titre">Titre du lot</label>
+              <input
+                id="edit-sig-titre"
+                className="input"
+                type="text"
+                required
+                value={editingSig.titre}
+                onChange={(e) => setEditingSig((prev) => ({ ...prev, titre: e.target.value }))}
+              />
+            </div>
+
+            <div className="form-grid-2">
+              <div className="form-field">
+                <label htmlFor="edit-sig-cat">Catégorie</label>
+                <select
+                  id="edit-sig-cat"
+                  className="input"
+                  value={editingSig.categorie}
+                  onChange={(e) => setEditingSig((prev) => ({ ...prev, categorie: e.target.value }))}
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c.value} value={c.value}>{c.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-field">
+                <label htmlFor="edit-sig-region">Région</label>
+                <input
+                  id="edit-sig-region"
+                  className="input"
+                  type="text"
+                  required
+                  value={editingSig.region}
+                  onChange={(e) => setEditingSig((prev) => ({ ...prev, region: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <div className="form-grid-2">
+              <div className="form-field">
+                <label htmlFor="edit-sig-qty">Quantité estimée</label>
+                <input
+                  id="edit-sig-qty"
+                  className="input mono"
+                  type="number"
+                  min="1"
+                  step="0.1"
+                  required
+                  value={editingSig.quantite_estimee}
+                  onChange={(e) => setEditingSig((prev) => ({ ...prev, quantite_estimee: e.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="edit-sig-prix">Prix souhaité (FCFA)</label>
+                <input
+                  id="edit-sig-prix"
+                  className="input mono"
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  value={editingSig.prix_souhaite}
+                  onChange={(e) => setEditingSig((prev) => ({ ...prev, prix_souhaite: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.25rem' }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditingSig(null)}>
+                Annuler
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={editSaving}>
+                {editSaving ? 'Enregistrement...' : 'Enregistrer'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </section>
   );
 }

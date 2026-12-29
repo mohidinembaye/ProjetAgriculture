@@ -39,6 +39,22 @@ export function createSignalementRouter({ signalementService, authMiddleware }) 
   });
 
   router.patch(
+    '/:id',
+    authMiddleware.requireAuth,
+    requireRole('AGRICULTEUR', 'ADMIN'),
+    async (req, res, next) => {
+      try {
+        const signalement = await signalementService.updateSignalement(req.params.id, req.body, req.user, {
+          ipAddress: req.ip
+        });
+        return res.status(200).json({ signalement });
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  router.patch(
     '/:id/assigner',
     authMiddleware.requireAuth,
     requireRole('AGENT_TERRAIN', 'ADMIN'),

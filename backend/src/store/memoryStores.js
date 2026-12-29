@@ -146,6 +146,19 @@ export function createMemoryStores() {
           .filter((s) => s.client_id === clientId)
           .map((s) => ({ ...s }));
       },
+      async updateByOwner({ id, titre, categorie, description, quantiteEstimee, unite, prixSouhaite, region }) {
+        const s = signalements.get(id);
+        if (!s) throw new AppError(404, 'Signalement introuvable', 'NOT_FOUND');
+        s.titre = titre;
+        s.categorie = categorie;
+        s.description = description;
+        s.quantite_estimee = quantiteEstimee;
+        s.unite = unite;
+        s.prix_souhaite = prixSouhaite;
+        s.region = region;
+        s.updated_at = new Date().toISOString();
+        return { ...s };
+      },
       async assigner({ id, agentId }) {
         return withLock(async () => {
           const s = signalements.get(id);
