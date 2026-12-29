@@ -282,20 +282,81 @@ export function AgentTerrainPage({ onRequireAuth }) {
 
       {tab === 'file' ? (
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div className="chip-group">
-            {QUEUE_STATUS_PILLS.map((pill) => (
-              <button
-                key={pill.value || 'ALL'}
-                type="button"
-                className={`filter-chip ${statusFilter === pill.value ? 'active' : ''}`}
-                onClick={() => setStatusFilter(pill.value)}
-              >
-                {pill.label}
-              </button>
-            ))}
+          <div className="form-field" style={{ maxWidth: '300px' }}>
+            <label htmlFor="agent-status-select">Filtrer par statut</label>
+            <select
+              id="agent-status-select"
+              className="input"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              {QUEUE_STATUS_PILLS.map((pill) => (
+                <option key={pill.value || 'ALL'} value={pill.value}>
+                  {pill.label}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="data-table-wrap">
+          {/* Vue cartes dédiée mobile (< 768px) */}
+          <div className="agent-mobile-cards">
+            {filteredSignalements.length === 0 ? (
+              <p style={{ margin: 0, textAlign: 'center', color: 'var(--on-surface-variant)', padding: '1rem 0' }}>
+                Aucun signalement pour ce statut.
+              </p>
+            ) : (
+              filteredSignalements.map((sig) => (
+                <article key={sig.id} className="agent-queue-card">
+                  <div className="agent-queue-card-top">
+                    <SmartImage
+                      src={getSignalementPrimaryImage(sig)}
+                      fallbackSrc="/images/signalement_parcel_photo.jpg"
+                      token={token}
+                      alt={sig.titre}
+                      style={{ width: 64, height: 52, borderRadius: 10, flexShrink: 0 }}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.94rem', color: 'var(--on-surface)' }}>
+                        {sig.titre}
+                      </div>
+                      <div className="mono" style={{ fontSize: '0.76rem', color: 'var(--on-surface-variant)', marginTop: '0.18rem' }}>
+                        {sig.region} • {sig.quantite_collectee ?? sig.quantite_estimee} {sig.unite || 'kg'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <StatusBadge status={sig.statut} />
+                    <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', flex: '1 1 auto', justifyContent: 'flex-end' }}>
+                      {sig.statut === 'SIGNALE' && (
+                        <button type="button" className="btn btn-primary" style={{ minHeight: '42px', flex: '1 1 120px' }} onClick={() => handleAssigner(sig.id)}>
+                          Prendre
+                        </button>
+                      )}
+                      {sig.statut === 'ASSIGNE' && (
+                        <>
+                          <button type="button" className="btn btn-primary" style={{ minHeight: '42px', flex: '1 1 110px' }} onClick={() => openWorkflowModal('collecter', sig)}>
+                            Collecter
+                          </button>
+                          <button type="button" className="btn btn-danger-outline" style={{ minHeight: '42px', flex: '1 1 100px' }} onClick={() => openWorkflowModal('rejeter', sig)}>
+                            Rejeter
+                          </button>
+                        </>
+                      )}
+                      {sig.statut === 'COLLECTE_STOCKEE' && (
+                        <button type="button" className="btn btn-dark" style={{ minHeight: '42px', flex: '1 1 120px' }} onClick={() => openWorkflowModal('publier', sig)}>
+                          Publier
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+
+          {/* Vue tableau dédiée tablette / desktop (>= 768px) */}
+          <div className="data-table-wrap agent-desktop-table">
             <table className="data-table">
               <thead>
                 <tr>
@@ -460,7 +521,29 @@ export function AgentTerrainPage({ onRequireAuth }) {
                 <FileLock2 size={13} /> Lecture seule
               </span>
             </div>
-            <div className="data-table-wrap">
+            <div className="agent-mobile-cards">
+              {mouvements.map((m) => (
+                <article key={m.id} className="agent-queue-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                    <strong style={{ fontSize: '0.9rem', color: 'var(--on-surface)' }}>
+                      {m.produit_titre || m.produit_id}
+                    </strong>
+                    <span className="badge mono">{m.type_mouvement}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
+                    <span className="mono" style={{ color: m.quantite_delta >= 0 ? 'var(--primary)' : 'var(--error)', fontWeight: 700 }}>
+                      {m.quantite_delta > 0 ? `+${m.quantite_delta}` : m.quantite_delta} ({m.stock_avant} → {m.stock_apres})
+                    </span>
+                    <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--on-surface-variant)' }}>
+                      {new Date(m.created_at).toLocaleDateString('fr-FR')}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--on-surface-variant)' }}>{m.motif}</div>
+                </article>
+              ))}
+            </div>
+
+            <div className="data-table-wrap agent-desktop-table">
               <table className="data-table">
                 <thead>
                   <tr>
