@@ -64,18 +64,18 @@ export function ProfileSettingsModal({ open, onClose }) {
         onSubmit={handleSave}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-            <span className="brand-mark" style={{ width: 34, height: 34 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
+            <span className="brand-mark" style={{ width: 34, height: 34, flexShrink: 0 }}>
               <UserCog size={16} aria-hidden="true" />
             </span>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Profil &amp; Réglages</h2>
-              <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)' }}>
+              <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)', overflowWrap: 'anywhere' }}>
                 {user.email}
               </div>
             </div>
           </div>
-          <button type="button" className="theme-toggle-btn" aria-label="Fermer" onClick={onClose}>
+          <button type="button" className="theme-toggle-btn" style={{ flexShrink: 0 }} aria-label="Fermer" onClick={onClose}>
             <X size={16} />
           </button>
         </div>

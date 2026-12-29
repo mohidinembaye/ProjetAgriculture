@@ -346,12 +346,12 @@ select {
 }
 
 .nav-btn.active {
-  background: var(--on-surface);
+  background: #047857;
   color: #FFFFFF;
 }
 
 .nav-btn.active svg {
-  color: var(--emerald);
+  color: #FFFFFF;
 }
 
 .nav-actions {
@@ -412,8 +412,9 @@ select {
   flex-direction: column;
   justify-content: center;
   gap: 0.15rem;
-  padding: 0.35rem 0.3rem;
-  font-size: 0.68rem;
+  padding: 0.35rem 0.15rem;
+  font-size: 0.65rem;
+  line-height: 1.15;
   min-height: 46px;
   min-width: 0;
   border-radius: var(--radius-default);
@@ -2920,8 +2921,12 @@ textarea:focus,
 }
 
 [data-theme="dark"] .nav-btn.active {
-  background: rgba(16, 185, 129, 0.14);
-  color: #34D399;
+  background: #047857;
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .nav-btn.active svg {
+  color: #6EE7B7;
 }
 
 [data-theme="dark"] .ambient-bg-overlay {
@@ -3484,22 +3489,61 @@ textarea:focus,
   border-color: var(--emerald-border);
 }
 
-.status-badge--envente {
-  color: #FFFFFF;
-  background-color: #0F6B46;
-  border-color: #0F6B46;
+.status-badge--stock {
+  color: #334155;
+  background-color: #E2E8F0;
+  border-color: #CBD5E1;
 }
 
-[data-theme="dark"] .status-badge--envente {
+[data-theme="dark"] .status-badge--stock {
+  color: #E2E8F0;
+  background-color: rgba(148, 163, 184, 0.18);
+  border-color: rgba(148, 163, 184, 0.4);
+}
+
+.status-badge--envente,
+.status-badge--confirmee {
+  color: #FFFFFF;
+  background-color: #047857;
+  border-color: #047857;
+}
+
+[data-theme="dark"] .status-badge--envente,
+[data-theme="dark"] .status-badge--confirmee {
   color: #FFFFFF;
   background-color: #047857;
   border-color: #10B981;
 }
 
-.status-badge--rejete {
+.status-badge--rejete,
+.status-badge--annulee {
   color: var(--on-error-container);
   background-color: var(--error-container);
   border-color: rgba(248, 113, 113, 0.32);
+}
+
+.audit-result--success {
+  color: #065F46;
+  background-color: #D1FAE5;
+  border-color: #6EE7B7;
+}
+
+[data-theme="dark"] .audit-result--success {
+  color: #A7F3D0;
+  background-color: rgba(16, 185, 129, 0.18);
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+.audit-result--error {
+  color: #991B1B;
+  background-color: #FEE2E2;
+  border-color: #FCA5A5;
+}
+
+[data-theme="dark"] .audit-result--error {
+  color: #FECACA;
+  background-color: rgba(239, 68, 68, 0.2);
+  border-color: rgba(248, 113, 113, 0.45);
 }
 
 .role-badge--visiteur {
@@ -4341,11 +4385,20 @@ a,
 .mobile-nav .nav-btn.active {
   position: relative;
   background: var(--emerald-soft);
-  color: var(--primary);
+  color: #047857;
 }
 
 .mobile-nav .nav-btn.active svg {
-  color: var(--primary);
+  color: #047857;
+}
+
+[data-theme="dark"] .mobile-nav .nav-btn.active {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34D399;
+}
+
+[data-theme="dark"] .mobile-nav .nav-btn.active svg {
+  color: #34D399;
 }
 
 .mobile-nav .nav-btn.active::before {
@@ -4356,7 +4409,7 @@ a,
   right: 24%;
   height: 2.5px;
   border-radius: 0 0 999px 999px;
-  background: var(--primary);
+  background: #10B981;
 }
 
 @media (display-mode: standalone) and (max-width: 1023px) {
@@ -4703,4 +4756,62 @@ a,
 
 .agro-map-shell--expanded .agro-map-frame {
   flex: 1;
+}
+
+/* =========================================================
+   Admin KPI cards & Seuils rows (responsive, sans débordement)
+   ========================================================= */
+.admin-kpi-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+}
+
+.admin-kpi-grid .kpi-box {
+  min-width: 0;
+}
+
+.admin-kpi-value {
+  font-size: clamp(1.18rem, 2.2vw, 1.55rem);
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.admin-kpi-unit {
+  font-size: 0.78em;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+}
+
+.admin-seuil-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--outline-variant);
+  min-width: 0;
+}
+
+.admin-seuil-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+[data-theme="dark"] .kpi-box {
+  background: #101D18;
+  border-color: var(--outline-variant);
+}
+
+.alert-banner.alert-error {
+  color: #991B1B;
+  background: #FEE2E2;
+  border: 1px solid #FCA5A5;
+}
+
+[data-theme="dark"] .alert-banner.alert-error {
+  color: #FECACA;
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.42);
 }

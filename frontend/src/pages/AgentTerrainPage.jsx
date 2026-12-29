@@ -375,9 +375,9 @@ export function AgentTerrainPage({ onRequireAuth }) {
               <div className="agent-mobile-cards">
                 {mesAudits.map((a) => (
                   <article key={a.id} className="agent-queue-card">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                      <strong className="mono" style={{ fontSize: '0.82rem' }}>{a.action}</strong>
-                      <span className="badge mono">{a.resultat}</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <strong className="mono" style={{ fontSize: '0.82rem', minWidth: 0, overflowWrap: 'anywhere' }}>{a.action}</strong>
+                      <span className={`badge mono ${a.resultat === 'SUCCES' ? 'audit-result--success' : 'audit-result--error'}`}>{a.resultat}</span>
                     </div>
                     <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)' }}>
                       {a.entite_type} • {new Date(a.created_at).toLocaleString('fr-FR')}

@@ -5,10 +5,11 @@ const STATUS_CONFIG = {
   SIGNALE: { label: 'SIGNALE', className: 'status-badge--signale', Icon: Clock },
   ASSIGNE: { label: 'ASSIGNE', className: 'status-badge--assigne', Icon: Sprout },
   COLLECTE_STOCKEE: { label: 'COLLECTE_STOCKEE', className: 'status-badge--collecte', Icon: PackageCheck },
+  STOCK: { label: 'STOCK', className: 'status-badge--stock', Icon: PackageCheck },
   EN_VENTE: { label: 'EN_VENTE', className: 'status-badge--envente', Icon: CheckCircle2 },
   REJETE: { label: 'REJETE', className: 'status-badge--rejete', Icon: XCircle },
-  CONFIRMEE: { label: 'CONFIRMEE', className: 'status-badge--envente', Icon: CheckCircle2 },
-  ANNULEE: { label: 'ANNULEE', className: 'status-badge--rejete', Icon: XCircle }
+  CONFIRMEE: { label: 'CONFIRMEE', className: 'status-badge--confirmee', Icon: CheckCircle2 },
+  ANNULEE: { label: 'ANNULEE', className: 'status-badge--annulee', Icon: XCircle }
 };
 
 export function StatusBadge({ status }) {

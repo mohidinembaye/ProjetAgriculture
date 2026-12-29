@@ -20,23 +20,18 @@ import {
 } from 'recharts';
 import {
   Activity,
-  Apple,
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   Brain,
   Bug,
   Camera,
-  Carrot,
-  CheckCircle2,
   Droplets,
   Lock,
   Mic,
   ShieldOff,
-  Sprout,
   TrendingUp,
-  Upload,
-  Wheat
+  Upload
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/apiClient.js';
@@ -49,13 +44,13 @@ import { SENEGAL_ZONES, normalizeSevenDayForecast } from '../utils/senegalRegion
 import { getDiagnosticPrimaryImage } from '../utils/media.js';
 
 const CROPS = [
-  { id: 'MAIS', label: 'Maïs', icon: Wheat },
-  { id: 'MIL', label: 'Mil', icon: Wheat },
-  { id: 'RIZ', label: 'Riz', icon: Wheat },
-  { id: 'ARACHIDE', label: 'Arachide', icon: Sprout },
-  { id: 'TOMATE', label: 'Tomate', icon: Carrot },
-  { id: 'OIGNON', label: 'Oignon', icon: Carrot },
-  { id: 'MANGUE', label: 'Mangue', icon: Apple }
+  { id: 'MAIS', label: 'Maïs' },
+  { id: 'MIL', label: 'Mil' },
+  { id: 'RIZ', label: 'Riz' },
+  { id: 'ARACHIDE', label: 'Arachide' },
+  { id: 'TOMATE', label: 'Tomate' },
+  { id: 'OIGNON', label: 'Oignon' },
+  { id: 'MANGUE', label: 'Mangue' }
 ];
 
 const MARKETS = ['Dakar', 'Thiès', 'Saint-Louis', 'Louga', 'Kaolack', 'Ziguinchor', 'Touba'];
@@ -105,8 +100,7 @@ export function IaDashboardPage({ onRequireAuth }) {
   const { user, token } = useAuth();
   const toast = useToast();
 
-  const isAgentOnly = user?.role === 'AGENT_TERRAIN';
-  const [activeTab, setActiveTab] = useState(isAgentOnly ? 'prix' : 'rendements');
+  const [activeTab, setActiveTab] = useState('rendements');
 
   const [yieldStep, setYieldStep] = useState(0);
   const [cultureYield, setCultureYield] = useState('MAIS');
@@ -164,21 +158,16 @@ export function IaDashboardPage({ onRequireAuth }) {
   }
 
   useEffect(() => {
-    if (!user || user.role === 'AGENT_TERRAIN') {
+    if (!user || user.role !== 'AGRICULTEUR') {
       setPredictions([]);
       setDiagnostics([]);
       setIrrigationPlans([]);
       setLatestPrediction(null);
       setLatestDiagnostic(null);
       setLatestPlan(null);
-      if (user?.role === 'AGENT_TERRAIN') {
-        setActiveTab((prev) => (prev === 'wolof' ? 'wolof' : 'prix'));
-      }
       return;
     }
-    if (user.role === 'AGRICULTEUR' || user.role === 'ADMIN') {
-      loadHistory();
-    }
+    loadHistory();
   }, [token, user?.role]);
 
   if (!user) {
@@ -198,11 +187,11 @@ export function IaDashboardPage({ onRequireAuth }) {
     );
   }
 
-  if (user.role !== 'AGRICULTEUR' && user.role !== 'AGENT_TERRAIN' && user.role !== 'ADMIN') {
+  if (user.role !== 'AGRICULTEUR') {
     return (
       <section className="alert-banner alert-warning" role="alert" style={{ marginBottom: 0 }}>
         <ShieldOff size={18} />
-        <span>Accès réservé aux producteurs, agents et administrateurs.</span>
+        <span>Accès réservé aux agriculteurs.</span>
       </section>
     );
   }
@@ -380,7 +369,7 @@ export function IaDashboardPage({ onRequireAuth }) {
       <header className="page-header" style={{ marginBottom: 0 }}>
         <h1 className="page-title">Conseil IA</h1>
         <div className="tablist-pill" role="tablist" aria-label="Modules IA">
-          {TABS.filter((tab) => !isAgentOnly || tab.id === 'prix' || tab.id === 'wolof').map((tab) => {
+          {TABS.map((tab) => {
             const Icon = tab.icon;
             const isSelected = activeTab === tab.id;
             return (
@@ -418,21 +407,40 @@ export function IaDashboardPage({ onRequireAuth }) {
             >
               {yieldStep === 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div className="chip-group">
-                    {CROPS.map((c) => {
-                      const Icon = c.icon;
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          className={`filter-chip ${cultureYield === c.id ? 'active' : ''}`}
-                          onClick={() => setCultureYield(c.id)}
-                        >
-                          <Icon size={14} />
-                          <span>{c.label}</span>
-                        </button>
-                      );
-                    })}
+                  <div className="form-grid-2">
+                    <div className="form-field" style={{ marginBottom: 0 }}>
+                      <label htmlFor="yield-culture-select">Culture</label>
+                      <select
+                        id="yield-culture-select"
+                        className="input"
+                        value={cultureYield}
+                        onChange={(e) => setCultureYield(e.target.value)}
+                      >
+                        {CROPS.map((c) => (
+                          <option key={c.id} value={c.id}>{c.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="form-field" style={{ marginBottom: 0 }}>
+                      <label htmlFor="yield-region-select">Région</label>
+                      <select
+                        id="yield-region-select"
+                        className="input"
+                        value={regionYield}
+                        onChange={(e) => {
+                          const zone = SENEGAL_ZONES.find((z) => z.region === e.target.value);
+                          setRegionYield(e.target.value);
+                          if (zone) {
+                            setLatYield(String(zone.latitude));
+                            setLonYield(String(zone.longitude));
+                          }
+                        }}
+                      >
+                        {SENEGAL_ZONES.map((z) => (
+                          <option key={z.region} value={z.region}>{z.region}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
                   <SenegalAgroMap
@@ -560,35 +568,34 @@ export function IaDashboardPage({ onRequireAuth }) {
         <div id="panel-prix" role="tabpanel" style={{ display: 'grid', gap: '1.25rem' }}>
           <section className="card">
             <form onSubmit={handlePredictPrice} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div className="chip-group">
-                {CROPS.map((c) => {
-                  const Icon = c.icon;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className={`filter-chip ${culturePrice === c.id ? 'active' : ''}`}
-                      onClick={() => setCulturePrice(c.id)}
-                    >
-                      <Icon size={14} />
-                      <span>{c.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="chip-group">
-                {MARKETS.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    className={`filter-chip ${marchePrice === m ? 'active-subtle' : ''}`}
-                    style={{ minHeight: '34px', padding: '0.26rem 0.78rem', fontSize: '0.8rem' }}
-                    onClick={() => setMarchePrice(m)}
+              <div className="form-grid-2">
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="price-culture-select">Culture</label>
+                  <select
+                    id="price-culture-select"
+                    className="input"
+                    value={culturePrice}
+                    onChange={(e) => setCulturePrice(e.target.value)}
                   >
-                    {m}
-                  </button>
-                ))}
+                    {CROPS.map((c) => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="price-market-select">Marché</label>
+                  <select
+                    id="price-market-select"
+                    className="input"
+                    value={marchePrice}
+                    onChange={(e) => setMarchePrice(e.target.value)}
+                  >
+                    {MARKETS.map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', alignItems: 'end' }}>
@@ -692,21 +699,40 @@ export function IaDashboardPage({ onRequireAuth }) {
             >
               {irrigStep === 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div className="chip-group">
-                    {CROPS.map((c) => {
-                      const Icon = c.icon;
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          className={`filter-chip ${cultureIrrig === c.id ? 'active' : ''}`}
-                          onClick={() => setCultureIrrig(c.id)}
-                        >
-                          <Icon size={14} />
-                          <span>{c.label}</span>
-                        </button>
-                      );
-                    })}
+                  <div className="form-grid-2">
+                    <div className="form-field" style={{ marginBottom: 0 }}>
+                      <label htmlFor="irrig-culture-select">Culture</label>
+                      <select
+                        id="irrig-culture-select"
+                        className="input"
+                        value={cultureIrrig}
+                        onChange={(e) => setCultureIrrig(e.target.value)}
+                      >
+                        {CROPS.map((c) => (
+                          <option key={c.id} value={c.id}>{c.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="form-field" style={{ marginBottom: 0 }}>
+                      <label htmlFor="irrig-region-select">Région</label>
+                      <select
+                        id="irrig-region-select"
+                        className="input"
+                        value={regionIrrig}
+                        onChange={(e) => {
+                          const zone = SENEGAL_ZONES.find((z) => z.region === e.target.value);
+                          setRegionIrrig(e.target.value);
+                          if (zone) {
+                            setLatIrrig(String(zone.latitude));
+                            setLonIrrig(String(zone.longitude));
+                          }
+                        }}
+                      >
+                        {SENEGAL_ZONES.map((z) => (
+                          <option key={z.region} value={z.region}>{z.region}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
                   <SenegalAgroMap
@@ -840,35 +866,34 @@ export function IaDashboardPage({ onRequireAuth }) {
         <div id="panel-maladies" role="tabpanel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <section className="card">
             <form onSubmit={handleDiagnoseDisease} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-              <div className="chip-group">
-                {CROPS.map((c) => {
-                  const Icon = c.icon;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className={`filter-chip ${cultureDisease === c.id ? 'active' : ''}`}
-                      onClick={() => setCultureDisease(c.id)}
-                    >
-                      <Icon size={14} />
-                      <span>{c.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="chip-group">
-                {SENEGAL_ZONES.map((z) => (
-                  <button
-                    key={z.region}
-                    type="button"
-                    className={`filter-chip ${regionDisease === z.region ? 'active-subtle' : ''}`}
-                    style={{ minHeight: '34px', padding: '0.26rem 0.78rem', fontSize: '0.8rem' }}
-                    onClick={() => setRegionDisease(z.region)}
+              <div className="form-grid-2">
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="disease-culture-select">Culture</label>
+                  <select
+                    id="disease-culture-select"
+                    className="input"
+                    value={cultureDisease}
+                    onChange={(e) => setCultureDisease(e.target.value)}
                   >
-                    {z.region}
-                  </button>
-                ))}
+                    {CROPS.map((c) => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="disease-region-select">Région</label>
+                  <select
+                    id="disease-region-select"
+                    className="input"
+                    value={regionDisease}
+                    onChange={(e) => setRegionDisease(e.target.value)}
+                  >
+                    {SENEGAL_ZONES.map((z) => (
+                      <option key={z.region} value={z.region}>{z.region}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <label htmlFor="diag-photo" className="upload-dropzone">

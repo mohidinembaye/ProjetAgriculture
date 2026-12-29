@@ -38,12 +38,17 @@ function resolveAllowedPage(role, requestedPage) {
 function AppShell() {
   const { user, loading } = useAuth();
   const [page, setPage] = useState('accueil');
+  const [adminTab, setAdminTab] = useState('dashboard');
   const [catalogRefreshKey, setCatalogRefreshKey] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
 
   const isClient = user?.role === 'CLIENT';
   const isFarmer = user?.role === 'AGRICULTEUR';
   const isStaff = user?.role === 'ADMIN' || user?.role === 'AGENT_TERRAIN';
+
+  useEffect(() => {
+    setAdminTab('dashboard');
+  }, [user?.id, user?.role]);
 
   useEffect(() => {
     const resolved = resolveAllowedPage(user?.role, page);
@@ -77,6 +82,8 @@ function AppShell() {
         activePage={activePage}
         onNavigate={setPage}
         onOpenProfile={() => setProfileOpen(true)}
+        adminTab={adminTab}
+        onAdminTabChange={setAdminTab}
       />
       {!isStaff && !(activePage === 'auth' && !user) && <LiveAgroTicker />}
       <main className="main-shell">
@@ -104,7 +111,11 @@ function AppShell() {
           ) : activePage === 'agent' ? (
             <AgentTerrainPage onRequireAuth={() => setPage('auth')} />
           ) : activePage === 'admin' ? (
-            <AdminPage onRequireAuth={() => setPage('auth')} />
+            <AdminPage
+              onRequireAuth={() => setPage('auth')}
+              activeTab={adminTab}
+              onTabChange={setAdminTab}
+            />
           ) : activePage === 'catalogue' ? (
             <BoutiquePage view="catalog" onNavigate={setPage} refreshKey={catalogRefreshKey} />
           ) : (

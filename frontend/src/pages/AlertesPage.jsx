@@ -217,15 +217,15 @@ export function AlertesPage({ onRequireAuth }) {
               <article
                 key={alerte.id}
                 className="bento-card"
-                style={{ borderLeft: sev.leftBorder, opacity: alerte.est_lue ? 0.72 : 1, display: 'grid', gap: '0.45rem' }}
+                style={{ borderLeft: sev.leftBorder, opacity: alerte.est_lue ? 0.72 : 1, display: 'grid', gap: '0.45rem', minWidth: 0 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', minWidth: 0 }}>
                     <span className="badge mono" style={{ background: sev.bg, color: sev.color, borderColor: 'transparent' }}>
                       <SevIcon size={12} />
                       <span>{sev.label}</span>
                     </span>
-                    <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--on-surface-variant)' }}>
+                    <span className="mono" style={{ fontSize: '0.76rem', color: 'var(--on-surface-variant)', overflowWrap: 'anywhere' }}>
                       {alerte.type_alerte} • {alerte.region}
                     </span>
                   </div>

@@ -65,6 +65,7 @@ export function NotificationsBell() {
         type="button"
         className="cart-nav-btn"
         aria-label={`Notifications (${totalBadge} non lues)`}
+        aria-expanded={open}
         title="Notifications"
         onClick={() => {
           setOpen((v) => !v);
@@ -148,11 +149,11 @@ export function NotificationsBell() {
                     className="notif-item"
                     style={{ opacity: a.est_lue ? 0.65 : 1, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}
                   >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--on-surface)' }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--on-surface)', overflowWrap: 'break-word' }}>
                         {a.titre || a.type_alerte}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)', overflowWrap: 'break-word' }}>
                         {a.region} — {a.message}
                       </div>
                     </div>

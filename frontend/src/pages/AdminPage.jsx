@@ -11,7 +11,7 @@ import {
 } from 'recharts';
 import {
   Activity,
-  BarChart3,
+  AlertTriangle,
   Bell,
   FileLock2,
   Lock,
@@ -19,7 +19,6 @@ import {
   RefreshCw,
   ShieldOff,
   ShoppingBag,
-  Sliders,
   Sprout,
   UserPlus,
   Users,
@@ -42,11 +41,36 @@ function AdminChartTooltip({ active, payload, label }) {
   );
 }
 
-export function AdminPage({ onRequireAuth }) {
+const ADMIN_SECTION_META = {
+  dashboard: {
+    title: 'Tableau de bord',
+    subtitle: 'Indicateurs globaux, répartition des comptes et suivi des récoltes.'
+  },
+  caisse: {
+    title: 'Boutique & Caisse',
+    subtitle: 'Chiffre d’affaires encaissé, commandes clients et état du catalogue.'
+  },
+  users: {
+    title: 'Gestion des comptes',
+    subtitle: 'Consultation, création de comptes et attribution des rôles.'
+  },
+  seuils: {
+    title: 'Seuils système',
+    subtitle: 'Paramètres d’alerte et seuils métier appliqués côté serveur.'
+  },
+  audit: {
+    title: 'Journal d’audit',
+    subtitle: 'Historique immuable en lecture seule de toutes les opérations.'
+  }
+};
+
+export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
   const { user, token } = useAuth();
   const toast = useToast();
 
-  const [tab, setTab] = useState('dashboard');
+  const [internalTab, setInternalTab] = useState('dashboard');
+  const tab = activeTab || internalTab;
+  const setTab = onTabChange || setInternalTab;
   const [users, setUsers] = useState([]);
   const [seuils, setSeuils] = useState([]);
   const [audits, setAudits] = useState([]);
@@ -65,6 +89,8 @@ export function AdminPage({ onRequireAuth }) {
   const [seuilEdits, setSeuilEdits] = useState({});
   const [auditFilter, setAuditFilter] = useState('');
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -81,6 +107,7 @@ export function AdminPage({ onRequireAuth }) {
   async function loadAll(showToast = false) {
     if (!token || !isAdmin) return;
     setLoading(true);
+    setLoadError('');
     try {
       const [uData, sData, aData, sigData, prodData, alData, cData] = await Promise.all([
         apiRequest('/api/admin/users', { token }),
@@ -101,8 +128,10 @@ export function AdminPage({ onRequireAuth }) {
       setProduits(prodData.produits || []);
       setAlertes(alData.alertes || []);
       if (cData?.caisse) setCaisse(cData.caisse);
+      setHasLoaded(true);
       if (showToast) toast.info('Données de pilotage actualisées.');
     } catch (err) {
+      setLoadError('Impossible de charger les données de pilotage. Vérifiez la connexion et réessayez.');
       toast.apiError(err);
     } finally {
       setLoading(false);
@@ -218,13 +247,15 @@ export function AdminPage({ onRequireAuth }) {
     }
   }
 
+  const sectionMeta = ADMIN_SECTION_META[tab] || ADMIN_SECTION_META.dashboard;
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem', minWidth: 0 }}>
       <header className="page-header" style={{ marginBottom: 0 }}>
-        <div>
-          <h1 className="page-title">Pilotage &amp; Administration</h1>
+        <div style={{ minWidth: 0 }}>
+          <h1 className="page-title">{sectionMeta.title}</h1>
           <p style={{ margin: '0.2rem 0 0', fontSize: '0.86rem', color: 'var(--on-surface-variant)' }}>
-            Vision globale, caisse &amp; boutique, création de comptes, seuils et audit immuable.
+            {sectionMeta.subtitle}
           </p>
         </div>
 
@@ -234,88 +265,85 @@ export function AdminPage({ onRequireAuth }) {
             <span>Créer un compte</span>
           </button>
           <button type="button" className="btn btn-secondary" onClick={() => loadAll(true)} disabled={loading}>
-            <RefreshCw size={15} aria-hidden="true" />
-            <span>Actualiser</span>
+            <RefreshCw size={15} className={loading ? 'spin-icon' : ''} aria-hidden="true" />
+            <span>{loading ? 'Chargement...' : 'Actualiser'}</span>
           </button>
         </div>
       </header>
 
-      <div className="tablist-pill" role="tablist" aria-label="Sections administration">
-        <button type="button" role="tab" aria-selected={tab === 'dashboard'} className={`tab-pill ${tab === 'dashboard' ? 'active' : ''}`} onClick={() => setTab('dashboard')}>
-          <BarChart3 size={15} />
-          <span>Tableau de bord</span>
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'caisse'} className={`tab-pill ${tab === 'caisse' ? 'active' : ''}`} onClick={() => setTab('caisse')}>
-          <Wallet size={15} />
-          <span>Boutique &amp; Caisse</span>
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'users'} className={`tab-pill ${tab === 'users' ? 'active' : ''}`} onClick={() => setTab('users')}>
-          <Users size={15} />
-          <span>Comptes ({users.length})</span>
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'seuils'} className={`tab-pill ${tab === 'seuils' ? 'active' : ''}`} onClick={() => setTab('seuils')}>
-          <Sliders size={15} />
-          <span>Seuils</span>
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'audit'} className={`tab-pill ${tab === 'audit' ? 'active' : ''}`} onClick={() => setTab('audit')}>
-          <FileLock2 size={15} />
-          <span>Audit ({audits.length})</span>
-        </button>
-      </div>
+      {loadError && (
+        <div className="alert-banner alert-error" role="alert" style={{ marginBottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+            <AlertTriangle size={17} aria-hidden="true" />
+            <span>{loadError}</span>
+          </span>
+          <button type="button" className="btn btn-secondary" onClick={() => loadAll(false)}>
+            Réessayer
+          </button>
+        </div>
+      )}
+
+      {loading && !hasLoaded && !loadError && (
+        <section className="card" style={{ textAlign: 'center', padding: '2rem 1.25rem' }}>
+          <span className="mono" style={{ color: 'var(--on-surface-variant)', fontSize: '0.88rem' }}>
+            Chargement des données de pilotage...
+          </span>
+        </section>
+      )}
 
       {tab === 'dashboard' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
-          <section className="kpi-grid" aria-label="Indicateurs globaux">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem', minWidth: 0 }}>
+          <section className="kpi-grid admin-kpi-grid" aria-label="Indicateurs globaux">
             <div className="kpi-box">
               <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <Wallet size={13} color="var(--primary)" /> Chiffre d’affaires
+                <Wallet size={13} color="var(--primary)" aria-hidden="true" /> Chiffre d’affaires
               </div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.55rem', marginTop: '0.2rem' }}>
-                {Number(caisse.chiffre_affaires || 0).toLocaleString('fr-FR')} FCFA
+              <div className="kpi-value admin-kpi-value" style={{ color: 'var(--primary)' }}>
+                {Number(caisse.chiffre_affaires || 0).toLocaleString('fr-FR')} <span className="admin-kpi-unit">FCFA</span>
               </div>
             </div>
 
             <div className="kpi-box">
               <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <Users size={13} color="var(--primary)" /> Comptes
+                <Users size={13} color="var(--primary)" aria-hidden="true" /> Comptes
               </div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
+              <div className="kpi-value admin-kpi-value">
                 {users.length}
               </div>
             </div>
 
             <div className="kpi-box">
               <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <Sprout size={13} color="var(--primary)" /> Récoltes suivies
+                <Sprout size={13} color="var(--primary)" aria-hidden="true" /> Récoltes suivies
               </div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
+              <div className="kpi-value admin-kpi-value">
                 {signalements.length}
               </div>
             </div>
 
             <div className="kpi-box">
               <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <Package size={13} color="var(--primary)" /> Stock global
+                <Package size={13} color="var(--primary)" aria-hidden="true" /> Stock global
               </div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
-                {totalStock.toLocaleString('fr-FR')} kg
+              <div className="kpi-value admin-kpi-value">
+                {totalStock.toLocaleString('fr-FR')} <span className="admin-kpi-unit">kg</span>
               </div>
             </div>
 
             <div className="kpi-box">
               <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <Bell size={13} color="var(--primary)" /> Alertes actives
+                <Bell size={13} color="var(--primary)" aria-hidden="true" /> Alertes actives
               </div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
+              <div className="kpi-value admin-kpi-value">
                 {unreadAlerts}
               </div>
             </div>
 
             <div className="kpi-box">
               <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <Activity size={13} color="var(--primary)" /> Audit
+                <Activity size={13} color="var(--primary)" aria-hidden="true" /> Audit
               </div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
+              <div className="kpi-value admin-kpi-value">
                 {audits.length}
               </div>
             </div>
@@ -360,37 +388,37 @@ export function AdminPage({ onRequireAuth }) {
       )}
 
       {tab === 'caisse' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
-          <section className="kpi-grid">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem', minWidth: 0 }}>
+          <section className="kpi-grid admin-kpi-grid">
             <div className="kpi-box">
               <div className="kpi-label">Caisse encaissée</div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.6rem', color: 'var(--primary)' }}>
-                {Number(caisse.chiffre_affaires || 0).toLocaleString('fr-FR')} FCFA
+              <div className="kpi-value admin-kpi-value" style={{ color: 'var(--primary)' }}>
+                {Number(caisse.chiffre_affaires || 0).toLocaleString('fr-FR')} <span className="admin-kpi-unit">FCFA</span>
               </div>
             </div>
             <div className="kpi-box">
               <div className="kpi-label">Commandes confirmées</div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.6rem' }}>
+              <div className="kpi-value admin-kpi-value">
                 {caisse.commandes_confirmees}
               </div>
             </div>
             <div className="kpi-box">
               <div className="kpi-label">Commandes annulées</div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.6rem' }}>
+              <div className="kpi-value admin-kpi-value">
                 {caisse.commandes_annulees}
               </div>
             </div>
             <div className="kpi-box">
               <div className="kpi-label">Valeur stock en vente</div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.6rem' }}>
-                {Number(caisse.valeur_stock || 0).toLocaleString('fr-FR')} FCFA
+              <div className="kpi-value admin-kpi-value">
+                {Number(caisse.valeur_stock || 0).toLocaleString('fr-FR')} <span className="admin-kpi-unit">FCFA</span>
               </div>
             </div>
           </section>
 
           <section className="card">
             <h2 style={{ margin: '0 0 0.85rem', fontSize: '1.08rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <ShoppingBag size={17} color="var(--primary)" /> Commandes boutique ({caisse.total_commandes})
+              <ShoppingBag size={17} color="var(--primary)" aria-hidden="true" /> Commandes boutique ({caisse.total_commandes})
             </h2>
             {(caisse.commandes || []).length === 0 ? (
               <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucune commande enregistrée.</p>
@@ -399,11 +427,11 @@ export function AdminPage({ onRequireAuth }) {
                 <div className="agent-mobile-cards">
                   {(caisse.commandes || []).map((c) => (
                     <article key={c.id} className="agent-queue-card">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                        <strong className="mono">#{String(c.id).slice(0, 8)}</strong>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <strong className="mono" style={{ minWidth: 0 }}>#{String(c.id).slice(0, 8)}</strong>
                         <StatusBadge status={c.statut} />
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.84rem' }}>
                         <span className="mono" style={{ fontWeight: 700, color: 'var(--primary)' }}>
                           {Number(c.montant_total || 0).toLocaleString('fr-FR')} FCFA
                         </span>
@@ -444,131 +472,167 @@ export function AdminPage({ onRequireAuth }) {
 
           <section className="card">
             <h2 style={{ margin: '0 0 0.85rem', fontSize: '1.08rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Package size={17} color="var(--primary)" /> Catalogue &amp; stock ({produits.length})
+              <Package size={17} color="var(--primary)" aria-hidden="true" /> Catalogue &amp; stock ({produits.length})
             </h2>
-            <div className="agent-mobile-cards">
-              {produits.map((p) => (
-                <article key={p.id} className="agent-queue-card">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                    <strong>{p.titre}</strong>
-                    <span className="badge mono">{p.est_en_vente ? 'EN_VENTE' : 'STOCK'}</span>
-                  </div>
-                  <div className="mono" style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
-                    {p.stock_disponible} {p.unite} • {Number(p.prix_unitaire).toLocaleString('fr-FR')} FCFA • {p.region}
-                  </div>
-                </article>
-              ))}
-            </div>
-            <div className="data-table-wrap agent-desktop-table">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Produit</th>
-                    <th>Région</th>
-                    <th>Prix</th>
-                    <th>Stock</th>
-                    <th>État</th>
-                  </tr>
-                </thead>
-                <tbody>
+            {produits.length === 0 ? (
+              <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucun produit enregistré dans le catalogue.</p>
+            ) : (
+              <>
+                <div className="agent-mobile-cards">
                   {produits.map((p) => (
-                    <tr key={p.id}>
-                      <td style={{ fontWeight: 700 }}>{p.titre}</td>
-                      <td>{p.region}</td>
-                      <td className="mono">{Number(p.prix_unitaire).toLocaleString('fr-FR')} FCFA</td>
-                      <td className="mono">{p.stock_disponible} {p.unite}</td>
-                      <td><span className="badge mono">{p.est_en_vente ? 'EN_VENTE' : 'STOCK'}</span></td>
-                    </tr>
+                    <article key={p.id} className="agent-queue-card">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <strong style={{ minWidth: 0, overflowWrap: 'break-word' }}>{p.titre}</strong>
+                        <StatusBadge status={p.est_en_vente ? 'EN_VENTE' : 'STOCK'} />
+                      </div>
+                      <div className="mono" style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
+                        {p.stock_disponible} {p.unite} • {Number(p.prix_unitaire).toLocaleString('fr-FR')} FCFA • {p.region}
+                      </div>
+                    </article>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </div>
+                <div className="data-table-wrap agent-desktop-table">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Produit</th>
+                        <th>Région</th>
+                        <th>Prix</th>
+                        <th>Stock</th>
+                        <th>État</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {produits.map((p) => (
+                        <tr key={p.id}>
+                          <td style={{ fontWeight: 700 }}>{p.titre}</td>
+                          <td>{p.region}</td>
+                          <td className="mono">{Number(p.prix_unitaire).toLocaleString('fr-FR')} FCFA</td>
+                          <td className="mono">{p.stock_disponible} {p.unite}</td>
+                          <td><StatusBadge status={p.est_en_vente ? 'EN_VENTE' : 'STOCK'} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </section>
         </div>
       )}
 
       {tab === 'users' && (
         <section className="card">
-          <div className="agent-mobile-cards">
-            {users.map((u) => (
-              <article key={u.id} className="agent-queue-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <div>
-                    <div style={{ fontWeight: 700 }}>{u.nom}</div>
-                    <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>{u.email}</div>
-                  </div>
-                  <RoleBadge role={u.role} />
-                </div>
-                <div className="form-field">
-                  <label htmlFor={`role-mob-${u.id}`}>Changer le rôle</label>
-                  <select id={`role-mob-${u.id}`} className="input" value={u.role} onChange={(e) => handleRoleChange(u.id, e.target.value)}>
-                    <option value="CLIENT">CLIENT</option>
-                    <option value="AGRICULTEUR">AGRICULTEUR</option>
-                    <option value="AGENT_TERRAIN">AGENT_TERRAIN</option>
-                    <option value="ADMIN">ADMIN</option>
-                  </select>
-                </div>
-              </article>
-            ))}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Comptes ({users.length})</h2>
           </div>
-
-          <div className="data-table-wrap agent-desktop-table">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Nom</th>
-                  <th>Email</th>
-                  <th>Rôle</th>
-                  <th>Changer le rôle</th>
-                </tr>
-              </thead>
-              <tbody>
+          {users.length === 0 ? (
+            <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucun compte trouvé.</p>
+          ) : (
+            <>
+              <div className="agent-mobile-cards">
                 {users.map((u) => (
-                  <tr key={u.id}>
-                    <td style={{ fontWeight: 700 }}>{u.nom}</td>
-                    <td className="mono">{u.email}</td>
-                    <td><RoleBadge role={u.role} /></td>
-                    <td>
-                      <select aria-label={`Rôle de ${u.email}`} value={u.role} onChange={(e) => handleRoleChange(u.id, e.target.value)} style={{ maxWidth: '185px' }}>
+                  <article key={u.id} className="agent-queue-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <div style={{ minWidth: 0, flex: '1 1 160px' }}>
+                        <div style={{ fontWeight: 700, overflowWrap: 'break-word' }}>{u.nom}</div>
+                        <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)', overflowWrap: 'anywhere' }}>{u.email}</div>
+                      </div>
+                      <RoleBadge role={u.role} />
+                    </div>
+                    <div className="form-field" style={{ marginBottom: 0 }}>
+                      <label htmlFor={`role-mob-${u.id}`}>Changer le rôle</label>
+                      <select id={`role-mob-${u.id}`} className="input" value={u.role} onChange={(e) => handleRoleChange(u.id, e.target.value)}>
                         <option value="CLIENT">CLIENT</option>
                         <option value="AGRICULTEUR">AGRICULTEUR</option>
                         <option value="AGENT_TERRAIN">AGENT_TERRAIN</option>
                         <option value="ADMIN">ADMIN</option>
                       </select>
-                    </td>
-                  </tr>
+                    </div>
+                  </article>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+
+              <div className="data-table-wrap agent-desktop-table">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Nom</th>
+                      <th>Email</th>
+                      <th>Rôle</th>
+                      <th>Changer le rôle</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {users.map((u) => (
+                      <tr key={u.id}>
+                        <td style={{ fontWeight: 700 }}>{u.nom}</td>
+                        <td className="mono">{u.email}</td>
+                        <td><RoleBadge role={u.role} /></td>
+                        <td>
+                          <select
+                            className="input"
+                            aria-label={`Rôle de ${u.email}`}
+                            value={u.role}
+                            onChange={(e) => handleRoleChange(u.id, e.target.value)}
+                            style={{ minWidth: '170px', maxWidth: '200px' }}
+                          >
+                            <option value="CLIENT">CLIENT</option>
+                            <option value="AGRICULTEUR">AGRICULTEUR</option>
+                            <option value="AGENT_TERRAIN">AGENT_TERRAIN</option>
+                            <option value="ADMIN">ADMIN</option>
+                          </select>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </section>
       )}
 
       {tab === 'seuils' && (
         <section className="card" style={{ display: 'grid', gap: '0.85rem' }}>
-          {seuils.map((s) => (
-            <div key={s.cle} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', paddingBottom: '0.8rem', borderBottom: '1px solid var(--outline-variant)' }}>
-              <div>
-                <div className="mono" style={{ fontWeight: 700 }}>{s.cle}</div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--on-surface-variant)' }}>{s.description}</div>
+          {seuils.length === 0 ? (
+            <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucun seuil configuré.</p>
+          ) : (
+            seuils.map((s) => (
+              <div
+                key={s.cle}
+                className="admin-seuil-row"
+              >
+                <div style={{ minWidth: 0, flex: '1 1 220px' }}>
+                  <div className="mono" style={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{s.cle}</div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--on-surface-variant)' }}>{s.description}</div>
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input
+                    className="input mono"
+                    type="number"
+                    step="0.1"
+                    aria-label={`Seuil ${s.cle}`}
+                    value={seuilEdits[s.cle] ?? ''}
+                    onChange={(e) => setSeuilEdits((prev) => ({ ...prev, [s.cle]: e.target.value }))}
+                    style={{ width: '112px' }}
+                  />
+                  <span className="mono" style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)', minWidth: '32px' }}>{s.unite}</span>
+                  <button type="button" className="btn btn-primary" onClick={() => handleSaveSeuil(s.cle)}>Enregistrer</button>
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <input type="number" step="0.1" aria-label={`Seuil ${s.cle}`} value={seuilEdits[s.cle] ?? ''} onChange={(e) => setSeuilEdits((prev) => ({ ...prev, [s.cle]: e.target.value }))} style={{ width: '110px' }} />
-                <span className="mono" style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>{s.unite}</span>
-                <button type="button" className="btn btn-primary" onClick={() => handleSaveSeuil(s.cle)}>Enregistrer</button>
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </section>
       )}
 
       {tab === 'audit' && (
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div className="form-field" style={{ minWidth: '220px' }}>
+            <div className="form-field" style={{ minWidth: 'min(220px, 100%)', flex: '1 1 220px', maxWidth: '300px', marginBottom: 0 }}>
               <label htmlFor="audit-filter-select">Filtrer l’audit</label>
               <select id="audit-filter-select" className="input" value={auditFilter} onChange={(e) => setAuditFilter(e.target.value)}>
-                <option value="">Tous les événements</option>
+                <option value="">Tous les événements ({audits.length})</option>
                 <option value="SUCCES">SUCCES</option>
                 <option value="ECHEC">ECHEC</option>
                 <option value="SIGNALEMENT">SIGNALEMENT</option>
@@ -576,54 +640,60 @@ export function AdminPage({ onRequireAuth }) {
                 <option value="COMMANDE">COMMANDE</option>
               </select>
             </div>
-            <span className="badge mono"><FileLock2 size={13} /> Immuable • Lecture seule</span>
+            <span className="badge mono"><FileLock2 size={13} aria-hidden="true" /> Immuable • Lecture seule</span>
           </div>
 
-          <div className="agent-mobile-cards">
-            {filteredAudits.map((a) => (
-              <article key={a.id} className="agent-queue-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <RoleBadge role={a.acteur_role || 'VISITEUR'} />
-                  <span className="badge mono" style={{ color: a.resultat === 'SUCCES' ? 'var(--primary)' : 'var(--error)', background: a.resultat === 'SUCCES' ? 'var(--emerald-soft)' : 'var(--error-container)' }}>
-                    {a.resultat}
-                  </span>
-                </div>
-                <div className="mono" style={{ fontWeight: 700, fontSize: '0.82rem' }}>{a.action}</div>
-                <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)' }}>
-                  {a.entite_type} • {new Date(a.created_at).toLocaleString('fr-FR')}
-                </div>
-              </article>
-            ))}
-          </div>
-
-          <div className="data-table-wrap agent-desktop-table">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Rôle</th>
-                  <th>Action</th>
-                  <th>Entité</th>
-                  <th>Résultat</th>
-                </tr>
-              </thead>
-              <tbody>
+          {filteredAudits.length === 0 ? (
+            <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucun événement d’audit pour ce filtre.</p>
+          ) : (
+            <>
+              <div className="agent-mobile-cards">
                 {filteredAudits.map((a) => (
-                  <tr key={a.id}>
-                    <td className="mono">{new Date(a.created_at).toLocaleString('fr-FR')}</td>
-                    <td><RoleBadge role={a.acteur_role || 'VISITEUR'} /></td>
-                    <td className="mono" style={{ fontWeight: 700 }}>{a.action}</td>
-                    <td className="mono">{a.entite_type}</td>
-                    <td>
-                      <span className="badge mono" style={{ color: a.resultat === 'SUCCES' ? 'var(--primary)' : 'var(--error)', background: a.resultat === 'SUCCES' ? 'var(--emerald-soft)' : 'var(--error-container)' }}>
+                  <article key={a.id} className="agent-queue-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <RoleBadge role={a.acteur_role || 'VISITEUR'} />
+                      <span className={`badge mono ${a.resultat === 'SUCCES' ? 'audit-result--success' : 'audit-result--error'}`}>
                         {a.resultat}
                       </span>
-                    </td>
-                  </tr>
+                    </div>
+                    <div className="mono" style={{ fontWeight: 700, fontSize: '0.82rem', overflowWrap: 'anywhere' }}>{a.action}</div>
+                    <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)' }}>
+                      {a.entite_type} • {new Date(a.created_at).toLocaleString('fr-FR')}
+                    </div>
+                  </article>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+
+              <div className="data-table-wrap agent-desktop-table">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Rôle</th>
+                      <th>Action</th>
+                      <th>Entité</th>
+                      <th>Résultat</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredAudits.map((a) => (
+                      <tr key={a.id}>
+                        <td className="mono">{new Date(a.created_at).toLocaleString('fr-FR')}</td>
+                        <td><RoleBadge role={a.acteur_role || 'VISITEUR'} /></td>
+                        <td className="mono" style={{ fontWeight: 700 }}>{a.action}</td>
+                        <td className="mono">{a.entite_type}</td>
+                        <td>
+                          <span className={`badge mono ${a.resultat === 'SUCCES' ? 'audit-result--success' : 'audit-result--error'}`}>
+                            {a.resultat}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </section>
       )}
 

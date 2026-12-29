@@ -1,27 +1,39 @@
 import React from 'react';
 import {
+  BarChart3,
   Bell,
   Brain,
+  FileLock2,
   Home,
   Leaf,
   LogIn,
   LogOut,
   Moon,
   Package,
-  ShieldCheck,
   ShoppingBag,
   ShoppingCart,
+  Sliders,
   Sprout,
   Sun,
   Truck,
   User,
-  UserCog
+  UserCog,
+  Users,
+  Wallet
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { NotificationsBell } from './NotificationsPopover.jsx';
 import { RoleBadge } from './StatusBadge.jsx';
+
+export const ADMIN_NAV_ITEMS = [
+  { id: 'admin-dashboard', adminTab: 'dashboard', label: 'Bord', desktopLabel: 'Tableau de bord', icon: BarChart3 },
+  { id: 'admin-caisse', adminTab: 'caisse', label: 'Caisse', desktopLabel: 'Caisse', icon: Wallet },
+  { id: 'admin-users', adminTab: 'users', label: 'Comptes', desktopLabel: 'Comptes', icon: Users },
+  { id: 'admin-seuils', adminTab: 'seuils', label: 'Seuils', desktopLabel: 'Seuils', icon: Sliders },
+  { id: 'admin-audit', adminTab: 'audit', label: 'Audit', desktopLabel: 'Audit', icon: FileLock2 }
+];
 
 export function getLandingPageForRole(role) {
   if (role === 'ADMIN') return 'admin';
@@ -60,9 +72,7 @@ function buildNavItems(user) {
     ];
   }
   if (user.role === 'ADMIN') {
-    return [
-      { id: 'admin', label: 'Pilotage', icon: ShieldCheck }
-    ];
+    return ADMIN_NAV_ITEMS;
   }
   return [
     { id: 'accueil', label: 'Accueil', icon: Home },
@@ -70,7 +80,7 @@ function buildNavItems(user) {
   ];
 }
 
-export function Navbar({ activePage, onNavigate, onOpenProfile }) {
+export function Navbar({ activePage, onNavigate, onOpenProfile, adminTab = 'dashboard', onAdminTabChange }) {
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { itemCount, openCart } = useCart();
@@ -79,6 +89,22 @@ export function Navbar({ activePage, onNavigate, onOpenProfile }) {
   const navItems = buildNavItems(user);
   const homeTarget = getLandingPageForRole(user?.role);
 
+  function isNavItemActive(item) {
+    if (item.adminTab) {
+      return activePage === 'admin' && adminTab === item.adminTab;
+    }
+    return activePage === item.id;
+  }
+
+  function handleNavClick(item) {
+    if (item.adminTab) {
+      onAdminTabChange?.(item.adminTab);
+      onNavigate('admin');
+      return;
+    }
+    onNavigate(item.id);
+  }
+
   return (
     <>
       <header className="top-navbar">
@@ -86,7 +112,10 @@ export function Navbar({ activePage, onNavigate, onOpenProfile }) {
           <button
             type="button"
             className="brand-btn"
-            onClick={() => onNavigate(homeTarget)}
+            onClick={() => {
+              if (user?.role === 'ADMIN') onAdminTabChange?.('dashboard');
+              onNavigate(homeTarget);
+            }}
             aria-label="Accueil ProjetAgricole"
           >
             <span className="brand-mark">
@@ -98,17 +127,17 @@ export function Navbar({ activePage, onNavigate, onOpenProfile }) {
           <nav className="top-nav-links" aria-label="Navigation principale">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = activePage === item.id;
+              const isActive = isNavItemActive(item);
               return (
                 <button
                   key={item.id}
                   type="button"
                   aria-current={isActive ? 'page' : undefined}
                   className={`nav-btn ${isActive ? 'active' : ''}`}
-                  onClick={() => onNavigate(item.id)}
+                  onClick={() => handleNavClick(item)}
                 >
                   <Icon size={15} aria-hidden="true" />
-                  <span>{item.label}</span>
+                  <span>{item.desktopLabel || item.label}</span>
                 </button>
               );
             })}
@@ -190,14 +219,14 @@ export function Navbar({ activePage, onNavigate, onOpenProfile }) {
         <nav className="mobile-nav" aria-label="Navigation mobile">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activePage === item.id;
+            const isActive = isNavItemActive(item);
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 className={`nav-btn ${isActive ? 'active' : ''}`}
-                onClick={() => onNavigate(item.id)}
+                onClick={() => handleNavClick(item)}
               >
                 <Icon size={16} aria-hidden="true" />
                 <span>{item.label}</span>
