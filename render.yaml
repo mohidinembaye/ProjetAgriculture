@@ -25,3 +25,5 @@ services:
         value: "false"
       - key: ENABLE_DEMO_SEED
         value: "false"
+      - key: DEMO_SEED_PASSWORD
+        sync: false

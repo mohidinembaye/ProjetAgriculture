@@ -141,9 +141,10 @@ export function createApp({
   app.use('/api/alertes', createAlerteRouter({ alerteService, authMiddleware }));
   app.use('/api/meteo', createMeteoRouter({ meteoService }));
 
-  // Endpoint public de configuration UI non-sensible (comptes démo uniquement hors production si ENABLE_DEMO_SEED=true)
+  // Endpoint public de configuration UI non-sensible (comptes démo uniquement si explicitement activé via ENABLE_DEMO_SEED=true + DEMO_SEED_PASSWORD)
   app.get('/api/config/public', (_req, res) => {
-    const isDemoActive = Boolean(config.enableDemoSeed) && config.nodeEnv !== 'production';
+    const demoPassword = process.env.DEMO_SEED_PASSWORD || '';
+    const isDemoActive = Boolean(config.enableDemoSeed) && Boolean(demoPassword);
     if (!isDemoActive) {
       return res.json({ enableDemoSeed: false, demoAccounts: [], demoPassword: '' });
     }
@@ -154,7 +155,7 @@ export function createApp({
         { role: 'AGENT_TERRAIN', label: 'Agent Terrain', email: 'agent@projetagricole.sn', region: 'Thiès' },
         { role: 'AGRICULTEUR', label: 'Agriculteur', email: 'aminata@ferme.sn', region: 'Thiès' }
       ],
-      demoPassword: process.env.DEMO_SEED_PASSWORD || ''
+      demoPassword
     });
   });
 
