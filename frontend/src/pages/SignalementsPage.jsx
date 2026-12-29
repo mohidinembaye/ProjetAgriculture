@@ -25,7 +25,6 @@ import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
-const STEPS = ['SIGNALE', 'ASSIGNE', 'COLLECTE_STOCKEE', 'EN_VENTE'];
 
 const WIZARD_STEPS = [
   { id: 'produit', title: 'Produit' },
@@ -89,6 +88,17 @@ export function SignalementsPage({ onRequireAuth }) {
   useEffect(() => {
     loadSignalements();
   }, [token]);
+
+  useEffect(() => {
+    if (!createOpen && !editingSig) return;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      if (editingSig && !editSaving) setEditingSig(null);
+      else if (createOpen && !submitting) setCreateOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [createOpen, editingSig, editSaving, submitting]);
 
   function handleGeolocate() {
     if (!navigator.geolocation) {

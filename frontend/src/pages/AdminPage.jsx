@@ -142,6 +142,15 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
     loadAll();
   }, [token, isAdmin]);
 
+  useEffect(() => {
+    if (!createOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !creating) setCreateOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [createOpen, creating]);
+
   const roleChartData = useMemo(() => {
     const counts = { CLIENT: 0, AGRICULTEUR: 0, AGENT_TERRAIN: 0, ADMIN: 0 };
     for (const u of users) counts[u.role] = (counts[u.role] || 0) + 1;

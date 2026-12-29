@@ -862,7 +862,7 @@ iframe {
 .auth-split {
   display: grid;
   grid-template-columns: 1fr;
-  min-height: calc(100vh - 128px);
+  min-height: calc(100dvh - 128px);
 }
 
 @media (min-width: 1024px) {
@@ -1724,7 +1724,7 @@ textarea:focus,
     right: 18px;
     width: 430px;
     bottom: 24px;
-    height: min(670px, calc(100vh - 104px));
+    height: min(670px, calc(100dvh - 104px));
   }
 }
 

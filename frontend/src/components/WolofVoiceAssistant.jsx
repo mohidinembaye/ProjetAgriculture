@@ -577,7 +577,7 @@ function AssistantCore({ embedded = false, onClose = null }) {
         token: token || undefined,
         body: {
           question: clean,
-          langue: 'wo',
+          langue: localStorage.getItem('pa_lang') === 'fr' ? 'fr' : 'wo',
           region: base.region,
           latitude: base.latitude,
           longitude: base.longitude

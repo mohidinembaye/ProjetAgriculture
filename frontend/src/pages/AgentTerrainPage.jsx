@@ -28,7 +28,7 @@ import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
 import { getSignalementPrimaryImage } from '../utils/media.js';
 
-const QUEUE_STATUS_PILLS = [
+const QUEUE_STATUS_OPTIONS = [
   { value: '', label: 'Tous' },
   { value: 'SIGNALE', label: 'À prendre' },
   { value: 'ASSIGNE', label: 'Assignés' },
@@ -106,6 +106,15 @@ export function AgentTerrainPage({ onRequireAuth }) {
   useEffect(() => {
     loadAll();
   }, [token, isAllowed]);
+
+  useEffect(() => {
+    if (!modal) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !submittingModal) setModal(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [modal, submittingModal]);
 
   const filteredSignalements = useMemo(() => {
     if (!statusFilter) return signalements;
@@ -420,7 +429,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
-              {QUEUE_STATUS_PILLS.map((pill) => (
+              {QUEUE_STATUS_OPTIONS.map((pill) => (
                 <option key={pill.value || 'ALL'} value={pill.value}>
                   {pill.label}
                 </option>

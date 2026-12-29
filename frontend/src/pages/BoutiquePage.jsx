@@ -35,7 +35,7 @@ import { WeatherLiveWidget } from '../components/WeatherLiveWidget.jsx';
 import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
 import { getProductFallbackImage, getProductPrimaryImage } from '../utils/media.js';
 
-const CATEGORY_CHIPS = [
+const CATEGORY_OPTIONS = [
   { value: '', label: 'Tous', icon: LayoutGrid },
   { value: 'FRUITS', label: 'Fruits', icon: Apple },
   { value: 'LEGUMES', label: 'Légumes', icon: Carrot },
@@ -43,7 +43,7 @@ const CATEGORY_CHIPS = [
   { value: 'TUBERCULES', label: 'Tubercules', icon: Sprout }
 ];
 
-const STATUS_PILLS = [
+const STATUS_OPTIONS = [
   { id: 'ALL', label: 'Tout', icon: PackageCheck },
   { id: 'IN_STOCK', label: 'En stock', icon: CheckCircle2 },
   { id: 'LIMITED', label: 'Stock bas', icon: Flame },
@@ -261,16 +261,6 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
                 <Sprout size={15} aria-hidden="true" />
                 <span>Mes récoltes</span>
               </button>
-            ) : user.role === 'AGENT_TERRAIN' ? (
-              <button type="button" className="btn btn-primary" onClick={() => onNavigate?.('agent')}>
-                <Truck size={15} aria-hidden="true" />
-                <span>Espace Agent</span>
-              </button>
-            ) : user.role === 'ADMIN' ? (
-              <button type="button" className="btn btn-primary" onClick={() => onNavigate?.('admin')}>
-                <ShieldCheck size={15} aria-hidden="true" />
-                <span>Administration</span>
-              </button>
             ) : null}
           </div>
         </header>
@@ -286,7 +276,7 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
             >
-              {CATEGORY_CHIPS.map((cat) => (
+              {CATEGORY_OPTIONS.map((cat) => (
                 <option key={cat.value || 'ALL'} value={cat.value}>
                   {cat.label}
                 </option>
@@ -304,7 +294,7 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
-              {STATUS_PILLS.map((pill) => (
+              {STATUS_OPTIONS.map((pill) => (
                 <option key={pill.id} value={pill.id}>
                   {pill.label}
                 </option>
