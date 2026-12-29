@@ -1,8 +1,23 @@
 import { Router } from 'express';
 import { requireRole } from '../middleware/rbacMiddleware.js';
 
-export function createSignalementRouter({ signalementService, authMiddleware }) {
+export function createSignalementRouter({ signalementService, authMiddleware, auditStore = null }) {
   const router = Router();
+
+  router.get(
+    '/audit/mes-collectes',
+    authMiddleware.requireAuth,
+    requireRole('AGENT_TERRAIN'),
+    async (req, res, next) => {
+      try {
+        const allAudits = auditStore ? await auditStore.list() : [];
+        const mine = allAudits.filter((a) => a.acteur_id === req.user.id);
+        return res.status(200).json({ audits: mine });
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
 
   router.post(
     '/',
@@ -57,7 +72,7 @@ export function createSignalementRouter({ signalementService, authMiddleware }) 
   router.patch(
     '/:id/assigner',
     authMiddleware.requireAuth,
-    requireRole('AGENT_TERRAIN', 'ADMIN'),
+    requireRole('AGENT_TERRAIN'),
     async (req, res, next) => {
       try {
         const signalement = await signalementService.assignerSignalement(req.params.id, req.user, {
@@ -73,7 +88,7 @@ export function createSignalementRouter({ signalementService, authMiddleware }) 
   router.patch(
     '/:id/collecter',
     authMiddleware.requireAuth,
-    requireRole('AGENT_TERRAIN', 'ADMIN'),
+    requireRole('AGENT_TERRAIN'),
     async (req, res, next) => {
       try {
         const result = await signalementService.collecterSignalement(req.params.id, req.body, req.user, {
@@ -89,7 +104,7 @@ export function createSignalementRouter({ signalementService, authMiddleware }) 
   router.patch(
     '/:id/rejeter',
     authMiddleware.requireAuth,
-    requireRole('AGENT_TERRAIN', 'ADMIN'),
+    requireRole('AGENT_TERRAIN'),
     async (req, res, next) => {
       try {
         const signalement = await signalementService.rejeterSignalement(req.params.id, req.body, req.user, {
@@ -105,7 +120,7 @@ export function createSignalementRouter({ signalementService, authMiddleware }) 
   router.patch(
     '/:id/publier',
     authMiddleware.requireAuth,
-    requireRole('AGENT_TERRAIN', 'ADMIN'),
+    requireRole('AGENT_TERRAIN'),
     async (req, res, next) => {
       try {
         const result = await signalementService.publierSignalement(req.params.id, req.body, req.user, {

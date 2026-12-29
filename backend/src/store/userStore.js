@@ -41,6 +41,16 @@ export function createUserStore(pool) {
         [role, id]
       );
       return rows[0] || null;
+    },
+
+    async updateProfile(id, { nom, region }) {
+      const { rows } = await pool.query(
+        `UPDATE users SET nom = $1, region = $2, updated_at = NOW()
+         WHERE id = $3
+         RETURNING id, email, nom, role, region, latitude, longitude, is_active, created_at, updated_at`,
+        [nom, region, id]
+      );
+      return rows[0] || null;
     }
   };
 }

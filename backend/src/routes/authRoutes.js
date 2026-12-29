@@ -30,5 +30,14 @@ export function createAuthRouter({ authService, authMiddleware }) {
     }
   });
 
+  router.patch('/me', authMiddleware.requireAuth, async (req, res, next) => {
+    try {
+      const user = await authService.updateProfile(req.user.id, req.body, { ipAddress: req.ip });
+      return res.status(200).json({ user });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   return router;
 }

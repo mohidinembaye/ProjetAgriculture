@@ -14,12 +14,21 @@ import {
   Sprout,
   Sun,
   Truck,
-  User
+  User,
+  UserCog
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { NotificationsBell } from './NotificationsPopover.jsx';
 import { RoleBadge } from './StatusBadge.jsx';
+
+export function getLandingPageForRole(role) {
+  if (role === 'ADMIN') return 'admin';
+  if (role === 'AGENT_TERRAIN') return 'agent';
+  if (role === 'AGRICULTEUR') return 'signalements';
+  return 'accueil';
+}
 
 function buildNavItems(user) {
   if (!user) {
@@ -47,16 +56,12 @@ function buildNavItems(user) {
   if (user.role === 'AGENT_TERRAIN') {
     return [
       { id: 'agent', label: 'Collectes', icon: Truck },
-      { id: 'alertes', label: 'Vigilance', icon: Bell },
-      { id: 'ia', label: 'Conseil IA', icon: Brain }
+      { id: 'alertes', label: 'Vigilance', icon: Bell }
     ];
   }
   if (user.role === 'ADMIN') {
     return [
-      { id: 'admin', label: 'Pilotage', icon: ShieldCheck },
-      { id: 'agent', label: 'Collectes', icon: Truck },
-      { id: 'alertes', label: 'Vigilance', icon: Bell },
-      { id: 'ia', label: 'Conseil IA', icon: Brain }
+      { id: 'admin', label: 'Pilotage', icon: ShieldCheck }
     ];
   }
   return [
@@ -65,14 +70,7 @@ function buildNavItems(user) {
   ];
 }
 
-function getLandingPageForRole(role) {
-  if (role === 'ADMIN') return 'admin';
-  if (role === 'AGENT_TERRAIN') return 'agent';
-  if (role === 'AGRICULTEUR') return 'signalements';
-  return 'accueil';
-}
-
-export function Navbar({ activePage, onNavigate }) {
+export function Navbar({ activePage, onNavigate, onOpenProfile }) {
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { itemCount, openCart } = useCart();
@@ -117,6 +115,8 @@ export function Navbar({ activePage, onNavigate }) {
           </nav>
 
           <div className="nav-actions">
+            <NotificationsBell />
+
             {isClient && (
               <button
                 type="button"
@@ -142,6 +142,15 @@ export function Navbar({ activePage, onNavigate }) {
 
             {user ? (
               <>
+                <button
+                  type="button"
+                  className="theme-toggle-btn"
+                  onClick={onOpenProfile}
+                  aria-label="Profil et réglages"
+                  title="Profil et réglages"
+                >
+                  <UserCog size={16} aria-hidden="true" />
+                </button>
                 <span className="user-pill" title={user.nom}>
                   <User size={13} color="var(--primary)" aria-hidden="true" />
                   <span className="user-pill-name">{user.nom}</span>
@@ -177,24 +186,26 @@ export function Navbar({ activePage, onNavigate }) {
         </div>
       </header>
 
-      <nav className="mobile-nav" aria-label="Navigation mobile">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activePage === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={isActive ? 'page' : undefined}
-              className={`nav-btn ${isActive ? 'active' : ''}`}
-              onClick={() => onNavigate(item.id)}
-            >
-              <Icon size={16} aria-hidden="true" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {navItems.length > 1 && (
+        <nav className="mobile-nav" aria-label="Navigation mobile">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activePage === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                className={`nav-btn ${isActive ? 'active' : ''}`}
+                onClick={() => onNavigate(item.id)}
+              >
+                <Icon size={16} aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
     </>
   );
 }

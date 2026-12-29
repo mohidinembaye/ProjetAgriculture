@@ -2,18 +2,13 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
-  Bell,
-  Bug,
   Check,
   CheckCircle2,
-  CloudLightning,
   Info,
   Lock,
-  Package,
   Radar,
   RefreshCw,
-  Sun,
-  TrendingUp
+  ShieldOff
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/apiClient.js';
@@ -53,56 +48,35 @@ const SEVERITY_META = {
   }
 };
 
-const TYPE_PILLS = [
-  { value: '', label: 'Tous', icon: Bell },
-  { value: 'SECHERESSE', label: 'Sécheresse', icon: Sun },
-  { value: 'MALADIE_ZONE', label: 'Maladie', icon: Bug },
-  { value: 'METEO_DANGEREUSE', label: 'Météo', icon: CloudLightning },
-  { value: 'PRIX_FAVORABLE', label: 'Prix', icon: TrendingUp },
-  { value: 'STOCK_BAS', label: 'Stock', icon: Package }
-];
-
-const SEVERITY_PILLS = [
-  { value: '', label: 'Toutes' },
-  { value: 'CRITIQUE', label: 'Critique' },
-  { value: 'HAUTE', label: 'Haute' },
-  { value: 'AVERTISSEMENT', label: 'Avertissement' },
-  { value: 'INFO', label: 'Info' }
-];
-
 export function AlertesPage({ onRequireAuth }) {
   const { user, token } = useAuth();
   const toast = useToast();
 
   const [alertes, setAlertes] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [onlyUnread, setOnlyUnread] = useState(false);
-  const [filterType, setFilterType] = useState('');
-  const [filterSeverity, setFilterSeverity] = useState('');
-
-  const [evalRegion, setEvalRegion] = useState('Louga');
+  const [evalRegion, setEvalRegion] = useState(user?.region || 'Louga');
   const [evalLat, setEvalLat] = useState('15.6144');
   const [evalLon, setEvalLon] = useState('-16.2287');
   const [evaluating, setEvaluating] = useState(false);
 
-  const canEvaluate = user?.role === 'AGENT_TERRAIN' || user?.role === 'ADMIN';
+  const isAllowed = user?.role === 'AGRICULTEUR' || user?.role === 'AGENT_TERRAIN';
+  const canEvaluate = user?.role === 'AGENT_TERRAIN';
 
   async function loadAlertes(showToast = false) {
-    if (!token) return;
+    if (!token || !isAllowed) return;
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (onlyUnread) params.set('non_lues', 'true');
-      if (filterType) params.set('type', filterType);
-      if (filterSeverity) params.set('severite', filterSeverity);
-      const qs = params.toString() ? `?${params.toString()}` : '';
-      const data = await apiRequest(`/api/alertes${qs}`, { token });
-      const sorted = [...(data.alertes || [])].sort((a, b) => {
+      const data = await apiRequest('/api/alertes', { token });
+      // Alertes de danger issues de sources externes uniquement (pas de filtre encombrant)
+      const dangerOnly = (data.alertes || []).filter(
+        (a) => a.type_alerte !== 'STOCK_BAS' && a.type_alerte !== 'PRIX_FAVORABLE'
+      );
+      dangerOnly.sort((a, b) => {
         const diff = (SEVERITY_ORDER[a.severite] ?? 9) - (SEVERITY_ORDER[b.severite] ?? 9);
         return diff !== 0 ? diff : String(b.created_at).localeCompare(String(a.created_at));
       });
-      setAlertes(sorted);
-      if (showToast) toast.info('Alertes actualisées.');
+      setAlertes(dangerOnly);
+      if (showToast) toast.info('Alertes de danger actualisées.');
     } catch (err) {
       toast.apiError(err);
     } finally {
@@ -111,8 +85,8 @@ export function AlertesPage({ onRequireAuth }) {
   }
 
   useEffect(() => {
-    if (user && token) loadAlertes();
-  }, [token, user?.id, onlyUnread, filterType, filterSeverity]);
+    if (user && token && isAllowed) loadAlertes();
+  }, [token, user?.id, isAllowed]);
 
   if (!user) {
     return (
@@ -122,7 +96,7 @@ export function AlertesPage({ onRequireAuth }) {
         </span>
         <h2 style={{ margin: '0 0 0.45rem' }}>Vigilance</h2>
         <p style={{ margin: '0 0 1.25rem', color: 'var(--on-surface-variant)' }}>
-          Connectez-vous pour consulter les alertes géolocalisées.
+          Connectez-vous en tant qu’agriculteur ou agent de terrain pour consulter les alertes de danger.
         </p>
         <button type="button" className="btn btn-primary" onClick={onRequireAuth}>
           Se connecter
@@ -131,13 +105,19 @@ export function AlertesPage({ onRequireAuth }) {
     );
   }
 
+  if (!isAllowed) {
+    return (
+      <div className="alert-banner alert-warning" role="alert" style={{ marginBottom: 0 }}>
+        <ShieldOff size={18} />
+        <span>Les alertes météo et sanitaires sont réservées aux agriculteurs et aux agents de terrain.</span>
+      </div>
+    );
+  }
+
   async function handleMarkRead(id) {
     try {
       const data = await apiRequest(`/api/alertes/${id}/lire`, { method: 'PATCH', token });
-      setAlertes((prev) => {
-        const updated = prev.map((a) => (a.id === id ? data.alerte : a));
-        return onlyUnread ? updated.filter((a) => !a.est_lue) : updated;
-      });
+      setAlertes((prev) => prev.map((a) => (a.id === id ? data.alerte : a)));
       toast.success('Marquée comme lue.', { duration: 2200 });
     } catch (err) {
       toast.apiError(err);
@@ -155,9 +135,9 @@ export function AlertesPage({ onRequireAuth }) {
       });
       const count = (data.alertes_generees || []).length;
       if (count > 0) {
-        toast.warning(`${count} alerte(s) détectée(s) sur ${evalRegion}.`);
+        toast.warning(`${count} alerte(s) de danger détectée(s) sur ${evalRegion}.`);
       } else {
-        toast.success(`Aucun risque critique sur ${evalRegion}.`);
+        toast.success(`Aucun danger critique détecté sur ${evalRegion}.`);
       }
       await loadAlertes();
     } catch (err) {
@@ -174,6 +154,9 @@ export function AlertesPage({ onRequireAuth }) {
       <header className="page-header" style={{ marginBottom: 0 }}>
         <div>
           <h1 className="page-title">Vigilance ({unreadCount} non lues)</h1>
+          <p style={{ margin: '0.2rem 0 0', fontSize: '0.86rem', color: 'var(--on-surface-variant)' }}>
+            Alertes de danger calculées automatiquement à partir des données météo et sanitaires externes.
+          </p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => loadAlertes(true)} disabled={loading}>
           <RefreshCw size={15} aria-hidden="true" />
@@ -192,8 +175,8 @@ export function AlertesPage({ onRequireAuth }) {
             setEvalLon(String(longitude));
             setEvalRegion(region);
           }}
-          height="340px"
-          title="Zones d’alerte (rayon 20 km)"
+          height="360px"
+          title="Carte des dangers détectés"
         />
 
         {canEvaluate && (
@@ -211,73 +194,20 @@ export function AlertesPage({ onRequireAuth }) {
             }}
           >
             <span className="mono" style={{ fontSize: '0.82rem', color: 'var(--on-surface-variant)' }}>
-              Zone cible : <strong style={{ color: 'var(--on-surface)' }}>{evalRegion}</strong> ({evalLat}, {evalLon})
+              Zone : <strong style={{ color: 'var(--on-surface)' }}>{evalRegion}</strong> ({evalLat}, {evalLon})
             </span>
             <button type="submit" className="btn btn-primary" disabled={evaluating}>
               <Radar size={15} />
-              <span>{evaluating ? 'Analyse...' : `Évaluer ${evalRegion}`}</span>
+              <span>{evaluating ? 'Analyse...' : `Analyser ${evalRegion}`}</span>
             </button>
           </form>
         )}
       </section>
 
-      <section className="card filter-select-grid" aria-label="Filtres des alertes">
-        <div className="form-field">
-          <label htmlFor="alerte-type-select">
-            <Bell size={14} aria-hidden="true" /> Type d’alerte
-          </label>
-          <select
-            id="alerte-type-select"
-            className="input"
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
-          >
-            {TYPE_PILLS.map((t) => (
-              <option key={t.value || 'ALL'} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="alerte-severity-select">
-            <AlertTriangle size={14} aria-hidden="true" /> Sévérité
-          </label>
-          <select
-            id="alerte-severity-select"
-            className="input"
-            value={filterSeverity}
-            onChange={(e) => setFilterSeverity(e.target.value)}
-          >
-            {SEVERITY_PILLS.map((s) => (
-              <option key={s.value || 'ALL'} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="alerte-status-select">
-            <CheckCircle2 size={14} aria-hidden="true" /> Statut
-          </label>
-          <select
-            id="alerte-status-select"
-            className="input"
-            value={onlyUnread ? 'UNREAD' : 'ALL'}
-            onChange={(e) => setOnlyUnread(e.target.value === 'UNREAD')}
-          >
-            <option value="ALL">Toutes les alertes</option>
-            <option value="UNREAD">Non lues uniquement</option>
-          </select>
-        </div>
-      </section>
-
       <section style={{ display: 'grid', gap: '0.8rem' }}>
         {alertes.length === 0 ? (
           <div className="card" style={{ textAlign: 'center', padding: '1.8rem' }}>
-            <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucune alerte active.</p>
+            <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucune alerte de danger active.</p>
           </div>
         ) : (
           alertes.map((alerte) => {
@@ -308,7 +238,7 @@ export function AlertesPage({ onRequireAuth }) {
                     <button
                       type="button"
                       className="btn btn-secondary"
-                      style={{ minHeight: '34px', padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}
+                      style={{ minHeight: '38px', padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}
                       onClick={() => handleMarkRead(alerte.id)}
                     >
                       <Check size={14} /> Marquer lue
@@ -316,7 +246,7 @@ export function AlertesPage({ onRequireAuth }) {
                   )}
                 </div>
 
-                <h3 style={{ margin: 0, fontSize: '1.02rem' }}>{alerte.titre}</h3>
+                <h3 style={{ margin: 0, fontSize: '1rem' }}>{alerte.titre || alerte.type_alerte}</h3>
                 <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--on-surface-variant)' }}>{alerte.message}</p>
               </article>
             );

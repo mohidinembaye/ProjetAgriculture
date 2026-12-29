@@ -24,6 +24,26 @@ export function createAdminRouter({ adminService, authMiddleware }) {
     }
   });
 
+  router.post('/users', async (req, res, next) => {
+    try {
+      const user = await adminService.createUser(req.body, req.user, {
+        ipAddress: req.ip
+      });
+      return res.status(201).json({ user });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/caisse', async (_req, res, next) => {
+    try {
+      const caisse = await adminService.getCaisse();
+      return res.status(200).json({ caisse });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.patch('/users/:id/role', async (req, res, next) => {
     try {
       const user = await adminService.updateUserRole(req.params.id, req.body?.role, req.user, {

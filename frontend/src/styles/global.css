@@ -4615,3 +4615,92 @@ a,
   border-top: 1px solid var(--outline-variant);
   padding-top: 0.75rem;
 }
+
+/* =========================================================
+   Modales centrées, Notifications popover & Carte plein écran
+   ========================================================= */
+.modal-backdrop-center {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  background: rgba(6, 12, 10, 0.62);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.notif-popover {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 64px);
+  right: 12px;
+  left: 12px;
+  max-width: 380px;
+  margin-left: auto;
+  z-index: 900;
+  background: var(--surface-container-lowest);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: min(460px, calc(100dvh - 100px));
+}
+
+.notif-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.notif-popover-body {
+  overflow-y: auto;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.notif-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.notif-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--on-surface-variant);
+}
+
+.notif-item {
+  padding: 0.58rem 0.72rem;
+  border-radius: var(--radius-default);
+  background: var(--surface-container-low);
+  border: 1px solid var(--outline-variant);
+}
+
+.agro-map-shell--expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 1120;
+  background: var(--surface-container-lowest);
+  padding: max(0.9rem, env(safe-area-inset-top)) max(0.9rem, env(safe-area-inset-right)) max(0.9rem, env(safe-area-inset-bottom)) max(0.9rem, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.agro-map-shell--expanded .agro-map-frame {
+  flex: 1;
+}

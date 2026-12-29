@@ -89,6 +89,15 @@ export function createMemoryStores() {
         u.updated_at = new Date().toISOString();
         const { password_hash: _ph, ...rest } = u;
         return { ...rest };
+      },
+      async updateProfile(id, { nom, region }) {
+        const u = users.get(id);
+        if (!u) return null;
+        u.nom = nom;
+        u.region = region;
+        u.updated_at = new Date().toISOString();
+        const { password_hash: _ph, ...rest } = u;
+        return { ...rest };
       }
     },
 

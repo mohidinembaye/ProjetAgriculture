@@ -224,6 +224,30 @@ export function createAuthService({ userStore, auditStore, config }) {
         throw new AppError(401, 'Utilisateur introuvable ou inactif', 'UNAUTHORIZED');
       }
       return toPublicUser(user);
+    },
+
+    async updateProfile(userId, input, { ipAddress = null } = {}) {
+      const existing = await userStore.findById(userId);
+      if (!existing || !existing.is_active) {
+        throw new AppError(401, 'Utilisateur introuvable ou inactif', 'UNAUTHORIZED');
+      }
+      const nom = input?.nom !== undefined ? String(input.nom).trim() : existing.nom;
+      const region = input?.region !== undefined ? String(input.region).trim() || null : existing.region;
+      if (!nom || nom.length < 2) {
+        throw new AppError(400, 'Le nom doit contenir au moins 2 caractères', 'VALIDATION_ERROR');
+      }
+      const updated = await userStore.updateProfile(userId, { nom, region });
+      await auditStore.record({
+        acteurId: userId,
+        acteurRole: existing.role,
+        action: 'PROFILE_UPDATED',
+        entiteType: 'USER',
+        entiteId: userId,
+        resultat: 'SUCCES',
+        ipAddress,
+        details: { nom, region }
+      });
+      return toPublicUser(updated);
     }
   };
 }

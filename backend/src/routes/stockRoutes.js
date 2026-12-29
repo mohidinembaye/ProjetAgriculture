@@ -33,7 +33,11 @@ export function createStockRouter({ stockService, authMiddleware }) {
     requireRole('AGENT_TERRAIN', 'ADMIN'),
     async (req, res, next) => {
       try {
-        const mouvements = await stockService.listMouvements(req.query?.produit_id || null);
+        const allMouvements = await stockService.listMouvements(req.query?.produit_id || null);
+        const mouvements =
+          req.user.role === 'AGENT_TERRAIN'
+            ? allMouvements.filter((m) => m.acteur_id === req.user.id)
+            : allMouvements;
         return res.status(200).json({ mouvements });
       } catch (err) {
         return next(err);

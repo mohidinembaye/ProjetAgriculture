@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { CloudSun, Compass, Globe, Map as MapIcon, MapPin, Package, ShieldAlert } from 'lucide-react';
+import { CloudSun, Compass, Globe, Map as MapIcon, MapPin, Maximize2, Minimize2, Package, ShieldAlert } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
 import {
   SENEGAL_CENTER,
@@ -73,7 +73,8 @@ export function SenegalAgroMap({
   const layersRef = useRef(null);
   const [zones, setZones] = useState(externalZones || SENEGAL_ZONES);
   const [liveSource, setLiveSource] = useState(false);
-  const [mapStyle, setMapStyle] = useState('street'); // 'street' | 'satellite'
+  const [mapStyle, setMapStyle] = useState('street');
+  const [expanded, setExpanded] = useState(false); // 'street' | 'satellite'
 
   useEffect(() => {
     if (Array.isArray(externalZones) && externalZones.length > 0) {
@@ -395,7 +396,10 @@ export function SenegalAgroMap({
   }, [selectable, selectedPosition]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+    <div
+      className={expanded ? 'agro-map-shell--expanded' : ''}
+      style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}
+    >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
           <Compass size={17} color="var(--primary)" aria-hidden="true" />
@@ -458,11 +462,31 @@ export function SenegalAgroMap({
             <CloudSun size={13} color="var(--primary)" aria-hidden="true" />
             <span>{liveSource ? 'Météo Live' : '6 Zones'}</span>
           </span>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ minHeight: '34px', padding: '0.25rem 0.65rem', fontSize: '0.74rem' }}
+            aria-label={expanded ? 'Réduire la carte' : 'Agrandir la carte'}
+            onClick={() => {
+              setExpanded((prev) => !prev);
+              setTimeout(() => {
+                if (mapRef.current) mapRef.current.invalidateSize();
+              }, 160);
+            }}
+          >
+            {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+            <span>{expanded ? 'Réduire' : 'Agrandir'}</span>
+          </button>
         </div>
       </div>
 
       <div className="agro-map-frame">
-        <div ref={containerRef} className="agro-map-canvas" style={{ height }} aria-label={title} />
+        <div
+          ref={containerRef}
+          className="agro-map-canvas"
+          style={{ height: expanded ? 'calc(100dvh - 140px)' : height, minHeight: '300px' }}
+          aria-label={title}
+        />
 
         <div className="map-floating-legend">
           <div className="map-legend-pill">

@@ -72,9 +72,19 @@ export function AuthProvider({ children }) {
     setUser(null);
   }
 
+  async function updateProfile({ nom, region }) {
+    const res = await apiRequest('/api/auth/me', {
+      method: 'PATCH',
+      token,
+      body: { nom, region }
+    });
+    setUser(res.user);
+    return res.user;
+  }
+
   return (
     <AuthContext.Provider
-      value={{ user, token, loading, enableDemoSeed, demoAccounts, demoPassword, login, register, logout }}
+      value={{ user, token, loading, enableDemoSeed, demoAccounts, demoPassword, login, register, logout, updateProfile }}
     >
       {children}
     </AuthContext.Provider>

@@ -61,12 +61,13 @@ export function AgentTerrainPage({ onRequireAuth }) {
   const { user, token } = useAuth();
   const toast = useToast();
 
-  const [tab, setTab] = useState('file');
+  const [tab, setTab] = useState('dashboard');
   const [statusFilter, setStatusFilter] = useState('');
   const [signalements, setSignalements] = useState([]);
   const [stockProduits, setStockProduits] = useState([]);
   const [alertesSeuil, setAlertesSeuil] = useState([]);
   const [mouvements, setMouvements] = useState([]);
+  const [mesAudits, setMesAudits] = useState([]);
 
   const [modal, setModal] = useState(null);
   const [modalStep, setModalStep] = useState(0);
@@ -80,21 +81,23 @@ export function AgentTerrainPage({ onRequireAuth }) {
     motif: ''
   });
 
-  const isAllowed = user && (user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN');
+  const isAllowed = user?.role === 'AGENT_TERRAIN';
 
   async function loadAll() {
     if (!token || !isAllowed) return;
     try {
-      const [sigData, stkData, alrData, mvtData] = await Promise.all([
+      const [sigData, stkData, alrData, mvtData, audData] = await Promise.all([
         apiRequest('/api/signalements', { token }),
         apiRequest('/api/stock', { token }),
         apiRequest('/api/stock/alertes-seuil', { token }),
-        apiRequest('/api/stock/mouvements', { token })
+        apiRequest('/api/stock/mouvements', { token }),
+        apiRequest('/api/signalements/audit/mes-collectes', { token }).catch(() => ({ audits: [] }))
       ]);
       setSignalements(sigData.signalements || []);
       setStockProduits(stkData.produits || []);
       setAlertesSeuil(alrData.produits || []);
       setMouvements(mvtData.mouvements || []);
+      setMesAudits(audData.audits || []);
     } catch (err) {
       toast.apiError(err);
     }
@@ -146,7 +149,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
     return (
       <div className="alert-banner alert-warning" role="alert" style={{ marginBottom: 0 }}>
         <ShieldOff size={18} />
-        <span>Accès réservé aux agents de terrain et administrateurs.</span>
+        <span>La gestion des collectes et de la mise en vente est réservée exclusivement aux agents de terrain.</span>
       </div>
     );
   }
@@ -251,6 +254,16 @@ export function AgentTerrainPage({ onRequireAuth }) {
           <button
             type="button"
             role="tab"
+            aria-selected={tab === 'dashboard'}
+            className={`tab-pill ${tab === 'dashboard' ? 'active' : ''}`}
+            onClick={() => setTab('dashboard')}
+          >
+            <FileLock2 size={15} />
+            <span>Tableau de bord</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={tab === 'file'}
             className={`tab-pill ${tab === 'file' ? 'active' : ''}`}
             onClick={() => setTab('file')}
@@ -268,6 +281,16 @@ export function AgentTerrainPage({ onRequireAuth }) {
             <Package size={15} />
             <span>Stock</span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'audit'}
+            className={`tab-pill ${tab === 'audit' ? 'active' : ''}`}
+            onClick={() => setTab('audit')}
+          >
+            <FileLock2 size={15} />
+            <span>Mon audit ({mesAudits.length})</span>
+          </button>
         </div>
       </header>
 
@@ -280,7 +303,114 @@ export function AgentTerrainPage({ onRequireAuth }) {
         </div>
       )}
 
-      {tab === 'file' ? (
+      {tab === 'dashboard' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+          <section className="kpi-grid" aria-label="Tableau de bord agent">
+            <div className="kpi-box">
+              <div className="kpi-label">À collecter</div>
+              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
+                {signalements.filter((s) => s.statut === 'SIGNALE').length}
+              </div>
+            </div>
+            <div className="kpi-box">
+              <div className="kpi-label">En cours (assignées)</div>
+              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
+                {signalements.filter((s) => s.statut === 'ASSIGNE').length}
+              </div>
+            </div>
+            <div className="kpi-box">
+              <div className="kpi-label">Collectées en stock</div>
+              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
+                {signalements.filter((s) => s.statut === 'COLLECTE_STOCKEE').length}
+              </div>
+            </div>
+            <div className="kpi-box">
+              <div className="kpi-label">Publiées</div>
+              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem', color: 'var(--primary)' }}>
+                {signalements.filter((s) => s.statut === 'EN_VENTE').length}
+              </div>
+            </div>
+            <div className="kpi-box">
+              <div className="kpi-label">Mes actions d’audit</div>
+              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
+                {mesAudits.length}
+              </div>
+            </div>
+          </section>
+
+          <section className="card">
+            <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.1rem' }}>Niveaux de stock</h2>
+            {stockChartData.length === 0 ? (
+              <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucun stock enregistré.</p>
+            ) : (
+              <div style={{ width: '100%', height: 240 }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={stockChartData} margin={{ top: 10, right: 16, left: -12, bottom: 12 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--outline-variant)" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <Tooltip content={<StockTooltip />} />
+                    <ReferenceLine y={avgThreshold} stroke="#B45309" strokeDasharray="5 4" strokeWidth={1.5} />
+                    <Bar dataKey="stock_disponible" name="Stock" radius={[7, 7, 0, 0]} maxBarSize={46}>
+                      {stockChartData.map((entry, idx) => (
+                        <Cell key={idx} fill={entry.stock_disponible <= 0 ? '#B91C1C' : entry.alerte ? '#B45309' : '#0F6B46'} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </section>
+        </div>
+      ) : tab === 'audit' ? (
+        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.12rem' }}>Audit de mes collectes</h2>
+            <span className="badge mono"><FileLock2 size={13} /> Mes actions uniquement</span>
+          </div>
+          {mesAudits.length === 0 ? (
+            <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucune action enregistrée pour votre compte.</p>
+          ) : (
+            <>
+              <div className="agent-mobile-cards">
+                {mesAudits.map((a) => (
+                  <article key={a.id} className="agent-queue-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                      <strong className="mono" style={{ fontSize: '0.82rem' }}>{a.action}</strong>
+                      <span className="badge mono">{a.resultat}</span>
+                    </div>
+                    <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)' }}>
+                      {a.entite_type} • {new Date(a.created_at).toLocaleString('fr-FR')}
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <div className="data-table-wrap agent-desktop-table">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Action</th>
+                      <th>Entité</th>
+                      <th>Résultat</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {mesAudits.map((a) => (
+                      <tr key={a.id}>
+                        <td className="mono">{new Date(a.created_at).toLocaleString('fr-FR')}</td>
+                        <td className="mono" style={{ fontWeight: 700 }}>{a.action}</td>
+                        <td className="mono">{a.entite_type}</td>
+                        <td><span className="badge mono">{a.resultat}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
+      ) : tab === 'file' ? (
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div className="form-field" style={{ maxWidth: '300px' }}>
             <label htmlFor="agent-status-select">Filtrer par statut</label>

@@ -104,7 +104,9 @@ export function createApp({
   const adminService = createAdminService({
     userStore: stores.userStore,
     auditStore: stores.auditStore,
-    configStore: stores.configStore
+    configStore: stores.configStore,
+    commandeStore: stores.commandeStore,
+    produitStore: stores.produitStore
   });
 
   const iaService = createIaService({
@@ -132,7 +134,7 @@ export function createApp({
   app.use('/api/health', createHealthRouter({ dbHealthCheck, minioAdapter }));
   app.use('/api/auth', createAuthRouter({ authService, authMiddleware }));
   app.use('/api/images', createImageRouter({ imageService, authMiddleware }));
-  app.use('/api/signalements', createSignalementRouter({ signalementService, authMiddleware }));
+  app.use('/api/signalements', createSignalementRouter({ signalementService, authMiddleware, auditStore: stores.auditStore }));
   app.use('/api/boutique', createBoutiqueRouter({ boutiqueService }));
   app.use('/api/stock', createStockRouter({ stockService, authMiddleware }));
   app.use('/api/commandes', createCommandeRouter({ commandeService, authMiddleware }));

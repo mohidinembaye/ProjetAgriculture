@@ -4,11 +4,12 @@ import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import { ToastProvider } from './components/ToastProvider.jsx';
-import { Navbar } from './components/Navbar.jsx';
+import { Navbar, getLandingPageForRole } from './components/Navbar.jsx';
 import { AmbientMotionLayer } from './components/AmbientMotionLayer.jsx';
 import { LiveAgroTicker } from './components/LiveAgroTicker.jsx';
 import { LiquidWaveDivider } from './components/LiquidWaveDivider.jsx';
 import { CartDrawerModal } from './components/CartDrawerModal.jsx';
+import { ProfileSettingsModal } from './components/ProfileSettingsModal.jsx';
 import { WolofVoiceAssistant } from './components/WolofVoiceAssistant.jsx';
 import { LoginRegisterPage } from './pages/LoginRegisterPage.jsx';
 import { SignalementsPage } from './pages/SignalementsPage.jsx';
@@ -23,20 +24,13 @@ const ROLE_ALLOWED_PAGES = {
   VISITEUR: ['accueil', 'catalogue', 'auth'],
   CLIENT: ['accueil', 'catalogue', 'commandes'],
   AGRICULTEUR: ['accueil', 'signalements', 'catalogue', 'alertes', 'ia'],
-  AGENT_TERRAIN: ['agent', 'alertes', 'ia'],
-  ADMIN: ['admin', 'agent', 'alertes', 'ia']
+  AGENT_TERRAIN: ['agent', 'alertes'],
+  ADMIN: ['admin']
 };
 
-function getLandingPageForRole(role) {
-  if (role === 'ADMIN') return 'admin';
-  if (role === 'AGENT_TERRAIN') return 'agent';
-  if (role === 'AGRICULTEUR') return 'signalements';
-  return 'accueil';
-}
-
 function resolveAllowedPage(role, requestedPage) {
-  const effectiveRole = role && ROLE_ALLOWED_PAGES[role] ? role : 'VISITEUR';
-  const allowed = ROLE_ALLOWED_PAGES[effectiveRole];
+  const effectiveRole = role || 'VISITEUR';
+  const allowed = ROLE_ALLOWED_PAGES[effectiveRole] || ROLE_ALLOWED_PAGES.VISITEUR;
   if (allowed.includes(requestedPage)) return requestedPage;
   return getLandingPageForRole(role);
 }
@@ -45,21 +39,18 @@ function AppShell() {
   const { user, loading } = useAuth();
   const [page, setPage] = useState('accueil');
   const [catalogRefreshKey, setCatalogRefreshKey] = useState(0);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const isClient = user?.role === 'CLIENT';
+  const isFarmer = user?.role === 'AGRICULTEUR';
   const isStaff = user?.role === 'ADMIN' || user?.role === 'AGENT_TERRAIN';
-  const showFloatingAssistant = Boolean(
-    user && ['AGRICULTEUR', 'AGENT_TERRAIN', 'ADMIN'].includes(user.role)
-  );
 
-  // Applique la matrice RBAC et bloque /auth pour les utilisateurs connectés
   useEffect(() => {
-    if (loading) return;
-    const allowedPage = resolveAllowedPage(user?.role, page);
-    if (allowedPage !== page) {
-      setPage(allowedPage);
+    const resolved = resolveAllowedPage(user?.role, page);
+    if (resolved !== page) {
+      setPage(resolved);
     }
-  }, [user?.id, user?.role, page, loading]);
+  }, [user?.id, user?.role, page]);
 
   if (loading) {
     return (
@@ -72,22 +63,21 @@ function AppShell() {
   }
 
   const activePage = resolveAllowedPage(user?.role, page);
+  const canUseIaFloating = isFarmer && activePage !== 'auth';
 
   const isFullBleed =
     activePage === 'accueil' ||
     activePage === 'catalogue' ||
-    (activePage === 'auth' && !user) ||
-    (activePage !== 'signalements' &&
-      activePage !== 'commandes' &&
-      activePage !== 'ia' &&
-      activePage !== 'alertes' &&
-      activePage !== 'agent' &&
-      activePage !== 'admin');
+    (activePage === 'auth' && !user);
 
   return (
-    <div className={`app-shell${isStaff ? ' app-shell--cockpit' : ''}`}>
+    <div className={`app-shell ${isStaff ? 'app-shell--cockpit' : ''}`}>
       <AmbientMotionLayer />
-      <Navbar activePage={activePage} onNavigate={setPage} />
+      <Navbar
+        activePage={activePage}
+        onNavigate={setPage}
+        onOpenProfile={() => setProfileOpen(true)}
+      />
       {!isStaff && !(activePage === 'auth' && !user) && <LiveAgroTicker />}
       <main className="main-shell">
         <div
@@ -125,6 +115,7 @@ function AppShell() {
 
       {isClient && (
         <CartDrawerModal
+          onRequireAuth={() => setPage('auth')}
           onOrderSuccess={() => {
             setCatalogRefreshKey((k) => k + 1);
             setPage('commandes');
@@ -132,14 +123,14 @@ function AppShell() {
         />
       )}
 
-      {showFloatingAssistant && activePage !== 'auth' && (
-        <WolofVoiceAssistant mode="floating" />
-      )}
+      <ProfileSettingsModal open={profileOpen} onClose={() => setProfileOpen(false)} />
+
+      {canUseIaFloating && <WolofVoiceAssistant mode="floating" />}
 
       {!isStaff && <LiquidWaveDivider variant="footer" />}
 
-      <footer className="app-footer app-footer--animated">
-        <div className="footer-sheen" aria-hidden="true" />
+      <footer className={`app-footer ${isStaff ? '' : 'app-footer--animated'}`}>
+        {!isStaff && <div className="footer-sheen" aria-hidden="true" />}
         <div className="app-footer-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
             <span className="pulse-dot" style={{ background: '#10B981' }} aria-hidden="true" />
@@ -147,7 +138,9 @@ function AppShell() {
             <strong style={{ color: 'var(--on-surface)' }}>ProjetAgricole Sénégal</strong>
           </div>
           <div className="mono" style={{ fontSize: '0.76rem' }}>
-            Niayes • Casamance • Vallée du Fleuve • Bassin Arachidier
+            {isStaff
+              ? 'Espace opérationnel sécurisé • Journal d’audit actif'
+              : 'Niayes • Casamance • Vallée du Fleuve • Bassin Arachidier'}
           </div>
         </div>
       </footer>

@@ -69,6 +69,7 @@ export function SignalementsPage({ onRequireAuth }) {
   const [uploading, setUploading] = useState(false);
   const [editingSig, setEditingSig] = useState(null);
   const [editSaving, setEditSaving] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
 
@@ -229,26 +230,142 @@ export function SignalementsPage({ onRequireAuth }) {
   const estimatedRevenue = Math.max(0, Number(quantite || 0) * Number(prixSouhaite || 0));
 
   return (
-    <section aria-labelledby="sig-heading" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <section aria-labelledby="sig-heading" style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
       <header className="page-header" style={{ marginBottom: 0 }}>
-        <h1 id="sig-heading" className="page-title">Mes récoltes</h1>
+        <div>
+          <h1 id="sig-heading" className="page-title">Mes récoltes ({signalements.length})</h1>
+          <p style={{ margin: '0.2rem 0 0', fontSize: '0.86rem', color: 'var(--on-surface-variant)' }}>
+            Déclarez vos lots, modifiez-les avant collecte et suivez leur état unique.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            setStep(0);
+            setCreateOpen(true);
+          }}
+        >
+          <Sprout size={16} aria-hidden="true" />
+          <span>Signaler une récolte</span>
+        </button>
       </header>
 
-      <div className="bento-grid">
-        <div className="card bento-7">
-          <h2 style={{ marginTop: 0, marginBottom: '1rem', fontSize: '1.2rem' }}>Déclarer une récolte</h2>
-
-          <MultiStepWizard
-            steps={WIZARD_STEPS}
-            currentStep={step}
-            onStepChange={(idx) => setStep(idx)}
-            onNext={handleNextStep}
-            onPrev={() => setStep((s) => Math.max(0, s - 1))}
-            onSubmit={handleSubmit}
-            submitting={submitting || uploading}
-            submitLabel="Soumettre"
-            disableSubmit={uploading}
+      <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="form-field" style={{ maxWidth: '280px' }}>
+          <label htmlFor="sig-status-select">Filtrer par état</label>
+          <select
+            id="sig-status-select"
+            className="input"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
           >
+            {STATUS_FILTER_PILLS.map((p) => (
+              <option key={p.value || 'ALL'} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {loadingList ? (
+          <p style={{ color: 'var(--on-surface-variant)' }}>Chargement...</p>
+        ) : filteredSignalements.length === 0 ? (
+          <p style={{ color: 'var(--on-surface-variant)', margin: 0 }}>Aucune récolte déclarée pour cet état.</p>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(290px, 100%), 1fr))', gap: '0.9rem' }}>
+            {filteredSignalements.map((sig) => {
+              const canEdit = sig.statut === 'SIGNALE' || sig.statut === 'ASSIGNE';
+              return (
+                <article key={sig.id} className="bento-card" style={{ padding: '0.95rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                  <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+                    <SmartImage
+                      src={getSignalementPrimaryImage(sig)}
+                      fallbackSrc="/images/signalement_parcel_photo.jpg"
+                      token={token}
+                      alt={sig.titre}
+                      style={{ width: 64, height: 64, borderRadius: '10px', flexShrink: 0 }}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <strong style={{ fontSize: '0.96rem', display: 'block' }}>{sig.titre}</strong>
+                      <div className="mono" style={{ fontSize: '0.78rem', color: 'var(--on-surface-variant)', marginTop: '0.2rem' }}>
+                        {sig.quantite_estimee} {sig.unite || 'kg'} • {sig.prix_souhaite} FCFA • {sig.region}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Un seul état affiché à la fois */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <StatusBadge status={sig.statut} />
+                    {canEdit && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ minHeight: '38px', padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}
+                        onClick={() =>
+                          setEditingSig({
+                            id: sig.id,
+                            titre: sig.titre || '',
+                            categorie: sig.categorie || 'FRUITS',
+                            region: sig.region || 'Thiès',
+                            quantite_estimee: String(sig.quantite_estimee ?? ''),
+                            prix_souhaite: String(sig.prix_souhaite ?? '')
+                          })
+                        }
+                      >
+                        <Pencil size={13} aria-hidden="true" />
+                        <span>Modifier</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {sig.statut === 'REJETE' && sig.motif_rejet && (
+                    <div className="alert-banner alert-error" style={{ margin: 0, padding: '0.55rem 0.75rem', fontSize: '0.8rem' }}>
+                      <span>{sig.motif_rejet}</span>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Pop-up de déclaration d'une récolte */}
+      {createOpen && (
+        <div
+          className="modal-backdrop-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Signaler une récolte"
+          onClick={() => setCreateOpen(false)}
+        >
+          <div
+            className="card surface-enter"
+            style={{ width: '100%', maxWidth: '640px', maxHeight: 'calc(100dvh - 2rem)', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
+              <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Signaler une récolte</h2>
+              <button type="button" className="theme-toggle-btn" aria-label="Fermer" onClick={() => setCreateOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <MultiStepWizard
+              steps={WIZARD_STEPS}
+              currentStep={step}
+              onStepChange={(idx) => setStep(idx)}
+              onNext={handleNextStep}
+              onPrev={() => setStep((s) => Math.max(0, s - 1))}
+              onSubmit={async (e) => {
+                await handleSubmit(e);
+                setCreateOpen(false);
+              }}
+              submitting={submitting || uploading}
+              submitLabel="Soumettre"
+              disableSubmit={uploading}
+            >
             {step === 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 <div className="field" style={{ marginBottom: 0 }}>
@@ -404,101 +521,10 @@ export function SignalementsPage({ onRequireAuth }) {
                 </div>
               </div>
             )}
-          </MultiStepWizard>
-        </div>
-
-        <div className="card bento-5" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.2rem' }}>Mes récoltes ({signalements.length})</h2>
-
-          <div className="form-field">
-            <label htmlFor="sig-status-select">Filtrer par statut</label>
-            <select
-              id="sig-status-select"
-              className="input"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              {STATUS_FILTER_PILLS.map((p) => (
-                <option key={p.value || 'ALL'} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+            </MultiStepWizard>
           </div>
-
-          {loadingList ? (
-            <p style={{ color: 'var(--on-surface-variant)' }}>Chargement...</p>
-          ) : filteredSignalements.length === 0 ? (
-            <p style={{ color: 'var(--on-surface-variant)', margin: 0 }}>Aucune récolte déclarée.</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              {filteredSignalements.map((sig) => {
-                const stepIdx = STEPS.indexOf(sig.statut);
-                const canEdit = sig.statut === 'SIGNALE' || sig.statut === 'ASSIGNE';
-                return (
-                  <article key={sig.id} className="bento-card" style={{ padding: '0.9rem' }}>
-                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                      <SmartImage
-                        src={getSignalementPrimaryImage(sig)}
-                        fallbackSrc="/images/signalement_parcel_photo.jpg"
-                        token={token}
-                        alt={sig.titre}
-                        style={{ width: 64, height: 64, borderRadius: '10px', flexShrink: 0 }}
-                      />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                          <strong style={{ fontSize: '0.96rem' }}>{sig.titre}</strong>
-                          <StatusBadge status={sig.statut} />
-                        </div>
-                        <div className="mono" style={{ fontSize: '0.78rem', color: 'var(--on-surface-variant)', marginTop: '0.25rem' }}>
-                          {sig.quantite_estimee} {sig.unite || 'kg'} • {sig.prix_souhaite} FCFA • {sig.region}
-                        </div>
-                      </div>
-                    </div>
-
-                    {canEdit && (
-                      <div style={{ marginTop: '0.6rem', display: 'flex', justifyContent: 'flex-end' }}>
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          style={{ minHeight: '38px', padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}
-                          onClick={() =>
-                            setEditingSig({
-                              id: sig.id,
-                              titre: sig.titre || '',
-                              categorie: sig.categorie || 'FRUITS',
-                              region: sig.region || 'Thiès',
-                              quantite_estimee: String(sig.quantite_estimee ?? ''),
-                              prix_souhaite: String(sig.prix_souhaite ?? '')
-                            })
-                          }
-                        >
-                          <Pencil size={13} aria-hidden="true" />
-                          <span>Modifier</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {sig.statut === 'REJETE' ? (
-                      <div className="alert-banner alert-error" style={{ marginTop: '0.65rem', marginBottom: 0, padding: '0.55rem 0.75rem', fontSize: '0.82rem' }}>
-                        <span>{sig.motif_rejet || 'Rejeté'}</span>
-                      </div>
-                    ) : (
-                      <div className="stepper">
-                        {STEPS.map((st, idx) => (
-                          <div key={st} className={`step ${stepIdx >= idx ? 'done' : ''}`}>
-                            {st.replace('_', ' ')}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          )}
         </div>
-      </div>
+      )}
 
       {editingSig && (
         <div
