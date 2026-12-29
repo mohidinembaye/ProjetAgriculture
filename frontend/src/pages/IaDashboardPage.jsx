@@ -501,7 +501,7 @@ export function IaDashboardPage({ onRequireAuth }) {
               <div style={{ width: '100%', height: 225 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={yieldBarData} margin={{ top: 10, right: 16, left: -12, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8E5" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--outline-variant)" vertical={false} />
                     <XAxis dataKey="name" tick={{ fill: 'var(--on-surface-variant)', fontSize: 12 }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} unit=" t" />
                     <Tooltip content={<ChartGlassTooltip suffix=" t" />} />
@@ -642,12 +642,12 @@ export function IaDashboardPage({ onRequireAuth }) {
                         <stop offset="95%" stopColor="#10B981" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8E5" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--outline-variant)" vertical={false} />
                     <XAxis dataKey="jour" tick={{ fill: 'var(--on-surface-variant)', fontSize: 12 }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
                     <Tooltip content={<ChartGlassTooltip suffix=" FCFA" />} />
                     {Number(seuilFavorable) > 0 && (
-                      <ReferenceLine y={Number(seuilFavorable)} stroke="#0E1714" strokeDasharray="5 4" strokeWidth={1.5} />
+                      <ReferenceLine y={Number(seuilFavorable)} stroke="var(--on-surface)" strokeDasharray="5 4" strokeWidth={1.5} />
                     )}
                     <Area
                       type="monotone"
@@ -779,7 +779,7 @@ export function IaDashboardPage({ onRequireAuth }) {
               <div style={{ width: '100%', height: 245 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={irrigationChartData} margin={{ top: 10, right: 14, left: -12, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8E5" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--outline-variant)" vertical={false} />
                     <XAxis dataKey="jour" tick={{ fill: 'var(--on-surface-variant)', fontSize: 12 }} axisLine={false} tickLine={false} />
                     <YAxis yAxisId="mm" tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} unit="mm" />
                     <YAxis yAxisId="temp" orientation="right" tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} unit="°C" />
@@ -787,7 +787,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                     <Legend />
                     <Bar yAxisId="mm" dataKey="pluie_mm" name="Pluie (mm)" fill="#CBD5E1" radius={[5, 5, 0, 0]} barSize={14} isAnimationActive={true} />
                     <Bar yAxisId="mm" dataKey="irrigation_mm" name="Irrigation (mm)" fill="#10B981" radius={[5, 5, 0, 0]} barSize={14} isAnimationActive={true} />
-                    <Line yAxisId="temp" type="monotone" dataKey="temp_max_c" name="T° Max (°C)" stroke="#0E1714" strokeWidth={2.5} dot={{ r: 3.5 }} isAnimationActive={true} />
+                    <Line yAxisId="temp" type="monotone" dataKey="temp_max_c" name="T° Max (°C)" stroke="var(--on-surface)" strokeWidth={2.5} dot={{ r: 3.5 }} isAnimationActive={true} />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
@@ -904,7 +904,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  <div style={{ width: 170, height: 170 }}>
+                  <div style={{ position: 'relative', width: 170, height: 170 }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <RadialBarChart
                         innerRadius="72%"
@@ -914,14 +914,27 @@ export function IaDashboardPage({ onRequireAuth }) {
                         endAngle={-30}
                       >
                         <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-                        <RadialBar dataKey="value" cornerRadius={10} background={{ fill: '#E5ECE9' }} isAnimationActive={true} />
+                        <RadialBar dataKey="value" cornerRadius={10} background={{ fill: 'var(--surface-container-high)' }} isAnimationActive={true} />
                       </RadialBarChart>
                     </ResponsiveContainer>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        pointerEvents: 'none',
+                        paddingTop: '0.4rem'
+                      }}
+                    >
+                      <div className="mono" style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--on-surface)', lineHeight: 1.1 }}>
+                        {Math.round(latestDiagnostic.score_confiance * 100)}%
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--on-surface-variant)', marginTop: '0.15rem' }}>Confiance</div>
+                    </div>
                   </div>
-                  <div className="mono" style={{ marginTop: '-2.3rem', fontSize: '1.35rem', fontWeight: 700 }}>
-                    {Math.round(latestDiagnostic.score_confiance * 100)}%
-                  </div>
-                  <div style={{ fontSize: '0.74rem', color: 'var(--on-surface-variant)' }}>Confiance</div>
                 </div>
               </div>
             </section>

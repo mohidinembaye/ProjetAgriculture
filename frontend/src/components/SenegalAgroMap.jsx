@@ -233,33 +233,31 @@ export function SenegalAgroMap({
       });
 
       const popupHtml = `
-        <div style="font-family:var(--font-sans);min-width:230px;">
-          <div style="background:#0E1714;color:#FFFFFF;padding:11px 13px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div class="agro-popup">
+          <div class="agro-popup-header">
             <div>
               <strong style="font-size:14px;">${escapeHtml(zone.region)}</strong>
-              <div style="font-size:11px;color:#E2F2EA;">${escapeHtml(zone.condition_fr)}</div>
+              <div class="agro-popup-header-sub">${escapeHtml(zone.condition_fr)}</div>
             </div>
-            <span style="font-family:var(--font-mono);font-size:16px;font-weight:700;color:#10B981;">${escapeHtml(
-              zone.temp_actuelle_c
-            )}°C</span>
+            <span class="agro-popup-temp">${escapeHtml(zone.temp_actuelle_c)}°C</span>
           </div>
-          <div style="padding:11px 13px;background:#FFFFFF;color:#0E1714;display:grid;gap:8px;">
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;">
-              <div style="background:#F6F8F7;border-radius:8px;padding:6px 4px;">
-                <div style="font-size:10px;color:#596A63;font-weight:700;">PLUIE 7J</div>
-                <div style="font-family:var(--font-mono);font-weight:700;font-size:12px;">${escapeHtml(zone.pluie_7j_mm)} mm</div>
+          <div class="agro-popup-body">
+            <div class="agro-popup-metrics">
+              <div class="agro-popup-metric">
+                <div class="agro-popup-metric-label">PLUIE 7J</div>
+                <div class="agro-popup-metric-value">${escapeHtml(zone.pluie_7j_mm)} mm</div>
               </div>
-              <div style="background:#F6F8F7;border-radius:8px;padding:6px 4px;">
-                <div style="font-size:10px;color:#596A63;font-weight:700;">HUMIDITÉ</div>
-                <div style="font-family:var(--font-mono);font-weight:700;font-size:12px;">${escapeHtml(zone.humidite_pct)}%</div>
+              <div class="agro-popup-metric">
+                <div class="agro-popup-metric-label">HUMIDITÉ</div>
+                <div class="agro-popup-metric-value">${escapeHtml(zone.humidite_pct)}%</div>
               </div>
-              <div style="background:#F6F8F7;border-radius:8px;padding:6px 4px;">
-                <div style="font-size:10px;color:#596A63;font-weight:700;">VENT</div>
-                <div style="font-family:var(--font-mono);font-weight:700;font-size:12px;">${escapeHtml(zone.vent_kmh)} km/h</div>
+              <div class="agro-popup-metric">
+                <div class="agro-popup-metric-label">VENT</div>
+                <div class="agro-popup-metric-value">${escapeHtml(zone.vent_kmh)} km/h</div>
               </div>
             </div>
-            <div style="font-size:11.5px;color:#0F6B46;font-weight:600;">Wolof : ${escapeHtml(zone.condition_wolof)}</div>
-            <div style="font-size:11.5px;color:#596A63;border-top:1px solid #E2E8E5;padding-top:6px;">${escapeHtml(zone.conseil_agricole)}</div>
+            <div class="agro-popup-wolof">Wolof : ${escapeHtml(zone.condition_wolof)}</div>
+            <div class="agro-popup-advice">${escapeHtml(zone.conseil_agricole)}</div>
           </div>
         </div>
       `;
@@ -323,10 +321,10 @@ export function SenegalAgroMap({
 
       L.marker([lat, lon], { icon: pinIcon })
         .bindPopup(
-          `<div style="padding:10px 12px;font-family:var(--font-sans);background:#FFFFFF;color:#0E1714;">
-            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#0F6B46;">${regionText}</div>
-            <div style="font-weight:700;font-size:13.5px;margin-top:2px;">${titleText}</div>
-            <div style="font-family:var(--font-mono);font-size:11.5px;color:#596A63;margin-top:3px;">${metaLine}</div>
+          `<div class="agro-popup-compact">
+            <div class="agro-popup-region">${regionText}</div>
+            <div class="agro-popup-title">${titleText}</div>
+            <div class="agro-popup-meta">${metaLine}</div>
           </div>`
         )
         .addTo(group);
@@ -359,14 +357,14 @@ export function SenegalAgroMap({
         dashArray: style.dashArray
       })
         .bindPopup(
-          `<div style="font-family:var(--font-sans);min-width:220px;">
-            <div style="background:${style.color};color:#FFFFFF;padding:8px 12px;font-weight:700;font-size:12px;">
+          `<div class="agro-popup">
+            <div class="agro-popup-alert-header" style="background:${style.color};">
               ${escapeHtml(alerte.type_alerte)} • ${escapeHtml(alerte.severite || 'ALERTE')}
             </div>
-            <div style="padding:10px 12px;background:#FFFFFF;color:#0E1714;">
-              <div style="font-weight:700;font-size:13px;">${escapeHtml(alerte.titre)}</div>
-              <div style="font-size:12px;color:#596A63;margin-top:4px;">${escapeHtml(alerte.message)}</div>
-              <div style="font-family:var(--font-mono);font-size:11px;color:#0F6B46;margin-top:5px;">
+            <div class="agro-popup-compact">
+              <div class="agro-popup-title">${escapeHtml(alerte.titre)}</div>
+              <div class="agro-popup-desc">${escapeHtml(alerte.message)}</div>
+              <div class="agro-popup-wolof agro-popup-mono">
                 Rayon ${Math.round(radiusMeters / 1000)} km • ${escapeHtml(alerte.region || base.region)}
               </div>
             </div>

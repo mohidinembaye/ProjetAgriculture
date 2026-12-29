@@ -810,8 +810,7 @@ function AssistantCore({ embedded = false, onClose = null }) {
               <button
                 key={r}
                 type="button"
-                className={`filter-chip mono ${speechRate === r ? 'active' : ''}`}
-                style={{ minHeight: '24px', padding: '0.1rem 0.48rem', fontSize: '0.69rem' }}
+                className={`filter-chip mono sunu-setting-chip ${speechRate === r ? 'active' : ''}`}
                 onClick={() => {
                   setSpeechRate(r);
                   if (ttsAudioRef.current) ttsAudioRef.current.playbackRate = r;
@@ -823,8 +822,7 @@ function AssistantCore({ embedded = false, onClose = null }) {
           </div>
           <button
             type="button"
-            className={`filter-chip ${autoSpeak ? 'active' : ''}`}
-            style={{ minHeight: '24px', padding: '0.1rem 0.58rem', fontSize: '0.69rem' }}
+            className={`filter-chip sunu-setting-chip ${autoSpeak ? 'active' : ''}`}
             onClick={() => setAutoSpeak((v) => !v)}
           >
             {autoSpeak ? 'Auto-lecture ON' : 'Auto-lecture OFF'}
@@ -1060,20 +1058,11 @@ function AssistantCore({ embedded = false, onClose = null }) {
 
           <input
             type="text"
+            className="sunu-composer-input"
             aria-label="Votre question en Wolof ou en Français"
             placeholder={recording ? `Parlez maintenant (${recordedSeconds}s)...` : 'Laaj ci Wolof walla Français...'}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            style={{
-              flex: 1,
-              border: 'none',
-              background: 'transparent',
-              padding: '0.42rem 0.3rem',
-              fontSize: '0.85rem',
-              outline: 'none',
-              boxShadow: 'none',
-              minHeight: '36px'
-            }}
           />
 
           <button

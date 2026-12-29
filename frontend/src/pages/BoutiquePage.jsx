@@ -240,8 +240,8 @@ export function BoutiquePage({ onRequireAuth }) {
             </div>
           </div>
 
-          <div className="bento-5" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
-            <div className="glass-card-dark hero-float-card hero-float-card--1" style={{ gridColumn: 'span 2', padding: '1.15rem' }}>
+          <div className="bento-5 hero-kpi-grid">
+            <div className="glass-card-dark hero-float-card hero-float-card--1 hero-kpi-span-2" style={{ padding: '1.15rem' }}>
               <div style={{ fontSize: '0.72rem', color: 'rgba(246,248,247,0.82)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 Stock certifié disponible
               </div>
@@ -468,7 +468,7 @@ export function BoutiquePage({ onRequireAuth }) {
                           <button
                             type="button"
                             className="btn btn-primary"
-                            style={{ minHeight: '36px', padding: '0.35rem 0.85rem', fontSize: '0.82rem' }}
+                            style={{ minHeight: '42px', padding: '0.4rem 0.9rem', fontSize: '0.84rem' }}
                             disabled={p.stock_disponible <= 0}
                             onClick={() => addToCart(p)}
                           >
@@ -484,7 +484,7 @@ export function BoutiquePage({ onRequireAuth }) {
             </section>
 
             {/* Panier épuré */}
-            <aside className="card bento-4" aria-label="Panier" style={{ position: 'sticky', top: '82px' }}>
+            <aside className="card bento-4 cart-sticky-desktop" aria-label="Panier">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
                 <h2 style={{ margin: 0, fontSize: '1.18rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                   <ShoppingCart size={18} color="var(--primary)" aria-hidden="true" />
@@ -529,7 +529,7 @@ export function BoutiquePage({ onRequireAuth }) {
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        style={{ minHeight: '36px', padding: '0.3rem 0.5rem' }}
+                        style={{ minHeight: '42px', minWidth: '42px', padding: '0.35rem' }}
                         aria-label={`Retirer ${item.produit.titre}`}
                         onClick={() => updateCartQty(item.produit.id, 0)}
                       >

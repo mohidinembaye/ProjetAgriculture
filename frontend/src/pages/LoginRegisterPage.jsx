@@ -192,13 +192,12 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
         }}
       >
         <div
-          className="card"
+          className="card auth-card"
           style={{
             position: 'relative',
             overflow: 'hidden',
             width: '100%',
             maxWidth: '490px',
-            padding: '2rem',
             display: 'flex',
             flexDirection: 'column',
             gap: '1.2rem',
@@ -487,7 +486,7 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
                 <span>Comptes de test</span>
                 <span className="mono" style={{ color: 'var(--primary)' }}>Préremplir</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: '0.5rem' }}>
                 {demoAccounts.map((acc) => {
                   const isActive = selectedDemoRole === acc.role && email === acc.email;
                   return (

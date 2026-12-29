@@ -117,8 +117,8 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
                 border: '1px solid rgba(255,255,255,0.14)',
                 color: '#FFFFFF',
                 borderRadius: '8px',
-                minWidth: '34px',
-                minHeight: '34px',
+                minWidth: '40px',
+                minHeight: '40px',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -140,8 +140,8 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
                   type="button"
                   onClick={() => onRegionChange(z.region)}
                   style={{
-                    minHeight: '30px',
-                    padding: '0.2rem 0.65rem',
+                    minHeight: '38px',
+                    padding: '0.3rem 0.72rem',
                     borderRadius: '9999px',
                     border: active ? '1px solid #10B981' : '1px solid rgba(255,255,255,0.14)',
                     background: active ? '#10B981' : 'rgba(255,255,255,0.06)',
@@ -158,7 +158,7 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.55rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: '0.55rem' }}>
           <div style={{ background: 'rgba(255,255,255,0.07)', borderRadius: '10px', padding: '0.6rem', border: '1px solid rgba(255,255,255,0.12)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.68rem', color: '#D2E5DC', fontWeight: 700 }}>
               <CloudRain size={12} color="#34D399" /> PLUIE 7J

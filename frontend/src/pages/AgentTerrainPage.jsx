@@ -367,7 +367,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
               <div style={{ width: '100%', height: 250 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={stockChartData} margin={{ top: 10, right: 16, left: -12, bottom: 12 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8E5" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--outline-variant)" vertical={false} />
                     <XAxis dataKey="name" tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} />
                     <YAxis tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} />
                     <Tooltip content={<StockTooltip />} />
@@ -508,7 +508,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
             zIndex: 900
           }}
         >
-          <div className="card surface-enter" style={{ width: '100%', maxWidth: '500px' }}>
+          <div className="card surface-enter" style={{ width: '100%', maxWidth: '500px', maxHeight: 'calc(100dvh - 2rem)', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <h2 style={{ margin: 0, fontSize: '1.18rem' }}>{modal.sig.titre}</h2>
               <button

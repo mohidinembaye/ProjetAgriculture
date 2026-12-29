@@ -87,15 +87,17 @@ export function Navbar({ activePage, onNavigate }) {
                   <User size={13} color="var(--primary)" aria-hidden="true" />
                   <span>{user.nom}</span>
                 </span>
-                <RoleBadge role={user.role} />
+                <span className="hide-mobile">
+                  <RoleBadge role={user.role} />
+                </span>
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  style={{ minHeight: '36px', padding: '0.3rem 0.8rem', fontSize: '0.82rem' }}
+                  className="btn btn-secondary nav-logout-btn"
+                  aria-label="Déconnexion"
                   onClick={logout}
                 >
-                  <LogOut size={14} aria-hidden="true" />
-                  <span>Quitter</span>
+                  <LogOut size={15} aria-hidden="true" />
+                  <span className="hide-mobile">Quitter</span>
                 </button>
               </>
             ) : (

@@ -189,7 +189,7 @@ export function AdminPage({ onRequireAuth }) {
                   <div className="mono" style={{ fontWeight: 700 }}>{s.cle}</div>
                   <div style={{ fontSize: '0.84rem', color: 'var(--on-surface-variant)' }}>{s.description}</div>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <input
                     type="number"
                     step="0.1"
