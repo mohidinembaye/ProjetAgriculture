@@ -1,4 +1,4 @@
-const CACHE_NAME = 'projetagricole-shell-v3';
+const CACHE_NAME = 'projetagricole-shell-v4';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

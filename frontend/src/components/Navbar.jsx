@@ -120,12 +120,12 @@ export function Navbar({ activePage, onNavigate }) {
             ) : (
               <button
                 type="button"
-                className={`btn ${activePage === 'auth' ? 'btn-dark' : 'btn-primary'}`}
-                style={{ minHeight: '44px', padding: '0.32rem 0.9rem', fontSize: '0.84rem' }}
+                className={`btn nav-auth-btn ${activePage === 'auth' ? 'btn-dark' : 'btn-primary'}`}
+                aria-label="Connexion"
                 onClick={() => onNavigate('auth')}
               >
-                <LogIn size={14} aria-hidden="true" />
-                <span>Connexion</span>
+                <LogIn size={15} aria-hidden="true" />
+                <span className="hide-mobile">Connexion</span>
               </button>
             )}
           </div>
