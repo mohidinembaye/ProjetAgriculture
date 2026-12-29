@@ -259,7 +259,7 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
             ) : user.role === 'AGRICULTEUR' ? (
               <button type="button" className="btn btn-primary" onClick={() => onNavigate?.('signalements')}>
                 <Sprout size={15} aria-hidden="true" />
-                <span>Signaler une récolte</span>
+                <span>Mes récoltes</span>
               </button>
             ) : user.role === 'AGENT_TERRAIN' ? (
               <button type="button" className="btn btn-primary" onClick={() => onNavigate?.('agent')}>

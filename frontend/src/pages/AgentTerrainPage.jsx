@@ -131,7 +131,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
         <span className="brand-mark" style={{ margin: '0 auto 0.9rem', width: 46, height: 46 }}>
           <Lock size={20} />
         </span>
-        <h2 style={{ margin: '0 0 0.45rem' }}>Agent &amp; Stock</h2>
+        <h2 style={{ margin: '0 0 0.45rem' }}>Collectes &amp; Stock</h2>
         <p style={{ margin: '0 0 1.25rem', color: 'var(--on-surface-variant)' }}>
           Connectez-vous pour gérer les collectes et les stocks.
         </p>
@@ -246,7 +246,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
       <header className="page-header" style={{ marginBottom: 0 }}>
-        <h1 className="page-title">Agent Terrain &amp; Stock</h1>
+        <h1 className="page-title">Collectes &amp; Stock</h1>
         <div className="tablist-pill" role="tablist">
           <button
             type="button"
@@ -256,7 +256,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
             onClick={() => setTab('file')}
           >
             <Truck size={15} />
-            <span>Signalements ({signalements.length})</span>
+            <span>Collectes ({signalements.length})</span>
           </button>
           <button
             type="button"

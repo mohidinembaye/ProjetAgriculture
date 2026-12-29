@@ -460,7 +460,39 @@ export function AdminPage({ onRequireAuth }) {
             </span>
           </div>
 
-          <div className="data-table-wrap">
+          <div className="agent-mobile-cards">
+            {filteredAudits.length === 0 ? (
+              <p style={{ margin: 0, textAlign: 'center', color: 'var(--on-surface-variant)', padding: '1rem 0' }}>
+                Aucun événement d’audit.
+              </p>
+            ) : (
+              filteredAudits.map((a) => (
+                <article key={a.id} className="agent-queue-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <RoleBadge role={a.acteur_role || 'VISITEUR'} />
+                    <span
+                      className="badge mono"
+                      style={{
+                        color: a.resultat === 'SUCCES' ? 'var(--primary)' : 'var(--error)',
+                        background: a.resultat === 'SUCCES' ? 'var(--emerald-soft)' : 'var(--error-container)'
+                      }}
+                    >
+                      {a.resultat}
+                    </span>
+                  </div>
+                  <div className="mono" style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--on-surface)' }}>
+                    {a.action}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.76rem', color: 'var(--on-surface-variant)' }}>
+                    <span className="mono">{a.entite_type}</span>
+                    <span className="mono">{new Date(a.created_at).toLocaleString('fr-FR')}</span>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+
+          <div className="data-table-wrap agent-desktop-table">
             <table className="data-table">
               <thead>
                 <tr>

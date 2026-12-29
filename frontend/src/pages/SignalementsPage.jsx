@@ -7,6 +7,7 @@ import {
   Lock,
   MapPin,
   Pencil,
+  ShieldOff,
   Sprout,
   Upload,
   Wheat,
@@ -20,6 +21,7 @@ import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
 import { SenegalAgroMap } from '../components/SenegalAgroMap.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
 import { getSignalementPrimaryImage } from '../utils/media.js';
+import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -40,7 +42,7 @@ const CATEGORIES = [
 
 const STATUS_FILTER_PILLS = [
   { value: '', label: 'Tous' },
-  { value: 'SIGNALE', label: 'Signalés' },
+  { value: 'SIGNALE', label: 'En attente' },
   { value: 'ASSIGNE', label: 'Assignés' },
   { value: 'COLLECTE_STOCKEE', label: 'Collectés' },
   { value: 'EN_VENTE', label: 'En vente' }
@@ -204,7 +206,7 @@ export function SignalementsPage({ onRequireAuth }) {
         <span className="brand-mark" style={{ margin: '0 auto 0.9rem', width: 46, height: 46 }}>
           <Lock size={20} />
         </span>
-        <h2 style={{ margin: '0 0 0.45rem' }}>Signalements</h2>
+        <h2 style={{ margin: '0 0 0.45rem' }}>Mes récoltes</h2>
         <p style={{ margin: '0 0 1.25rem', color: 'var(--on-surface-variant)' }}>
           Connectez-vous pour déclarer une récolte et suivre sa collecte.
         </p>
@@ -215,17 +217,26 @@ export function SignalementsPage({ onRequireAuth }) {
     );
   }
 
+  if (user.role !== 'AGRICULTEUR' && user.role !== 'ADMIN') {
+    return (
+      <div className="alert-banner alert-warning" role="alert" style={{ marginBottom: 0 }}>
+        <ShieldOff size={18} aria-hidden="true" />
+        <span>Accès réservé aux agriculteurs.</span>
+      </div>
+    );
+  }
+
   const estimatedRevenue = Math.max(0, Number(quantite || 0) * Number(prixSouhaite || 0));
 
   return (
     <section aria-labelledby="sig-heading" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <header className="page-header" style={{ marginBottom: 0 }}>
-        <h1 id="sig-heading" className="page-title">Signalements de Récolte</h1>
+        <h1 id="sig-heading" className="page-title">Mes récoltes</h1>
       </header>
 
       <div className="bento-grid">
         <div className="card bento-7">
-          <h2 style={{ marginTop: 0, marginBottom: '1rem', fontSize: '1.2rem' }}>Nouveau signalement</h2>
+          <h2 style={{ marginTop: 0, marginBottom: '1rem', fontSize: '1.2rem' }}>Déclarer une récolte</h2>
 
           <MultiStepWizard
             steps={WIZARD_STEPS}
@@ -574,14 +585,17 @@ export function SignalementsPage({ onRequireAuth }) {
               </div>
               <div className="form-field">
                 <label htmlFor="edit-sig-region">Région</label>
-                <input
+                <select
                   id="edit-sig-region"
                   className="input"
-                  type="text"
                   required
                   value={editingSig.region}
                   onChange={(e) => setEditingSig((prev) => ({ ...prev, region: e.target.value }))}
-                />
+                >
+                  {SENEGAL_ZONES.map((z) => (
+                    <option key={z.region} value={z.region}>{z.region}</option>
+                  ))}
+                </select>
               </div>
             </div>
 

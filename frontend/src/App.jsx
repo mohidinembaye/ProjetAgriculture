@@ -19,11 +19,26 @@ import { AdminPage } from './pages/AdminPage.jsx';
 import { IaDashboardPage } from './pages/IaDashboardPage.jsx';
 import { AlertesPage } from './pages/AlertesPage.jsx';
 
+const ROLE_ALLOWED_PAGES = {
+  VISITEUR: ['accueil', 'catalogue', 'auth'],
+  CLIENT: ['accueil', 'catalogue', 'commandes'],
+  AGRICULTEUR: ['accueil', 'signalements', 'catalogue', 'alertes', 'ia'],
+  AGENT_TERRAIN: ['agent', 'alertes', 'ia'],
+  ADMIN: ['admin', 'agent', 'alertes', 'ia']
+};
+
 function getLandingPageForRole(role) {
   if (role === 'ADMIN') return 'admin';
   if (role === 'AGENT_TERRAIN') return 'agent';
   if (role === 'AGRICULTEUR') return 'signalements';
   return 'accueil';
+}
+
+function resolveAllowedPage(role, requestedPage) {
+  const effectiveRole = role && ROLE_ALLOWED_PAGES[role] ? role : 'VISITEUR';
+  const allowed = ROLE_ALLOWED_PAGES[effectiveRole];
+  if (allowed.includes(requestedPage)) return requestedPage;
+  return getLandingPageForRole(role);
 }
 
 function AppShell() {
@@ -33,17 +48,18 @@ function AppShell() {
 
   const isClient = user?.role === 'CLIENT';
   const isStaff = user?.role === 'ADMIN' || user?.role === 'AGENT_TERRAIN';
+  const showFloatingAssistant = Boolean(
+    user && ['AGRICULTEUR', 'AGENT_TERRAIN', 'ADMIN'].includes(user.role)
+  );
 
-  // Redirige automatiquement les Agents et Admins hors de la boutique vers leur tableau de bord
+  // Applique la matrice RBAC et bloque /auth pour les utilisateurs connectés
   useEffect(() => {
-    if (!user) return;
-    if (isStaff && (page === 'accueil' || page === 'catalogue' || page === 'commandes' || page === 'auth')) {
-      setPage(getLandingPageForRole(user.role));
+    if (loading) return;
+    const allowedPage = resolveAllowedPage(user?.role, page);
+    if (allowedPage !== page) {
+      setPage(allowedPage);
     }
-    if (!isClient && page === 'commandes') {
-      setPage(getLandingPageForRole(user.role));
-    }
-  }, [user?.id, user?.role, page, isStaff, isClient]);
+  }, [user?.id, user?.role, page, loading]);
 
   if (loading) {
     return (
@@ -55,10 +71,7 @@ function AppShell() {
     );
   }
 
-  let activePage = !user && page === 'auth' ? 'auth' : page;
-  if (isStaff && (activePage === 'accueil' || activePage === 'catalogue' || activePage === 'commandes')) {
-    activePage = getLandingPageForRole(user.role);
-  }
+  const activePage = resolveAllowedPage(user?.role, page);
 
   const isFullBleed =
     activePage === 'accueil' ||
@@ -72,10 +85,10 @@ function AppShell() {
       activePage !== 'admin');
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${isStaff ? ' app-shell--cockpit' : ''}`}>
       <AmbientMotionLayer />
       <Navbar activePage={activePage} onNavigate={setPage} />
-      {!(activePage === 'auth' && !user) && <LiveAgroTicker />}
+      {!isStaff && !(activePage === 'auth' && !user) && <LiveAgroTicker />}
       <main className="main-shell">
         <div
           key={activePage}
@@ -112,7 +125,6 @@ function AppShell() {
 
       {isClient && (
         <CartDrawerModal
-          onRequireAuth={() => setPage('auth')}
           onOrderSuccess={() => {
             setCatalogRefreshKey((k) => k + 1);
             setPage('commandes');
@@ -120,9 +132,11 @@ function AppShell() {
         />
       )}
 
-      <WolofVoiceAssistant mode="floating" />
+      {showFloatingAssistant && activePage !== 'auth' && (
+        <WolofVoiceAssistant mode="floating" />
+      )}
 
-      <LiquidWaveDivider variant="footer" />
+      {!isStaff && <LiquidWaveDivider variant="footer" />}
 
       <footer className="app-footer app-footer--animated">
         <div className="footer-sheen" aria-hidden="true" />

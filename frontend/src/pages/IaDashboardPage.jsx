@@ -164,10 +164,19 @@ export function IaDashboardPage({ onRequireAuth }) {
   }
 
   useEffect(() => {
-    if (user?.role === 'AGENT_TERRAIN') {
-      setActiveTab((prev) => (prev === 'wolof' ? 'wolof' : 'prix'));
+    if (!user || user.role === 'AGENT_TERRAIN') {
+      setPredictions([]);
+      setDiagnostics([]);
+      setIrrigationPlans([]);
+      setLatestPrediction(null);
+      setLatestDiagnostic(null);
+      setLatestPlan(null);
+      if (user?.role === 'AGENT_TERRAIN') {
+        setActiveTab((prev) => (prev === 'wolof' ? 'wolof' : 'prix'));
+      }
+      return;
     }
-    if (user && (user.role === 'AGRICULTEUR' || user.role === 'ADMIN')) {
+    if (user.role === 'AGRICULTEUR' || user.role === 'ADMIN') {
       loadHistory();
     }
   }, [token, user?.role]);
@@ -178,7 +187,7 @@ export function IaDashboardPage({ onRequireAuth }) {
         <span className="brand-mark" style={{ margin: '0 auto 0.9rem', width: 46, height: 46 }}>
           <Lock size={20} />
         </span>
-        <h2 style={{ margin: '0 0 0.45rem' }}>Suite IA &amp; Wolof</h2>
+        <h2 style={{ margin: '0 0 0.45rem' }}>Conseil IA</h2>
         <p style={{ margin: '0 0 1.25rem', color: 'var(--on-surface-variant)' }}>
           Connectez-vous pour accéder aux simulateurs IA.
         </p>
@@ -369,7 +378,7 @@ export function IaDashboardPage({ onRequireAuth }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
       <header className="page-header" style={{ marginBottom: 0 }}>
-        <h1 className="page-title">Suite IA &amp; Wolof</h1>
+        <h1 className="page-title">Conseil IA</h1>
         <div className="tablist-pill" role="tablist" aria-label="Modules IA">
           {TABS.filter((tab) => !isAgentOnly || tab.id === 'prix' || tab.id === 'wolof').map((tab) => {
             const Icon = tab.icon;

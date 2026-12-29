@@ -728,7 +728,7 @@ function AssistantCore({ embedded = false, onClose = null }) {
               )}
               {ttsLoadingId && <Loader2 size={13} color="#34D399" className="spin-icon" />}
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'rgba(246,248,247,0.72)', display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '1px' }}>
+            <div style={{ fontSize: '0.72rem', color: '#D2E5DC', display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '1px' }}>
               <span className="pulse-dot" style={{ width: '6px', height: '6px', background: recording ? '#F87171' : '#10B981' }} />
               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {ttsLoadingId

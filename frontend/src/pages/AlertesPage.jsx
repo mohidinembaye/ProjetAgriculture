@@ -120,7 +120,7 @@ export function AlertesPage({ onRequireAuth }) {
         <span className="brand-mark" style={{ margin: '0 auto 0.9rem', width: 46, height: 46 }}>
           <Lock size={20} />
         </span>
-        <h2 style={{ margin: '0 0 0.45rem' }}>Alertes</h2>
+        <h2 style={{ margin: '0 0 0.45rem' }}>Vigilance</h2>
         <p style={{ margin: '0 0 1.25rem', color: 'var(--on-surface-variant)' }}>
           Connectez-vous pour consulter les alertes géolocalisées.
         </p>
@@ -173,7 +173,7 @@ export function AlertesPage({ onRequireAuth }) {
     <div style={{ display: 'grid', gap: '1.35rem' }}>
       <header className="page-header" style={{ marginBottom: 0 }}>
         <div>
-          <h1 className="page-title">Alertes ({unreadCount} non lues)</h1>
+          <h1 className="page-title">Vigilance ({unreadCount} non lues)</h1>
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => loadAlertes(true)} disabled={loading}>
           <RefreshCw size={15} aria-hidden="true" />

@@ -83,7 +83,7 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
     try {
       const loggedUser = await login(email.trim(), password);
       toast.success(`Bonjour ${loggedUser.nom}.`, { title: 'Connecté' });
-      onSuccess?.();
+      onSuccess?.(loggedUser);
     } catch (err) {
       toast.apiError(err, 'auth');
     } finally {
@@ -118,7 +118,7 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
     try {
       const createdUser = await register({ email: email.trim(), password, nom: nom.trim(), region, role });
       toast.success(`Bienvenue ${createdUser.nom}.`, { title: 'Compte créé' });
-      onSuccess?.();
+      onSuccess?.(createdUser);
     } catch (err) {
       if (err.status === 409) {
         toast.apiError(err, 'auth', {
@@ -153,7 +153,7 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
           {onBack && (
             <button type="button" className="glass-pill" style={{ cursor: 'pointer', minHeight: '36px' }} onClick={onBack}>
               <ArrowLeft size={14} aria-hidden="true" />
-              <span>Boutique</span>
+              <span>Accueil</span>
             </button>
           )}
         </div>
@@ -177,7 +177,7 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
             </span>
             <span className="glass-pill">
               <Mic size={14} color="#10B981" aria-hidden="true" />
-              <span>IA Wolof</span>
+              <span>Conseil IA</span>
             </span>
           </div>
         </div>

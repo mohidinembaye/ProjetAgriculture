@@ -65,6 +65,13 @@ function buildNavItems(user) {
   ];
 }
 
+function getLandingPageForRole(role) {
+  if (role === 'ADMIN') return 'admin';
+  if (role === 'AGENT_TERRAIN') return 'agent';
+  if (role === 'AGRICULTEUR') return 'signalements';
+  return 'accueil';
+}
+
 export function Navbar({ activePage, onNavigate }) {
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
@@ -72,12 +79,7 @@ export function Navbar({ activePage, onNavigate }) {
 
   const isClient = user?.role === 'CLIENT';
   const navItems = buildNavItems(user);
-  const homeTarget =
-    user?.role === 'ADMIN'
-      ? 'admin'
-      : user?.role === 'AGENT_TERRAIN'
-      ? 'agent'
-      : 'accueil';
+  const homeTarget = getLandingPageForRole(user?.role);
 
   return (
     <>
@@ -140,11 +142,11 @@ export function Navbar({ activePage, onNavigate }) {
 
             {user ? (
               <>
-                <span className="user-pill">
+                <span className="user-pill" title={user.nom}>
                   <User size={13} color="var(--primary)" aria-hidden="true" />
-                  <span>{user.nom}</span>
+                  <span className="user-pill-name">{user.nom}</span>
                 </span>
-                <span className="hide-mobile">
+                <span className="nav-role-badge">
                   <RoleBadge role={user.role} />
                 </span>
                 <button
@@ -192,29 +194,6 @@ export function Navbar({ activePage, onNavigate }) {
             </button>
           );
         })}
-        {!user ? (
-          <button
-            type="button"
-            className={`nav-btn ${activePage === 'auth' ? 'active' : ''}`}
-            onClick={() => onNavigate('auth')}
-          >
-            <LogIn size={16} aria-hidden="true" />
-            <span>Accès</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="nav-btn"
-            onClick={() => {
-              logout();
-              onNavigate('accueil');
-            }}
-            aria-label="Déconnexion"
-          >
-            <LogOut size={16} aria-hidden="true" />
-            <span>Quitter</span>
-          </button>
-        )}
       </nav>
     </>
   );

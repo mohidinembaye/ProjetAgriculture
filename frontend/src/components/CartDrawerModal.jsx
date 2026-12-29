@@ -38,7 +38,7 @@ function isValidSenegalPhone(value) {
   return /^(70|75|76|77|78)\d{7}$/.test(normalized);
 }
 
-export function CartDrawerModal({ onRequireAuth, onOrderSuccess }) {
+export function CartDrawerModal({ onOrderSuccess }) {
   const { user, token } = useAuth();
   const {
     cart,
@@ -115,12 +115,6 @@ export function CartDrawerModal({ onRequireAuth, onOrderSuccess }) {
 
   function handleNextFromCart() {
     if (cart.length === 0) return;
-    if (!user || !token) {
-      toast.info('Identifiez-vous (connexion) pour finaliser votre commande.');
-      closeCart();
-      onRequireAuth?.();
-      return;
-    }
     setStep(2);
   }
 
@@ -490,7 +484,7 @@ export function CartDrawerModal({ onRequireAuth, onOrderSuccess }) {
 
             {step === 1 && (
               <button type="button" className="btn btn-primary" style={{ width: '100%' }} onClick={handleNextFromCart}>
-                <span>{user ? 'Continuer vers identité' : 'Se connecter pour commander'}</span>
+                <span>Continuer vers identité</span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
             )}

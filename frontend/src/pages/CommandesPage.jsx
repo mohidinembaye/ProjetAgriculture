@@ -29,6 +29,13 @@ function formatOrderDate(value) {
   });
 }
 
+const ROLE_LABELS = {
+  AGRICULTEUR: 'Agriculteur',
+  AGENT_TERRAIN: 'Agent de terrain',
+  ADMIN: 'Administrateur',
+  CLIENT: 'Client'
+};
+
 function getOrderLines(cmd) {
   if (Array.isArray(cmd?.lignes) && cmd.lignes.length > 0) return cmd.lignes;
   if (Array.isArray(cmd?.items) && cmd.items.length > 0) return cmd.items;
@@ -109,7 +116,7 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
           </h1>
           <p style={{ margin: 0, maxWidth: '46ch', textAlign: 'center', color: 'var(--on-surface-variant)', fontSize: '0.92rem' }}>
             {user
-              ? `Votre compte actuel (${user.role}) n'est pas un compte Client. Seuls les comptes Client disposent d'un panier et d'un historique de commandes.`
+              ? `Votre compte actuel (${ROLE_LABELS[user.role] || user.role}) n'est pas un compte Client. Seuls les comptes Client disposent d'un panier et d'un historique de commandes.`
               : 'Connectez-vous ou créez un compte Client pour passer commande sur la boutique et suivre vos livraisons.'}
           </p>
           <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', justifyContent: 'center' }}>
