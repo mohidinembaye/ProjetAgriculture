@@ -1,6 +1,6 @@
 import { loadConfig } from './config/env.js';
 import { createPool, checkDbHealth } from './db/pool.js';
-import { createMinioAdapter } from './adapters/minioAdapter.js';
+import { createMinioAdapter, createMockMinioAdapter } from './adapters/minioAdapter.js';
 import { createUserStore } from './store/userStore.js';
 import { createSignalementStore } from './store/signalementStore.js';
 import { createAuditStore } from './store/auditStore.js';
@@ -15,7 +15,15 @@ import { createApp } from './app.js';
 
 const config = loadConfig();
 const pool = createPool(config.dbUrl);
-const minioAdapter = await createMinioAdapter(config.minio);
+const minioEnabled =
+  process.env.MINIO_ENABLED !== 'false' &&
+  Boolean(config.minio.accessKey && config.minio.secretKey);
+const minioAdapter = minioEnabled
+  ? await createMinioAdapter(config.minio)
+  : createMockMinioAdapter();
+if (!minioEnabled) {
+  console.warn('MinIO désactivé ou non configuré : adaptateur stockage mémoire actif.');
+}
 
 const stores = {
   userStore: createUserStore(pool),

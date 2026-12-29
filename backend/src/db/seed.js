@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../config/env.js';
 import { createPool } from './pool.js';
-import { createMinioAdapter } from '../adapters/minioAdapter.js';
+import { createMinioAdapter, createMockMinioAdapter } from '../adapters/minioAdapter.js';
 import { hashPassword } from '../services/authService.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -939,7 +939,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const config = loadConfig();
     const pool = createPool(config.dbUrl);
     try {
-      const minioAdapter = await createMinioAdapter(config.minio);
+      const minioEnabled =
+        process.env.MINIO_ENABLED !== 'false' &&
+        Boolean(config.minio.accessKey && config.minio.secretKey);
+      const minioAdapter = minioEnabled
+        ? await createMinioAdapter(config.minio)
+        : createMockMinioAdapter();
+      if (!minioEnabled) {
+        console.warn('MinIO désactivé : seed des données PostgreSQL uniquement.');
+      }
       const result = await runFullSeed({ pool, minioAdapter, config, env: process.env });
       console.log('Seed complet résultat:', result);
     } finally {

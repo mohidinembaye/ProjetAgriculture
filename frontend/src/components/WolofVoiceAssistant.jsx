@@ -18,7 +18,7 @@ import {
   VolumeX,
   X
 } from 'lucide-react';
-import { apiRequest } from '../services/apiClient.js';
+import { apiRequest, resolveApiUrl } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from './ToastProvider.jsx';
 import { getRegionBase } from '../utils/senegalRegions.js';
@@ -488,7 +488,7 @@ function AssistantCore({ embedded = false, onClose = null }) {
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
 
-      const res = await fetch('/api/ia/tts', {
+      const res = await fetch(resolveApiUrl('/api/ia/tts'), {
         method: 'POST',
         headers,
         body: JSON.stringify({
