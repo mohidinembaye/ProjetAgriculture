@@ -131,9 +131,11 @@ export function createAuthService({ userStore, auditStore, config }) {
         );
       }
 
-      if (requestedRole && requestedRole !== 'AGRICULTEUR') {
+      if (requestedRole && requestedRole !== 'AGRICULTEUR' && requestedRole !== 'CLIENT') {
         throw new AppError(400, 'Rôle invalide', 'VALIDATION_ERROR');
       }
+
+      const role = requestedRole === 'CLIENT' ? 'CLIENT' : 'AGRICULTEUR';
 
       const existing = await userStore.findByEmail(email);
       if (existing) {
@@ -145,7 +147,7 @@ export function createAuthService({ userStore, auditStore, config }) {
         email,
         passwordHash,
         nom,
-        role: 'AGRICULTEUR',
+        role,
         region: input.region || null,
         latitude: input.latitude ?? null,
         longitude: input.longitude ?? null

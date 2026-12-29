@@ -5,17 +5,22 @@ import {
   Carrot,
   CheckCircle2,
   Compass,
+  Eye,
   Flame,
   LayoutGrid,
+  LogIn,
   MapPin,
+  Package,
   PackageCheck,
   PauseCircle,
   PlayCircle,
   RefreshCw,
+  ShieldCheck,
   ShoppingBag,
   ShoppingCart,
   Sprout,
   Tag,
+  Truck,
   Wheat
 } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
@@ -45,9 +50,13 @@ const STATUS_PILLS = [
   { id: 'BUDGET', label: '≤ 600 FCFA', icon: Tag }
 ];
 
-function ProductCard({ produit, onAdd }) {
+function ProductCard({ produit, user, onAdd, onVisitorOrder }) {
   const primaryImg = getProductPrimaryImage(produit);
   const fallbackImg = getProductFallbackImage(produit);
+  const role = user?.role;
+  const isClient = role === 'CLIENT';
+  const isFarmer = role === 'AGRICULTEUR';
+  const isStaff = role === 'AGENT_TERRAIN' || role === 'ADMIN';
 
   return (
     <article className="product-card">
@@ -101,23 +110,47 @@ function ProductCard({ produit, onAdd }) {
           </strong>
           <span style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>/{produit.unite}</span>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          style={{ minHeight: '42px', padding: '0.4rem 0.9rem', fontSize: '0.84rem' }}
-          disabled={produit.stock_disponible <= 0}
-          onClick={() => onAdd(produit)}
-        >
-          <ShoppingCart size={14} aria-hidden="true" />
-          <span>{produit.stock_disponible > 0 ? 'Ajouter' : 'Épuisé'}</span>
-        </button>
+
+        {isClient ? (
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ minHeight: '42px', padding: '0.4rem 0.9rem', fontSize: '0.84rem' }}
+            disabled={produit.stock_disponible <= 0}
+            onClick={() => onAdd(produit)}
+          >
+            <ShoppingCart size={14} aria-hidden="true" />
+            <span>{produit.stock_disponible > 0 ? 'Ajouter' : 'Épuisé'}</span>
+          </button>
+        ) : !user ? (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ minHeight: '42px', padding: '0.4rem 0.85rem', fontSize: '0.82rem' }}
+            disabled={produit.stock_disponible <= 0}
+            onClick={onVisitorOrder}
+          >
+            <LogIn size={14} aria-hidden="true" />
+            <span>{produit.stock_disponible > 0 ? 'Commander' : 'Épuisé'}</span>
+          </button>
+        ) : isFarmer ? (
+          <span className="product-role-badge product-role-badge--vendor">
+            <Sprout size={13} aria-hidden="true" />
+            <span>Espace Vendeur</span>
+          </span>
+        ) : isStaff ? (
+          <span className="product-role-badge">
+            <Eye size={13} aria-hidden="true" />
+            <span>Consultation</span>
+          </span>
+        ) : null}
       </footer>
     </article>
   );
 }
 
 export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
-  const { user, token } = useAuth();
+  const { user } = useAuth();
   const { addToCart, itemCount, openCart } = useCart();
   const toast = useToast();
 
@@ -126,10 +159,17 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedRegion, setSelectedRegion] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [commandes, setCommandes] = useState([]);
   const [ambientPaused, setAmbientPaused] = useState(false);
 
   const isCatalog = view === 'catalog';
+  const isClient = user?.role === 'CLIENT';
+
+  function handleVisitorOrder() {
+    toast.info('La commande est réservée aux comptes Client. Connectez-vous ou créez un compte Client.', {
+      title: 'Compte Client requis'
+    });
+    onNavigate?.('auth');
+  }
 
   async function loadProduits(showToast = false) {
     setLoading(true);
@@ -149,24 +189,9 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
     }
   }
 
-  async function loadCommandes() {
-    if (!token) {
-      setCommandes([]);
-      return;
-    }
-    try {
-      const data = await apiRequest('/api/commandes', { token });
-      setCommandes(data.commandes || []);
-    } catch {}
-  }
-
   useEffect(() => {
     loadProduits();
   }, [view, selectedCategory, selectedRegion, statusFilter, refreshKey]);
-
-  useEffect(() => {
-    loadCommandes();
-  }, [token, refreshKey]);
 
   const produits = useMemo(() => {
     return allProduits.filter((p) => {
@@ -183,16 +208,6 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
     return (inStock.length > 0 ? inStock : produits).slice(0, 3);
   }, [produits]);
 
-  async function handleCancelOrder(id) {
-    try {
-      await apiRequest(`/api/commandes/${id}/annuler`, { method: 'POST', token });
-      toast.success('Commande annulée et stock restitué.');
-      await Promise.all([loadProduits(), loadCommandes()]);
-    } catch (err) {
-      toast.apiError(err);
-    }
-  }
-
   const totalStock = allProduits.reduce((sum, p) => sum + Number(p.stock_disponible || 0), 0);
   const activeWeatherRegion = selectedRegion || user?.region || 'Thiès';
 
@@ -203,7 +218,8 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
           <div>
             <h1 className="page-title">Catalogue des récoltes</h1>
             <p style={{ margin: '0.2rem 0 0', fontSize: '0.88rem', color: 'var(--on-surface-variant)' }}>
-              {produits.length} lot(s) certifié(s) disponibles • Commande vérifiée via le panier
+              {produits.length} lot(s) certifié(s) disponibles
+              {isClient ? ' • Commande vérifiée via le panier' : ''}
             </p>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -224,10 +240,38 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
               <RefreshCw size={15} aria-hidden="true" />
               <span>Actualiser</span>
             </button>
-            <button type="button" className="btn btn-primary" onClick={openCart}>
-              <ShoppingCart size={15} aria-hidden="true" />
-              <span>Panier ({itemCount})</span>
-            </button>
+            {isClient ? (
+              <>
+                <button type="button" className="btn btn-secondary" onClick={() => onNavigate?.('commandes')}>
+                  <Package size={15} aria-hidden="true" />
+                  <span>Commandes</span>
+                </button>
+                <button type="button" className="btn btn-primary" onClick={openCart}>
+                  <ShoppingCart size={15} aria-hidden="true" />
+                  <span>Panier ({itemCount})</span>
+                </button>
+              </>
+            ) : !user ? (
+              <button type="button" className="btn btn-primary" onClick={handleVisitorOrder}>
+                <LogIn size={15} aria-hidden="true" />
+                <span>Compte Client</span>
+              </button>
+            ) : user.role === 'AGRICULTEUR' ? (
+              <button type="button" className="btn btn-primary" onClick={() => onNavigate?.('signalements')}>
+                <Sprout size={15} aria-hidden="true" />
+                <span>Signaler une récolte</span>
+              </button>
+            ) : user.role === 'AGENT_TERRAIN' ? (
+              <button type="button" className="btn btn-primary" onClick={() => onNavigate?.('agent')}>
+                <Truck size={15} aria-hidden="true" />
+                <span>Espace Agent</span>
+              </button>
+            ) : user.role === 'ADMIN' ? (
+              <button type="button" className="btn btn-primary" onClick={() => onNavigate?.('admin')}>
+                <ShieldCheck size={15} aria-hidden="true" />
+                <span>Administration</span>
+              </button>
+            ) : null}
           </div>
         </header>
 
@@ -319,56 +363,15 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
         ) : (
           <div className="product-grid">
             {produits.map((p) => (
-              <ProductCard key={p.id} produit={p} onAdd={addToCart} />
+              <ProductCard
+                key={p.id}
+                produit={p}
+                user={user}
+                onAdd={addToCart}
+                onVisitorOrder={handleVisitorOrder}
+              />
             ))}
           </div>
-        )}
-
-        {user && commandes.length > 0 && (
-          <section className="card" aria-label="Mes commandes récentes">
-            <h2 style={{ margin: '0 0 0.85rem', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <ShoppingBag size={18} color="var(--primary)" aria-hidden="true" />
-              <span>Mes commandes récentes</span>
-            </h2>
-            <div style={{ display: 'grid', gap: '0.6rem' }}>
-              {commandes.slice(0, 6).map((cmd) => (
-                <div
-                  key={cmd.id}
-                  style={{
-                    padding: '0.7rem 0.9rem',
-                    borderRadius: 'var(--radius-default)',
-                    backgroundColor: 'var(--surface-container-low)',
-                    border: '1px solid var(--outline-variant)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '0.5rem',
-                    fontSize: '0.86rem'
-                  }}
-                >
-                  <div>
-                    <div className="mono tabular-nums" style={{ fontWeight: 700, color: 'var(--on-surface)' }}>
-                      {Number(cmd.montant_total).toLocaleString('fr-FR')} FCFA
-                    </div>
-                    <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)' }}>
-                      {cmd.statut}
-                    </div>
-                  </div>
-                  {cmd.statut === 'CONFIRMEE' && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      style={{ minHeight: '38px', padding: '0.25rem 0.8rem', fontSize: '0.8rem' }}
-                      onClick={() => handleCancelOrder(cmd.id)}
-                    >
-                      Annuler
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
         )}
       </div>
     );
@@ -478,7 +481,13 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
           ) : (
             <div className="product-grid">
               {featuredProduits.map((p) => (
-                <ProductCard key={p.id} produit={p} onAdd={addToCart} />
+                <ProductCard
+                  key={p.id}
+                  produit={p}
+                  user={user}
+                  onAdd={addToCart}
+                  onVisitorOrder={handleVisitorOrder}
+                />
               ))}
             </div>
           )}

@@ -55,10 +55,10 @@ export function AuthProvider({ children }) {
     return res.user;
   }
 
-  async function register({ email, password, nom, region }) {
+  async function register({ email, password, nom, region, role = 'CLIENT' }) {
     const res = await apiRequest('/api/auth/register', {
       method: 'POST',
-      body: { email, password, nom, region, role: 'AGRICULTEUR' }
+      body: { email, password, nom, region, role }
     });
     localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
     setToken(res.token);

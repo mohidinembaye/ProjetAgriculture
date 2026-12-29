@@ -2,7 +2,7 @@ import { AppError } from '../utils/errors.js';
 import { toPublicUser } from './authService.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ALLOWED_ROLES = new Set(['ADMIN', 'AGENT_TERRAIN', 'AGRICULTEUR']);
+const ALLOWED_ROLES = new Set(['ADMIN', 'AGENT_TERRAIN', 'AGRICULTEUR', 'CLIENT']);
 
 export function createAdminService({ userStore, auditStore, configStore }) {
   return {
@@ -16,7 +16,7 @@ export function createAdminService({ userStore, auditStore, configStore }) {
         throw new AppError(400, 'Identifiant utilisateur invalide (UUID attendu)', 'INVALID_UUID');
       }
       if (!ALLOWED_ROLES.has(role)) {
-        throw new AppError(400, 'Rôle invalide (ADMIN, AGENT_TERRAIN ou AGRICULTEUR)', 'VALIDATION_ERROR');
+        throw new AppError(400, 'Rôle invalide (ADMIN, AGENT_TERRAIN, AGRICULTEUR ou CLIENT)', 'VALIDATION_ERROR');
       }
       const updated = await userStore.updateRole(id, role);
       if (!updated) {

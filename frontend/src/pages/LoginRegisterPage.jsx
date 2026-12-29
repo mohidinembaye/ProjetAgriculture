@@ -10,6 +10,7 @@ import {
   MapPin,
   Mic,
   ShieldCheck,
+  ShoppingBag,
   Sprout,
   Truck,
   User
@@ -28,6 +29,7 @@ const REGISTER_STEPS = [
 function RoleIcon({ role }) {
   if (role === 'ADMIN') return <ShieldCheck size={16} aria-hidden="true" />;
   if (role === 'AGENT_TERRAIN') return <Truck size={16} aria-hidden="true" />;
+  if (role === 'CLIENT') return <ShoppingBag size={16} aria-hidden="true" />;
   return <Sprout size={16} aria-hidden="true" />;
 }
 
@@ -44,6 +46,7 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
   const [showPassword, setShowPassword] = useState(false);
   const [nom, setNom] = useState('');
   const [region, setRegion] = useState('Thiès');
+  const [role, setRole] = useState('CLIENT');
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
 
@@ -113,7 +116,7 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
 
     setSubmitting(true);
     try {
-      const createdUser = await register({ email: email.trim(), password, nom: nom.trim(), region });
+      const createdUser = await register({ email: email.trim(), password, nom: nom.trim(), region, role });
       toast.success(`Bienvenue ${createdUser.nom}.`, { title: 'Compte créé' });
       onSuccess?.();
     } catch (err) {
@@ -363,6 +366,19 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
                     {fieldErrors.nom && <span className="field-hint-error">{fieldErrors.nom}</span>}
                   </div>
 
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="reg-role">Type de compte</label>
+                    <select
+                      id="reg-role"
+                      className="input"
+                      value={role}
+                      onChange={(e) => setRole(e.target.value)}
+                    >
+                      <option value="CLIENT">Client (acheter sur la boutique)</option>
+                      <option value="AGRICULTEUR">Agriculteur (mettre en vente ses récoltes)</option>
+                    </select>
+                  </div>
+
                   <div>
                     <label className="field-label" style={{ display: 'block', marginBottom: '0.45rem' }}>
                       Région
@@ -391,9 +407,9 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
 
               {regStep === 1 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--on-surface-variant)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--on-surface-variant)', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <span>{nom}</span>
-                    <span className="mono">{region}</span>
+                    <span className="mono">{role} • {region}</span>
                   </div>
 
                   <div className="field" style={{ marginBottom: 0 }}>

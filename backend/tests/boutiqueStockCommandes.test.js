@@ -24,12 +24,12 @@ describe('Lot 2 - Boutique, Stock Atomique & Commandes (TC-28 à TC-33)', () => 
     client1 = await registerAndLogin(srv.baseUrl, {
       email: 'client1@ferme.sn',
       nom: 'Client Un',
-      role: 'AGRICULTEUR'
+      role: 'CLIENT'
     });
     client2 = await registerAndLogin(srv.baseUrl, {
       email: 'client2@ferme.sn',
       nom: 'Client Deux',
-      role: 'AGRICULTEUR'
+      role: 'CLIENT'
     });
     const agentHash = await hashPassword('Agent@2026!');
     const agentUser = await srv.stores.userStore.create({
@@ -270,5 +270,35 @@ describe('Lot 2 - Boutique, Stock Atomique & Commandes (TC-28 à TC-33)', () => 
       })
     });
     assert.equal(badRes.status, 409);
+  });
+
+  it('RBAC commandes: AGRICULTEUR, AGENT_TERRAIN et ADMIN reçoivent 403 sur POST et GET /api/commandes', async () => {
+    const { produit } = await seedProduitEnVente({ quantite: 10, prix: 500 });
+    const adminHash = await hashPassword('Admin@2026!');
+    const adminUser = await srv.stores.userStore.create({
+      email: 'admin.cmd@ferme.sn',
+      passwordHash: adminHash,
+      nom: 'Admin Cmd',
+      role: 'ADMIN'
+    });
+    const adminToken = signJwt({ sub: adminUser.id, role: adminUser.role }, TEST_CONFIG.jwtSecret);
+
+    for (const [label, token] of [
+      ['AGRICULTEUR', agriculteur.token],
+      ['AGENT_TERRAIN', agent.token],
+      ['ADMIN', adminToken]
+    ]) {
+      const postRes = await fetch(`${srv.baseUrl}/api/commandes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ produit_id: produit.id, quantite: 1 })
+      });
+      assert.equal(postRes.status, 403, `${label} devrait recevoir 403 sur POST /api/commandes`);
+
+      const getRes = await fetch(`${srv.baseUrl}/api/commandes`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      assert.equal(getRes.status, 403, `${label} devrait recevoir 403 sur GET /api/commandes`);
+    }
   });
 });

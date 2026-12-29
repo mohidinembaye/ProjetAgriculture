@@ -151,6 +151,7 @@ export function createApp({
     res.json({
       enableDemoSeed: true,
       demoAccounts: [
+        { role: 'CLIENT', label: 'Client', email: 'client@projetagricole.sn', region: 'Dakar' },
         { role: 'ADMIN', label: 'Admin', email: 'admin@projetagricole.sn', region: 'Dakar' },
         { role: 'AGENT_TERRAIN', label: 'Agent Terrain', email: 'agent@projetagricole.sn', region: 'Thiès' },
         { role: 'AGRICULTEUR', label: 'Agriculteur', email: 'aminata@ferme.sn', region: 'Thiès' }

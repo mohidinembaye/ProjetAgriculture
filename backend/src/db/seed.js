@@ -41,6 +41,14 @@ const DEMO_USERS = [
     region: 'Kaolack',
     latitude: 14.152,
     longitude: -16.0726
+  },
+  {
+    email: 'client@projetagricole.sn',
+    nom: 'Awa Client',
+    role: 'CLIENT',
+    region: 'Dakar',
+    latitude: 14.7167,
+    longitude: -17.4677
   }
 ];
 

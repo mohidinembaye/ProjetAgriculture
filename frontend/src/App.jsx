@@ -13,6 +13,7 @@ import { WolofVoiceAssistant } from './components/WolofVoiceAssistant.jsx';
 import { LoginRegisterPage } from './pages/LoginRegisterPage.jsx';
 import { SignalementsPage } from './pages/SignalementsPage.jsx';
 import { BoutiquePage } from './pages/BoutiquePage.jsx';
+import { CommandesPage } from './pages/CommandesPage.jsx';
 import { AgentTerrainPage } from './pages/AgentTerrainPage.jsx';
 import { AdminPage } from './pages/AdminPage.jsx';
 import { IaDashboardPage } from './pages/IaDashboardPage.jsx';
@@ -34,11 +35,13 @@ function AppShell() {
   }
 
   const activePage = !user && page === 'auth' ? 'auth' : page;
+  const isClient = user?.role === 'CLIENT';
   const isFullBleed =
     activePage === 'accueil' ||
     activePage === 'catalogue' ||
     (activePage === 'auth' && !user) ||
-    (activePage !== 'signalements' &&
+    (activePage !== 'commandes' &&
+      activePage !== 'signalements' &&
       activePage !== 'ia' &&
       activePage !== 'alertes' &&
       activePage !== 'agent' &&
@@ -56,6 +59,12 @@ function AppShell() {
         >
           {activePage === 'auth' && !user ? (
             <LoginRegisterPage onSuccess={() => setPage('accueil')} onBack={() => setPage('accueil')} />
+          ) : activePage === 'commandes' ? (
+            <CommandesPage
+              onNavigate={setPage}
+              onRequireAuth={() => setPage('auth')}
+              refreshKey={catalogRefreshKey}
+            />
           ) : activePage === 'signalements' ? (
             <SignalementsPage onRequireAuth={() => setPage('auth')} />
           ) : activePage === 'ia' ? (
@@ -74,10 +83,15 @@ function AppShell() {
         </div>
       </main>
 
-      <CartDrawerModal
-        onRequireAuth={() => setPage('auth')}
-        onOrderSuccess={() => setCatalogRefreshKey((k) => k + 1)}
-      />
+      {isClient && (
+        <CartDrawerModal
+          onRequireAuth={() => setPage('auth')}
+          onOrderSuccess={() => {
+            setCatalogRefreshKey((k) => k + 1);
+            setPage('commandes');
+          }}
+        />
+      )}
 
       <WolofVoiceAssistant mode="floating" />
 

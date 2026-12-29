@@ -298,6 +298,7 @@ describe('Gate G4 - Qualification E2E & Crash Test (CT-01 à CT-10)', () => {
         email: clientEmail,
         password: 'ClientPassword@2026!',
         nom: 'Fatou Ndiaye',
+        role: 'CLIENT',
         region: 'Dakar'
       })
     });
@@ -603,7 +604,8 @@ describe('Gate G4 - Qualification E2E & Crash Test (CT-01 à CT-10)', () => {
       body: JSON.stringify({
         email: `client.tamper.${Date.now()}@agridigital.sn`,
         password: 'Password@2026!',
-        nom: 'Client Tamper'
+        nom: 'Client Tamper',
+        role: 'CLIENT'
       })
     });
     assert.equal(clientRes.status, 201);
@@ -661,7 +663,8 @@ describe('Gate G4 - Qualification E2E & Crash Test (CT-01 à CT-10)', () => {
       body: JSON.stringify({
         email: `client.race.${Date.now()}@agridigital.sn`,
         password: 'Password@2026!',
-        nom: 'Client Race'
+        nom: 'Client Race',
+        role: 'CLIENT'
       })
     });
     assert.equal(clientRes.status, 201);

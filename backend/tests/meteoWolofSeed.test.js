@@ -890,13 +890,14 @@ describe('Évolution 4 - Seeder complet PostgreSQL + MinIO (idempotence & sécur
 
     assert.equal(first.seeded, true);
 
-    // 4 utilisateurs attendus (aucun mot de passe en clair)
-    assert.equal(pool.tables.users.length, 4);
+    // 5 utilisateurs attendus (aucun mot de passe en clair)
+    assert.equal(pool.tables.users.length, 5);
     const emails = pool.tables.users.map((u) => u.email).sort();
     assert.deepEqual(emails, [
       'admin@projetagricole.sn',
       'agent@projetagricole.sn',
       'aminata@ferme.sn',
+      'client@projetagricole.sn',
       'ibrahima@ferme.sn'
     ]);
     for (const u of pool.tables.users) {

@@ -192,4 +192,28 @@ describe('Lot 1 - Authentification scrypt + JWT (TC-03 à TC-09)', () => {
       await close();
     }
   });
+
+  it('POST /api/auth/register avec role=CLIENT réussit (201) et retourne role=CLIENT', async () => {
+    const { baseUrl, close } = await createTestServer();
+    try {
+      const res = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'awa.client@projetagricole.sn',
+          password: 'ClientPassword@2026!',
+          nom: 'Awa Client',
+          role: 'CLIENT'
+        })
+      });
+      assert.equal(res.status, 201);
+      const body = await res.json();
+      assert.equal(body.user.role, 'CLIENT');
+      assert.equal(body.user.email, 'awa.client@projetagricole.sn');
+      assert.equal(body.user.password_hash, undefined);
+      assert.ok(body.token);
+    } finally {
+      await close();
+    }
+  });
 });

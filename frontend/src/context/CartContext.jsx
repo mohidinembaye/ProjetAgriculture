@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { useAuth } from './AuthContext.jsx';
 import { useToast } from '../components/ToastProvider.jsx';
 
 const CartContext = createContext(null);
@@ -17,17 +18,42 @@ function loadInitialCart() {
 }
 
 export function CartProvider({ children }) {
+  const { user, loading: authLoading } = useAuth();
   const toast = useToast();
   const [cart, setCart] = useState(loadInitialCart);
   const [isOpen, setIsOpen] = useState(false);
 
+  const isClient = user?.role === 'CLIENT';
+
+  // RBAC strict : fermer le panier et vider tout panier résiduel pour les comptes non-CLIENT
   useEffect(() => {
+    if (authLoading) return;
+    if (!isClient) {
+      setIsOpen(false);
+      setCart([]);
+      try {
+        window.localStorage.removeItem(CART_STORAGE_KEY);
+      } catch {}
+    }
+  }, [authLoading, isClient]);
+
+  useEffect(() => {
+    if (!isClient) return;
     try {
       window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
     } catch {}
-  }, [cart]);
+  }, [cart, isClient]);
 
   function openCart() {
+    if (!isClient) {
+      toast.info(
+        user
+          ? 'Le panier est réservé aux comptes Client.'
+          : 'Connectez-vous ou créez un compte Client pour accéder au panier.',
+        { title: 'Espace Client' }
+      );
+      return;
+    }
     setIsOpen(true);
   }
 
@@ -36,6 +62,15 @@ export function CartProvider({ children }) {
   }
 
   function addToCart(produit) {
+    if (!isClient) {
+      toast.info(
+        user
+          ? 'Seul un compte Client peut ajouter des produits au panier et commander.'
+          : 'Créez ou utilisez un compte Client pour commander sur la boutique.',
+        { title: 'Compte Client requis' }
+      );
+      return;
+    }
     const stock = Number(produit.stock_disponible ?? 0);
     if (stock <= 0) {
       toast.warning(`${produit.titre} est actuellement en rupture de stock.`);
@@ -62,6 +97,7 @@ export function CartProvider({ children }) {
   }
 
   function updateCartQty(produitId, qty) {
+    if (!isClient) return;
     const val = Number(qty);
     if (!Number.isFinite(val) || val <= 0) {
       setCart((prev) => prev.filter((item) => item.produit.id !== produitId));
@@ -78,15 +114,19 @@ export function CartProvider({ children }) {
   }
 
   function removeFromCart(produitId) {
+    if (!isClient) return;
     setCart((prev) => prev.filter((item) => item.produit.id !== produitId));
   }
 
   function clearCart() {
     setCart([]);
+    try {
+      window.localStorage.removeItem(CART_STORAGE_KEY);
+    } catch {}
   }
 
   function adjustToRealStock(details) {
-    if (!details?.produit_id) return;
+    if (!isClient || !details?.produit_id) return;
     const realStock = Number(details.stock_disponible);
     setCart((prev) =>
       realStock <= 0
@@ -100,8 +140,9 @@ export function CartProvider({ children }) {
     toast.info('Quantité ajustée au stock disponible.');
   }
 
-  const itemCount = cart.reduce((sum, item) => sum + Number(item.quantite || 0), 0);
-  const estimatedTotal = cart.reduce(
+  const activeCart = isClient ? cart : [];
+  const itemCount = activeCart.reduce((sum, item) => sum + Number(item.quantite || 0), 0);
+  const estimatedTotal = activeCart.reduce(
     (sum, item) => sum + Number(item.produit.prix_unitaire || 0) * Number(item.quantite || 0),
     0
   );
@@ -109,10 +150,11 @@ export function CartProvider({ children }) {
   return (
     <CartContext.Provider
       value={{
-        cart,
+        cart: activeCart,
+        isClient,
         itemCount,
         estimatedTotal,
-        isOpen,
+        isOpen: isClient && isOpen,
         openCart,
         closeCart,
         addToCart,

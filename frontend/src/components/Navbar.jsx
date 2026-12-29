@@ -7,6 +7,7 @@ import {
   LogIn,
   LogOut,
   Moon,
+  Package,
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
@@ -25,9 +26,12 @@ export function Navbar({ activePage, onNavigate }) {
   const { isDark, toggleTheme } = useTheme();
   const { itemCount, openCart } = useCart();
 
+  const isClient = user?.role === 'CLIENT';
+
   const navItems = [
     { id: 'accueil', label: 'Accueil', icon: Home },
     { id: 'catalogue', label: 'Catalogue', icon: ShoppingBag },
+    ...(isClient ? [{ id: 'commandes', label: 'Commandes', icon: Package }] : []),
     { id: 'signalements', label: 'Signalements', icon: Sprout },
     ...(user ? [{ id: 'alertes', label: 'Alertes', icon: Bell }] : []),
     ...(user && (user.role === 'AGRICULTEUR' || user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN')
@@ -77,16 +81,18 @@ export function Navbar({ activePage, onNavigate }) {
           </nav>
 
           <div className="nav-actions">
-            <button
-              type="button"
-              className="cart-nav-btn"
-              onClick={openCart}
-              aria-label={`Ouvrir le panier (${itemCount} articles)`}
-              title="Panier"
-            >
-              <ShoppingCart size={16} aria-hidden="true" />
-              {itemCount > 0 && <span className="cart-nav-badge mono">{itemCount}</span>}
-            </button>
+            {isClient && (
+              <button
+                type="button"
+                className="cart-nav-btn"
+                onClick={openCart}
+                aria-label={`Ouvrir le panier (${itemCount} articles)`}
+                title="Panier"
+              >
+                <ShoppingCart size={16} aria-hidden="true" />
+                {itemCount > 0 && <span className="cart-nav-badge mono">{itemCount}</span>}
+              </button>
+            )}
 
             <button
               type="button"

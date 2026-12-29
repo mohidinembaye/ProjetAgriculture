@@ -6,7 +6,9 @@ const STATUS_CONFIG = {
   ASSIGNE: { label: 'ASSIGNE', className: 'status-badge--assigne', Icon: Sprout },
   COLLECTE_STOCKEE: { label: 'COLLECTE_STOCKEE', className: 'status-badge--collecte', Icon: PackageCheck },
   EN_VENTE: { label: 'EN_VENTE', className: 'status-badge--envente', Icon: CheckCircle2 },
-  REJETE: { label: 'REJETE', className: 'status-badge--rejete', Icon: XCircle }
+  REJETE: { label: 'REJETE', className: 'status-badge--rejete', Icon: XCircle },
+  CONFIRMEE: { label: 'CONFIRMEE', className: 'status-badge--envente', Icon: CheckCircle2 },
+  ANNULEE: { label: 'ANNULEE', className: 'status-badge--rejete', Icon: XCircle }
 };
 
 export function StatusBadge({ status }) {
@@ -22,6 +24,7 @@ export function StatusBadge({ status }) {
 
 const ROLE_CLASSES = {
   VISITEUR: 'role-badge--visiteur',
+  CLIENT: 'role-badge--client',
   AGRICULTEUR: 'role-badge--agriculteur',
   AGENT_TERRAIN: 'role-badge--agent',
   ADMIN: 'role-badge--admin'
