@@ -1,0 +1,20 @@
+{
+  "name": "ProjetAgricole Sénégal — Terroir, Météo & IA Wolof",
+  "short_name": "ProjetAgricole",
+  "description": "Plateforme agricole sénégalaise : récoltes certifiées, météo live 7 jours, diagnostic IA et assistant vocal Wolof.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0F6B46",
+  "background_color": "#09110E",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

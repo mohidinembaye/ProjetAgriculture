@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { Leaf } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
+import { CartProvider } from './context/CartContext.jsx';
 import { ToastProvider } from './components/ToastProvider.jsx';
 import { Navbar } from './components/Navbar.jsx';
 import { AmbientMotionLayer } from './components/AmbientMotionLayer.jsx';
 import { LiveAgroTicker } from './components/LiveAgroTicker.jsx';
 import { LiquidWaveDivider } from './components/LiquidWaveDivider.jsx';
+import { CartDrawerModal } from './components/CartDrawerModal.jsx';
 import { WolofVoiceAssistant } from './components/WolofVoiceAssistant.jsx';
 import { LoginRegisterPage } from './pages/LoginRegisterPage.jsx';
 import { SignalementsPage } from './pages/SignalementsPage.jsx';
@@ -18,7 +20,8 @@ import { AlertesPage } from './pages/AlertesPage.jsx';
 
 function AppShell() {
   const { user, loading } = useAuth();
-  const [page, setPage] = useState('boutique');
+  const [page, setPage] = useState('accueil');
+  const [catalogRefreshKey, setCatalogRefreshKey] = useState(0);
 
   if (loading) {
     return (
@@ -32,7 +35,8 @@ function AppShell() {
 
   const activePage = !user && page === 'auth' ? 'auth' : page;
   const isFullBleed =
-    activePage === 'boutique' ||
+    activePage === 'accueil' ||
+    activePage === 'catalogue' ||
     (activePage === 'auth' && !user) ||
     (activePage !== 'signalements' &&
       activePage !== 'ia' &&
@@ -51,7 +55,7 @@ function AppShell() {
           className={isFullBleed ? 'page-reveal' : 'main-content page-reveal'}
         >
           {activePage === 'auth' && !user ? (
-            <LoginRegisterPage onSuccess={() => setPage('boutique')} onBack={() => setPage('boutique')} />
+            <LoginRegisterPage onSuccess={() => setPage('accueil')} onBack={() => setPage('accueil')} />
           ) : activePage === 'signalements' ? (
             <SignalementsPage onRequireAuth={() => setPage('auth')} />
           ) : activePage === 'ia' ? (
@@ -62,11 +66,18 @@ function AppShell() {
             <AgentTerrainPage onRequireAuth={() => setPage('auth')} />
           ) : activePage === 'admin' ? (
             <AdminPage onRequireAuth={() => setPage('auth')} />
+          ) : activePage === 'catalogue' ? (
+            <BoutiquePage view="catalog" onNavigate={setPage} refreshKey={catalogRefreshKey} />
           ) : (
-            <BoutiquePage onRequireAuth={() => setPage('auth')} />
+            <BoutiquePage view="home" onNavigate={setPage} refreshKey={catalogRefreshKey} />
           )}
         </div>
       </main>
+
+      <CartDrawerModal
+        onRequireAuth={() => setPage('auth')}
+        onOrderSuccess={() => setCatalogRefreshKey((k) => k + 1)}
+      />
 
       <WolofVoiceAssistant mode="floating" />
 
@@ -94,7 +105,9 @@ export default function App() {
     <ThemeProvider>
       <ToastProvider>
         <AuthProvider>
-          <AppShell />
+          <CartProvider>
+            <AppShell />
+          </CartProvider>
         </AuthProvider>
       </ToastProvider>
     </ThemeProvider>

@@ -2,12 +2,14 @@ import React from 'react';
 import {
   Bell,
   Brain,
+  Home,
   Leaf,
   LogIn,
   LogOut,
   Moon,
   ShieldCheck,
   ShoppingBag,
+  ShoppingCart,
   Sprout,
   Sun,
   Truck,
@@ -15,14 +17,17 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
+import { useCart } from '../context/CartContext.jsx';
 import { RoleBadge } from './StatusBadge.jsx';
 
 export function Navbar({ activePage, onNavigate }) {
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+  const { itemCount, openCart } = useCart();
 
   const navItems = [
-    { id: 'boutique', label: 'Boutique', icon: ShoppingBag },
+    { id: 'accueil', label: 'Accueil', icon: Home },
+    { id: 'catalogue', label: 'Catalogue', icon: ShoppingBag },
     { id: 'signalements', label: 'Signalements', icon: Sprout },
     ...(user ? [{ id: 'alertes', label: 'Alertes', icon: Bell }] : []),
     ...(user && (user.role === 'AGRICULTEUR' || user.role === 'AGENT_TERRAIN' || user.role === 'ADMIN')
@@ -43,7 +48,7 @@ export function Navbar({ activePage, onNavigate }) {
           <button
             type="button"
             className="brand-btn"
-            onClick={() => onNavigate('boutique')}
+            onClick={() => onNavigate('accueil')}
             aria-label="Accueil ProjetAgricole"
           >
             <span className="brand-mark">
@@ -74,6 +79,17 @@ export function Navbar({ activePage, onNavigate }) {
           <div className="nav-actions">
             <button
               type="button"
+              className="cart-nav-btn"
+              onClick={openCart}
+              aria-label={`Ouvrir le panier (${itemCount} articles)`}
+              title="Panier"
+            >
+              <ShoppingCart size={16} aria-hidden="true" />
+              {itemCount > 0 && <span className="cart-nav-badge mono">{itemCount}</span>}
+            </button>
+
+            <button
+              type="button"
               className="theme-toggle-btn"
               onClick={toggleTheme}
               aria-label={isDark ? 'Activer le mode clair' : 'Activer le mode sombre'}
@@ -81,6 +97,7 @@ export function Navbar({ activePage, onNavigate }) {
             >
               {isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
             </button>
+
             {user ? (
               <>
                 <span className="user-pill">
@@ -96,7 +113,7 @@ export function Navbar({ activePage, onNavigate }) {
                   aria-label="Déconnexion"
                   onClick={logout}
                 >
-                  <LogOut size={15} aria-hidden="true" />
+                  <LogOut size={14} aria-hidden="true" />
                   <span className="hide-mobile">Quitter</span>
                 </button>
               </>
