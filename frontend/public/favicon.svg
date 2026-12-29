@@ -1,20 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="ProjetAgricole">
   <defs>
     <linearGradient id="pa-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0F6B46" />
+      <stop offset="0%" stop-color="#0A5A3A" />
+      <stop offset="50%" stop-color="#0F764C" />
       <stop offset="100%" stop-color="#10B981" />
     </linearGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#pa-grad)" />
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" />
+  <rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="url(#pa-grad)" />
+  <rect x="2.5" y="2.5" width="59" height="59" rx="14" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.2" />
   <path
-    d="M19 45C19 29 31 19 46 19C46 34 36 45 19 45Z"
+    d="M14 49C14 26 29 13 50 13C50 35 36 49 14 49Z"
     fill="#FFFFFF"
   />
   <path
-    d="M19 45L36 28"
-    stroke="#0F6B46"
-    stroke-width="3"
+    d="M15 48L39 24M24 39H35M29 34V24"
+    stroke="#0B623F"
+    stroke-width="3.2"
     stroke-linecap="round"
   />
 </svg>

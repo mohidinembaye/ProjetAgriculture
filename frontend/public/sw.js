@@ -1,8 +1,12 @@
-const CACHE_NAME = 'projetagricole-shell-v1';
+const CACHE_NAME = 'projetagricole-shell-v2';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/favicon.svg',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/icon-maskable-512.png',
+  '/apple-touch-icon.png',
   '/manifest.webmanifest'
 ];
 
