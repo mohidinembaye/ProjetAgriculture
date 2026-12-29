@@ -426,7 +426,7 @@ export function SenegalAgroMap({
                 fontSize: '0.74rem',
                 fontWeight: 600,
                 cursor: 'pointer',
-                background: mapStyle === 'street' ? 'var(--primary)' : 'transparent',
+                background: mapStyle === 'street' ? '#047857' : 'transparent',
                 color: mapStyle === 'street' ? '#FFFFFF' : 'var(--on-surface-variant)'
               }}
             >
@@ -446,7 +446,7 @@ export function SenegalAgroMap({
                 fontSize: '0.74rem',
                 fontWeight: 600,
                 cursor: 'pointer',
-                background: mapStyle === 'satellite' ? 'var(--primary)' : 'transparent',
+                background: mapStyle === 'satellite' ? '#047857' : 'transparent',
                 color: mapStyle === 'satellite' ? '#FFFFFF' : 'var(--on-surface-variant)'
               }}
             >

@@ -104,7 +104,7 @@ export function Navbar({ activePage, onNavigate }) {
               <button
                 type="button"
                 className={`btn ${activePage === 'auth' ? 'btn-dark' : 'btn-primary'}`}
-                style={{ minHeight: '36px', padding: '0.32rem 0.9rem', fontSize: '0.84rem' }}
+                style={{ minHeight: '44px', padding: '0.32rem 0.9rem', fontSize: '0.84rem' }}
                 onClick={() => onNavigate('auth')}
               >
                 <LogIn size={14} aria-hidden="true" />

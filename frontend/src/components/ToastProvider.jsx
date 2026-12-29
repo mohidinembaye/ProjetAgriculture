@@ -37,7 +37,7 @@ function ToastCard({ item, onDismiss }) {
           <button
             type="button"
             className="btn btn-primary"
-            style={{ minHeight: '32px', padding: '0.25rem 0.7rem', fontSize: '0.78rem', marginTop: '0.5rem' }}
+            style={{ minHeight: '40px', padding: '0.25rem 0.7rem', fontSize: '0.78rem', marginTop: '0.5rem' }}
             onClick={() => {
               item.action.onClick?.();
               onDismiss(item.id);
@@ -58,8 +58,8 @@ function ToastCard({ item, onDismiss }) {
           color: 'var(--outline)',
           cursor: 'pointer',
           padding: '0.15rem',
-          minHeight: '28px',
-          minWidth: '28px',
+          minHeight: '40px',
+          minWidth: '40px',
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center'

@@ -98,7 +98,7 @@ function getSoilMoistureMeta(pct) {
   if (pct < 25) return { label: 'Sol sec — arrosage prioritaire', tone: '#B91C1C' };
   if (pct < 45) return { label: 'Humidité modérée', tone: '#B45309' };
   if (pct <= 75) return { label: 'Humidité optimale', tone: '#0F6B46' };
-  return { label: 'Sol saturé', tone: '#0E1714' };
+  return { label: 'Sol saturé', tone: 'var(--on-surface)' };
 }
 
 export function IaDashboardPage({ onRequireAuth }) {

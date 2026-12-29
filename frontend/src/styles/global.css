@@ -889,10 +889,18 @@ select {
   transition: all var(--duration-state-change) var(--ease-spring);
 }
 
-.filter-chip:hover {
+.filter-chip:hover:not(:disabled) {
   border-color: var(--primary);
   color: var(--on-surface);
   background: var(--emerald-soft);
+}
+
+.filter-chip:disabled,
+.sunu-quick-tile:disabled,
+.sunu-quick-chip:disabled,
+.sunu-voice-seg-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .filter-chip.active {
@@ -1987,7 +1995,7 @@ textarea:focus,
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 0.78rem;
   border-radius: 9999px;
   border: 1px solid var(--outline-variant);
@@ -2122,8 +2130,8 @@ textarea:focus,
   min-height: 44px;
   border-radius: 50%;
   border: none;
-  background: var(--outline-variant);
-  color: #FFFFFF;
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2133,9 +2141,10 @@ textarea:focus,
 }
 
 .sunu-send-btn--ready {
-  background: linear-gradient(135deg, #0F6B46 0%, #10B981 100%);
+  background: linear-gradient(135deg, #065F46 0%, #047857 100%);
+  color: #FFFFFF;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(15, 107, 70, 0.28);
+  box-shadow: 0 4px 12px rgba(4, 120, 87, 0.28);
 }
 
 .sunu-send-btn--ready:hover {
@@ -2570,11 +2579,11 @@ textarea:focus,
   pointer-events: none;
 }
 
-.btn-primary:hover::after {
+.btn-primary:hover:not(:disabled)::after {
   transform: translateX(120%);
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   transform: translateY(-1px);
   box-shadow: 0 8px 20px rgba(15, 107, 70, 0.26);
 }
@@ -2699,10 +2708,25 @@ textarea:focus,
   border-color: var(--outline-variant);
 }
 
-[data-theme="dark"] .filter-chip.active {
-  background: var(--primary);
-  color: #062117;
-  border-color: var(--primary);
+[data-theme="dark"] .btn-secondary:hover:not(:disabled) {
+  background: var(--surface-container-high);
+  border-color: var(--emerald-border);
+}
+
+[data-theme="dark"] .btn-dark {
+  background: #1E332B;
+  color: #FFFFFF;
+  border-color: var(--emerald-border);
+}
+
+[data-theme="dark"] .btn-dark:hover:not(:disabled) {
+  background: #263F35;
+}
+
+[data-theme="dark"] .wizard-step-pill.active {
+  background: #047857;
+  color: #FFFFFF;
+  border-color: #10B981;
 }
 
 [data-theme="dark"] input,
@@ -2743,6 +2767,11 @@ textarea:focus,
 
 [data-theme="dark"] .sunu-voice-segmented {
   background: #0A130F;
+}
+
+[data-theme="dark"] .sunu-voice-seg-btn:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
 }
 
 [data-theme="dark"] .sunu-voice-seg-btn.active {
@@ -2787,14 +2816,14 @@ textarea:focus,
   color: var(--on-surface);
 }
 
-[data-theme="dark"] .sunu-audio-pill--active {
-  background: var(--primary);
-  color: #062117;
-  border-color: var(--primary);
+[data-theme="dark"] .sunu-mic-btn:not(.sunu-mic-btn--recording) {
+  background: #1E332B;
+  border: 1px solid var(--emerald-border);
+  color: #FFFFFF;
 }
 
 [data-theme="dark"] .sunu-msg-user-bubble {
-  background: linear-gradient(135deg, #0F6B46 0%, #10B981 100%);
+  background: linear-gradient(135deg, #065F46 0%, #047857 100%);
   color: #FFFFFF;
 }
 
@@ -3276,9 +3305,6 @@ textarea:focus,
 [data-theme="dark"] h2,
 [data-theme="dark"] h3,
 [data-theme="dark"] h4,
-[data-theme="dark"] p,
-[data-theme="dark"] label,
-[data-theme="dark"] strong,
 [data-theme="dark"] .font-headline,
 [data-theme="dark"] .brand-title,
 [data-theme="dark"] .card-title {
@@ -3294,23 +3320,35 @@ textarea:focus,
 }
 
 [data-theme="dark"] .btn-primary {
-  background: #059669;
+  background: #047857;
   color: #FFFFFF;
 }
 
 [data-theme="dark"] .btn-primary:hover:not(:disabled) {
-  background: #10B981;
+  background: #065F46;
   color: #FFFFFF;
 }
 
 [data-theme="dark"] .filter-chip.active {
-  background: #059669;
+  background: #047857;
   color: #FFFFFF;
   border-color: #10B981;
 }
 
+[data-theme="dark"] .filter-chip.active-subtle {
+  background: #1E332B;
+  color: #FFFFFF;
+  border-color: #34D399;
+}
+
+[data-theme="dark"] .filter-chip.active-alert {
+  background: var(--error-container);
+  color: var(--on-error-container);
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
 [data-theme="dark"] .sunu-audio-pill--active {
-  background: #059669;
+  background: #047857;
   color: #FFFFFF;
   border-color: #10B981;
 }
@@ -3366,7 +3404,7 @@ textarea:focus,
 
 [data-theme="dark"] .status-badge--envente {
   color: #FFFFFF;
-  background-color: #059669;
+  background-color: #047857;
   border-color: #10B981;
 }
 
@@ -3402,7 +3440,7 @@ textarea:focus,
 
 [data-theme="dark"] .role-badge--admin {
   color: #FFFFFF;
-  background-color: #059669;
+  background-color: #047857;
   border-color: #10B981;
 }
 

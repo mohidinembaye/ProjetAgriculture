@@ -957,7 +957,7 @@ function AssistantCore({ embedded = false, onClose = null }) {
                             onClick={handleTogglePause}
                             aria-label={speechPaused ? 'Reprendre' : 'Pause'}
                             className="sunu-audio-pill"
-                            style={{ width: '26px', padding: 0, justifyContent: 'center' }}
+                            style={{ width: '44px', minWidth: '44px', padding: 0, justifyContent: 'center' }}
                           >
                             {speechPaused ? <Play size={11} /> : <Pause size={11} />}
                           </button>
