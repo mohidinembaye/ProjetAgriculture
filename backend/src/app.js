@@ -1,4 +1,6 @@
 import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
 import cors from 'cors';
 import { createAuthMiddleware } from './middleware/authMiddleware.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -50,7 +52,8 @@ export function createApp({
   minioAdapter,
   dbHealthCheck,
   weatherAdapter = createWeatherAdapter(),
-  diseaseDetector = createDiseaseDetector()
+  diseaseDetector = createDiseaseDetector(),
+  staticDir = null
 }) {
   if (!config?.jwtSecret) {
     throw new Error('JWT_SECRET est obligatoire pour démarrer l\'application');
@@ -154,6 +157,13 @@ export function createApp({
       demoPassword: process.env.DEMO_SEED_PASSWORD || ''
     });
   });
+
+  if (staticDir && fs.existsSync(staticDir)) {
+    app.use(express.static(staticDir));
+    app.get(/^\/(?!api(?:\/|$)).*/, (_req, res) => {
+      res.sendFile(path.join(staticDir, 'index.html'));
+    });
+  }
 
   app.use(errorHandler);
   return app;

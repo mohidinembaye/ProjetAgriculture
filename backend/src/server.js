@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config/env.js';
 import { createPool, checkDbHealth } from './db/pool.js';
 import { createMinioAdapter, createMockMinioAdapter } from './adapters/minioAdapter.js';
@@ -12,6 +14,9 @@ import { createConfigStore } from './store/configStore.js';
 import { createIaStore } from './store/iaStore.js';
 import { createAlerteStore } from './store/alerteStore.js';
 import { createApp } from './app.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const frontendDistDir = path.resolve(__dirname, '../../frontend/dist');
 
 const config = loadConfig();
 const pool = createPool(config.dbUrl);
@@ -42,7 +47,8 @@ const app = createApp({
   config,
   stores,
   minioAdapter,
-  dbHealthCheck: () => checkDbHealth(pool)
+  dbHealthCheck: () => checkDbHealth(pool),
+  staticDir: frontendDistDir
 });
 
 app.listen(config.port, () => {
