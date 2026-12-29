@@ -229,13 +229,14 @@ select {
 .app-shell {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .top-navbar {
   position: sticky;
   top: 0;
   z-index: 600;
+  padding-top: env(safe-area-inset-top);
   background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -245,12 +246,19 @@ select {
 .top-navbar-inner {
   max-width: var(--container-max);
   margin: 0 auto;
-  padding: 0 var(--gutter-md);
-  height: 64px;
+  padding: 0 max(var(--gutter-md), env(safe-area-inset-right)) 0 max(var(--gutter-md), env(safe-area-inset-left));
+  height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--gutter-md);
+  gap: 0.5rem;
+}
+
+@media (min-width: 1024px) {
+  .top-navbar-inner {
+    height: 64px;
+    gap: var(--gutter-md);
+  }
 }
 
 .brand-btn {
@@ -4109,4 +4117,104 @@ textarea:focus,
 .mobile-nav .nav-btn {
   scroll-snap-align: start;
   white-space: nowrap;
+}
+
+/* =========================================================
+   Disposition native PWA Standalone (iOS & Android)
+   ========================================================= */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+button,
+a,
+.nav-btn,
+.filter-chip,
+.tab-pill {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.top-navbar,
+.mobile-nav,
+.agro-ticker-wrap,
+.brand-btn,
+.btn,
+.nav-btn {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cart-modal-header {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+
+.scroll-progress-bar {
+  top: env(safe-area-inset-top);
+}
+
+.mobile-nav .nav-btn.active {
+  position: relative;
+}
+
+.mobile-nav .nav-btn.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 24%;
+  right: 24%;
+  height: 2.5px;
+  border-radius: 0 0 999px 999px;
+  background: var(--primary);
+}
+
+@media (display-mode: standalone) {
+  .top-navbar-inner {
+    height: 56px;
+  }
+
+  .brand-title {
+    font-size: 0.96rem;
+  }
+
+  .mobile-nav {
+    padding-top: 0.42rem;
+    padding-left: max(0.35rem, env(safe-area-inset-left));
+    padding-right: max(0.35rem, env(safe-area-inset-right));
+    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
+    gap: 0.15rem;
+  }
+
+  .wolof-fab-wrap {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    right: max(14px, env(safe-area-inset-right));
+  }
+
+  .wolof-drawer {
+    top: calc(env(safe-area-inset-top) + 10px);
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    height: auto;
+    width: auto;
+    border-radius: 20px;
+  }
+
+  .toast-viewport {
+    top: calc(env(safe-area-inset-top) + 64px);
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    width: auto;
+  }
+
+  .hero-showcase {
+    min-height: clamp(460px, 68dvh, 660px);
+  }
+
+  .page-container,
+  .main-content {
+    padding-left: max(0.95rem, env(safe-area-inset-left));
+    padding-right: max(0.95rem, env(safe-area-inset-right));
+  }
 }
