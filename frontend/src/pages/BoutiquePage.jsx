@@ -231,65 +231,60 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
           </div>
         </header>
 
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }} aria-label="Filtres visuels">
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0.75rem' }}>
-            <div className="chip-group" role="group" aria-label="Catégories">
-              {CATEGORY_CHIPS.map((cat) => {
-                const Icon = cat.icon;
-                return (
-                  <button
-                    key={cat.value || 'ALL'}
-                    type="button"
-                    className={`filter-chip ${selectedCategory === cat.value ? 'active' : ''}`}
-                    onClick={() => setSelectedCategory(cat.value)}
-                  >
-                    <Icon size={15} aria-hidden="true" />
-                    <span>{cat.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="chip-group" role="group" aria-label="Disponibilité">
-              {STATUS_PILLS.map((pill) => {
-                const Icon = pill.icon;
-                return (
-                  <button
-                    key={pill.id}
-                    type="button"
-                    className={`filter-chip ${statusFilter === pill.id ? 'active-subtle' : ''}`}
-                    onClick={() => setStatusFilter(pill.id)}
-                  >
-                    <Icon size={14} aria-hidden="true" />
-                    <span>{pill.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+        <div className="card filter-select-grid" aria-label="Filtres du catalogue">
+          <div className="form-field">
+            <label htmlFor="cat-filter-select">
+              <LayoutGrid size={14} aria-hidden="true" /> Catégorie
+            </label>
+            <select
+              id="cat-filter-select"
+              className="input"
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+            >
+              {CATEGORY_CHIPS.map((cat) => (
+                <option key={cat.value || 'ALL'} value={cat.value}>
+                  {cat.label}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="chip-group" role="group" aria-label="Régions">
-            <button
-              type="button"
-              className={`filter-chip ${selectedRegion === '' ? 'active-subtle' : ''}`}
-              onClick={() => setSelectedRegion('')}
+          <div className="form-field">
+            <label htmlFor="status-filter-select">
+              <PackageCheck size={14} aria-hidden="true" /> Disponibilité
+            </label>
+            <select
+              id="status-filter-select"
+              className="input"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
             >
-              <MapPin size={13} />
-              <span>Toutes régions</span>
-            </button>
-            {SENEGAL_ZONES.map((z) => {
-              const active = selectedRegion.toLowerCase() === z.region.toLowerCase();
-              return (
-                <button
-                  key={z.region}
-                  type="button"
-                  className={`filter-chip ${active ? 'active-subtle' : ''}`}
-                  onClick={() => setSelectedRegion(active ? '' : z.region)}
-                >
+              {STATUS_PILLS.map((pill) => (
+                <option key={pill.id} value={pill.id}>
+                  {pill.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="region-filter-select">
+              <MapPin size={14} aria-hidden="true" /> Région
+            </label>
+            <select
+              id="region-filter-select"
+              className="input"
+              value={selectedRegion}
+              onChange={(e) => setSelectedRegion(e.target.value)}
+            >
+              <option value="">Toutes régions</option>
+              {SENEGAL_ZONES.map((z) => (
+                <option key={z.region} value={z.region}>
                   {z.region}
-                </button>
-              );
-            })}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 

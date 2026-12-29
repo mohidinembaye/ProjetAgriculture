@@ -299,8 +299,8 @@ export function CartDrawerModal({ onRequireAuth, onOrderSuccess }) {
                 </div>
               </div>
 
-              <div>
-                <label className="form-label" htmlFor="cart-full-name" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <div className="form-field">
+                <label className="form-label" htmlFor="cart-full-name">
                   <User size={14} /> Nom complet du destinataire
                 </label>
                 <input
@@ -314,40 +314,42 @@ export function CartDrawerModal({ onRequireAuth, onOrderSuccess }) {
                 {errors.fullName && <span className="field-hint-error">{errors.fullName}</span>}
               </div>
 
-              <div>
-                <label className="form-label" htmlFor="cart-phone" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Phone size={14} /> Téléphone (Sénégal)
-                </label>
-                <input
-                  id="cart-phone"
-                  type="tel"
-                  className="input mono"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="77 123 45 67"
-                />
-                {errors.phone && <span className="field-hint-error">{errors.phone}</span>}
+              <div className="form-grid-2">
+                <div className="form-field">
+                  <label className="form-label" htmlFor="cart-phone">
+                    <Phone size={14} /> Téléphone (Sénégal)
+                  </label>
+                  <input
+                    id="cart-phone"
+                    type="tel"
+                    className="input mono"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="77 123 45 67"
+                  />
+                  {errors.phone && <span className="field-hint-error">{errors.phone}</span>}
+                </div>
+
+                <div className="form-field">
+                  <label className="form-label" htmlFor="cart-region">
+                    <MapPin size={14} /> Région de livraison
+                  </label>
+                  <select
+                    id="cart-region"
+                    className="input"
+                    value={region}
+                    onChange={(e) => setRegion(e.target.value)}
+                  >
+                    {SENEGAL_ZONES.map((z) => (
+                      <option key={z.region} value={z.region}>
+                        {z.region}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              <div>
-                <label className="form-label" htmlFor="cart-region" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <MapPin size={14} /> Région de livraison
-                </label>
-                <select
-                  id="cart-region"
-                  className="input"
-                  value={region}
-                  onChange={(e) => setRegion(e.target.value)}
-                >
-                  {SENEGAL_ZONES.map((z) => (
-                    <option key={z.region} value={z.region}>
-                      {z.region}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
+              <div className="form-field">
                 <label className="form-label" htmlFor="cart-address">Adresse / Point de repère</label>
                 <textarea
                   id="cart-address"
@@ -360,24 +362,22 @@ export function CartDrawerModal({ onRequireAuth, onOrderSuccess }) {
                 {errors.address && <span className="field-hint-error">{errors.address}</span>}
               </div>
 
-              <div>
-                <div className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.4rem' }}>
+              <div className="form-field">
+                <label className="form-label" htmlFor="cart-payment">
                   <CreditCard size={14} /> Mode de règlement
-                </div>
-                <div style={{ display: 'grid', gap: '0.45rem' }}>
+                </label>
+                <select
+                  id="cart-payment"
+                  className="input"
+                  value={paymentMode}
+                  onChange={(e) => setPaymentMode(e.target.value)}
+                >
                   {PAYMENT_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className={`choice-card ${paymentMode === opt.id ? 'active' : ''}`}
-                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: '0.68rem 0.9rem' }}
-                      onClick={() => setPaymentMode(opt.id)}
-                    >
-                      <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>{opt.label}</span>
-                      {paymentMode === opt.id && <CheckCircle2 size={16} color="var(--primary)" />}
-                    </button>
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
                   ))}
-                </div>
+                </select>
               </div>
 
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.55rem', fontSize: '0.8rem', color: 'var(--on-surface-variant)', cursor: 'pointer' }}>

@@ -221,53 +221,56 @@ export function AlertesPage({ onRequireAuth }) {
         )}
       </section>
 
-      <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div className="chip-group">
-            {TYPE_PILLS.map((t) => {
-              const Icon = t.icon;
-              return (
-                <button
-                  key={t.value || 'ALL'}
-                  type="button"
-                  className={`filter-chip ${filterType === t.value ? 'active' : ''}`}
-                  onClick={() => setFilterType(t.value)}
-                >
-                  <Icon size={14} />
-                  <span>{t.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            className={`filter-chip ${onlyUnread ? 'active-subtle' : ''}`}
-            onClick={() => setOnlyUnread((u) => !u)}
+      <section className="card filter-select-grid" aria-label="Filtres des alertes">
+        <div className="form-field">
+          <label htmlFor="alerte-type-select">
+            <Bell size={14} aria-hidden="true" /> Type d’alerte
+          </label>
+          <select
+            id="alerte-type-select"
+            className="input"
+            value={filterType}
+            onChange={(e) => setFilterType(e.target.value)}
           >
-            <Bell size={14} />
-            <span>Non lues</span>
-          </button>
+            {TYPE_PILLS.map((t) => (
+              <option key={t.value || 'ALL'} value={t.value}>
+                {t.label}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <div className="chip-group">
-          {SEVERITY_PILLS.map((s) => (
-            <button
-              key={s.value || 'ALL'}
-              type="button"
-              className={`filter-chip ${
-                filterSeverity === s.value
-                  ? s.value === 'CRITIQUE' || s.value === 'HAUTE'
-                    ? 'active-alert'
-                    : 'active-subtle'
-                  : ''
-              }`}
-              style={{ minHeight: '34px', padding: '0.26rem 0.78rem', fontSize: '0.78rem' }}
-              onClick={() => setFilterSeverity(s.value)}
-            >
-              {s.label}
-            </button>
-          ))}
+        <div className="form-field">
+          <label htmlFor="alerte-severity-select">
+            <AlertTriangle size={14} aria-hidden="true" /> Sévérité
+          </label>
+          <select
+            id="alerte-severity-select"
+            className="input"
+            value={filterSeverity}
+            onChange={(e) => setFilterSeverity(e.target.value)}
+          >
+            {SEVERITY_PILLS.map((s) => (
+              <option key={s.value || 'ALL'} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="alerte-status-select">
+            <CheckCircle2 size={14} aria-hidden="true" /> Statut
+          </label>
+          <select
+            id="alerte-status-select"
+            className="input"
+            value={onlyUnread ? 'UNREAD' : 'ALL'}
+            onChange={(e) => setOnlyUnread(e.target.value === 'UNREAD')}
+          >
+            <option value="ALL">Toutes les alertes</option>
+            <option value="UNREAD">Non lues uniquement</option>
+          </select>
         </div>
       </section>
 

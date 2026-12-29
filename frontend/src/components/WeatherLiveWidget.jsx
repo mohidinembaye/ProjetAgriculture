@@ -131,30 +131,22 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
         </div>
 
         {typeof onRegionChange === 'function' && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-            {SENEGAL_ZONES.map((z) => {
-              const active = z.region.toLowerCase() === weather.region.toLowerCase();
-              return (
-                <button
-                  key={z.region}
-                  type="button"
-                  onClick={() => onRegionChange(z.region)}
-                  style={{
-                    minHeight: '38px',
-                    padding: '0.3rem 0.72rem',
-                    borderRadius: '9999px',
-                    border: active ? '1px solid #34D399' : '1px solid rgba(255,255,255,0.14)',
-                    background: active ? '#047857' : 'rgba(255,255,255,0.06)',
-                    color: active ? '#FFFFFF' : '#F0F7F4',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
-                  }}
-                >
+          <div className="form-field">
+            <label htmlFor="weather-region-select" style={{ color: '#D2E5DC' }}>
+              <MapPin size={13} aria-hidden="true" /> Région suivie
+            </label>
+            <select
+              id="weather-region-select"
+              className="select-dark"
+              value={weather.region}
+              onChange={(e) => onRegionChange(e.target.value)}
+            >
+              {SENEGAL_ZONES.map((z) => (
+                <option key={z.region} value={z.region}>
                   {z.region}
-                </button>
-              );
-            })}
+                </option>
+              ))}
+            </select>
           </div>
         )}
 

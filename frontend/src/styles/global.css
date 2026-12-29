@@ -3988,3 +3988,78 @@ textarea:focus,
   border: 1px solid var(--emerald-border);
   background: var(--emerald-soft);
 }
+
+/* =========================================================
+   Grilles de filtres & formulaires uniformes (<select>)
+   ========================================================= */
+.filter-select-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.85rem;
+  align-items: end;
+}
+
+@media (min-width: 640px) {
+  .filter-select-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.8rem;
+}
+
+@media (min-width: 520px) {
+  .form-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.form-field .form-label,
+.form-field label {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.form-field select,
+.form-field .input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.select-dark {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.select-dark option {
+  background: #0E1714;
+  color: #FFFFFF;
+}
+
+.select-dark:focus-visible {
+  border-color: #34D399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.24);
+}
