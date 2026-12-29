@@ -567,9 +567,54 @@ select {
 
 .bento-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--gutter-lg);
   align-items: start;
+  width: 100%;
+  max-width: 100%;
+}
+
+.bento-grid > *,
+.card,
+.bento-card,
+.card-dark,
+.main-shell,
+.main-content,
+.page-container,
+.page-header,
+.page-header > *,
+.tablist-pill,
+.wizard-steps-nav,
+.data-table-wrap,
+.form-field,
+.cart-modal-panel,
+.cart-modal-body {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.chip-group,
+.badge,
+.mono {
+  overflow-wrap: anywhere;
+}
+
+.page-title,
+.hero-title,
+.card-title,
+h1,
+h2,
+h3,
+h4,
+p {
+  overflow-wrap: break-word;
+}
+
+img,
+video,
+canvas,
+iframe {
+  max-width: 100%;
 }
 
 @media (min-width: 1024px) {
@@ -598,7 +643,7 @@ select {
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
   gap: var(--gutter-md);
 }
 
@@ -1456,7 +1501,7 @@ textarea:focus,
 
 .leaflet-popup-content {
   margin: 0 !important;
-  min-width: 225px;
+  min-width: min(225px, 72vw);
 }
 
 .leaflet-popup-tip {
@@ -2291,7 +2336,7 @@ textarea:focus,
 
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
   gap: var(--gutter-lg);
 }
 
@@ -3657,7 +3702,7 @@ textarea:focus,
 /* Popups Leaflet adaptatives Clair / Sombre */
 .agro-popup {
   font-family: var(--font-sans);
-  min-width: 225px;
+  min-width: min(225px, 72vw);
   background: var(--surface-container-lowest);
   color: var(--on-surface);
 }

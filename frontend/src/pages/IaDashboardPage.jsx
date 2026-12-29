@@ -893,7 +893,7 @@ export function IaDashboardPage({ onRequireAuth }) {
 
           {latestDiagnostic && (
             <section className="card surface-enter" aria-live="polite">
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.2rem', alignItems: 'center' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: '1.2rem', alignItems: 'center' }}>
                 <div>
                   <h3 style={{ margin: '0 0 0.6rem', fontSize: '1.2rem' }}>{latestDiagnostic.maladie_detectee}</h3>
                   <ul style={{ margin: 0, paddingLeft: '1.15rem', display: 'grid', gap: '0.3rem', fontSize: '0.9rem', color: 'var(--on-surface-variant)' }}>
