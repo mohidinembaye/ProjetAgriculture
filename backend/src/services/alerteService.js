@@ -58,6 +58,16 @@ export function createAlerteService({
         throw new AppError(403, 'Accès interdit : cette alerte appartient à un autre utilisateur', 'FORBIDDEN');
       }
 
+      // ABAC régional : une alerte de zone (user_id null) ne peut être marquée lue que par un utilisateur de cette région (ou ADMIN)
+      if (
+        alerte.user_id === null &&
+        user.role !== 'ADMIN' &&
+        user.region &&
+        String(alerte.region || '').trim().toLowerCase() !== String(user.region).trim().toLowerCase()
+      ) {
+        throw new AppError(403, 'Accès interdit : cette alerte concerne une autre région', 'FORBIDDEN');
+      }
+
       const updated = await alerteStore.markAsRead(id, user.id);
 
       if (auditStore) {

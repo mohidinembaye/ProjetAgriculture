@@ -165,11 +165,14 @@ export function createMemoryStores() {
         return s ? { ...s } : null;
       },
       async listAll() {
-        return Array.from(signalements.values()).map((s) => ({ ...s }));
+        return Array.from(signalements.values())
+          .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+          .map((s) => ({ ...s }));
       },
       async listByClientId(clientId) {
         return Array.from(signalements.values())
           .filter((s) => s.client_id === clientId)
+          .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
           .map((s) => ({ ...s }));
       },
       async updateByOwner({ id, titre, categorie, description, quantiteEstimee, unite, prixSouhaite, region }) {
@@ -364,6 +367,13 @@ export function createMemoryStores() {
           ? mouvements.filter((m) => m.produit_id === produitId)
           : mouvements;
         return [...list].reverse().map((m) => ({ ...m }));
+      },
+      async listByActor(acteurId, limit = 200, produitId = null) {
+        const maxLimit = Math.min(Math.max(Number(limit) || 200, 1), 1000);
+        const list = mouvements.filter(
+          (m) => m.acteur_id === acteurId && (!produitId || m.produit_id === produitId)
+        );
+        return [...list].reverse().slice(0, maxLimit).map((m) => ({ ...m }));
       },
       async createAjustement({ produitId, acteurId, typeMouvement, quantiteDelta, motif }) {
         return withLock(async () => {
@@ -671,6 +681,13 @@ export function createMemoryStores() {
       },
       async list() {
         return [...audits].reverse();
+      },
+      async listByActor(acteurId, limit = 200) {
+        const maxLimit = Math.min(Math.max(Number(limit) || 200, 1), 1000);
+        return [...audits]
+          .reverse()
+          .filter((a) => a.acteur_id === acteurId)
+          .slice(0, maxLimit);
       }
     },
 
@@ -827,6 +844,7 @@ export function createMemoryStores() {
         userId,
         culture,
         humiditeSolPct,
+        etatSol = null,
         superficieM2 = 1000,
         latitude,
         longitude,
@@ -841,6 +859,7 @@ export function createMemoryStores() {
           user_id: userId,
           culture,
           humidite_sol_pct: Number(humiditeSolPct),
+          etat_sol: etatSol,
           superficie_m2: Number(superficieM2),
           latitude: Number(latitude),
           longitude: Number(longitude),
@@ -868,6 +887,7 @@ export function createMemoryStores() {
               h.culture.toUpperCase() === culture.toUpperCase() &&
               (!marche || h.marche.toLowerCase() === marche.toLowerCase())
           )
+          .sort((a, b) => String(a.date_releve || '').localeCompare(String(b.date_releve || '')))
           .map((h) => Number(h.prix_kg));
       }
     },

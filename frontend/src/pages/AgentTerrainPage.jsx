@@ -115,6 +115,8 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
     quantite_delta: '',
     motif: ''
   });
+  const [ajustementFeedback, setAjustementFeedback] = useState(null);
+  const [actionError, setActionError] = useState('');
 
   const [releves, setReleves] = useState([]);
   const [releveForm, setReleveForm] = useState({
@@ -222,11 +224,13 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
   }
 
   async function handleAssigner(id) {
+    setActionError('');
     try {
       await apiRequest(`/api/signalements/${id}/assigner`, { method: 'PATCH', token });
       toast.success('Lot pris en charge.');
       await loadAll();
     } catch (err) {
+      setActionError(humanizeError(err).message);
       toast.apiError(err);
     }
   }
@@ -286,8 +290,8 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
       setReleveFeedback({ type: 'error', text: 'Indiquez le nom du marché.' });
       return;
     }
-    if (!Number.isFinite(prix) || prix <= 0) {
-      setReleveFeedback({ type: 'error', text: 'Prix FCFA/kg positif requis.' });
+    if (!Number.isFinite(prix) || prix < 10) {
+      setReleveFeedback({ type: 'error', text: 'Prix minimum : 10 FCFA/kg.' });
       return;
     }
     setReleveFeedback(null);
@@ -300,7 +304,7 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
           region: releveForm.region,
           culture: releveForm.culture,
           marche: releveForm.marche.trim(),
-          prix_fcfa_kg: prix,
+          prix_kg: prix,
           date_releve: releveForm.date_releve
         }
       });
@@ -309,10 +313,10 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
         region: releveForm.region,
         culture: releveForm.culture,
         marche: releveForm.marche.trim(),
-        prix_fcfa_kg: prix,
+        prix_kg: prix,
         date_releve: releveForm.date_releve
       };
-      setReleves((prev) => [created, ...prev]);
+      setReleves((prev) => [created, ...prev.filter((r) => r.id !== created.id)]);
       setReleveForm((prev) => ({ ...prev, marche: '', prix_fcfa_kg: '' }));
       setReleveFeedback({ type: 'success', text: 'Relevé enregistré.' });
       toast.success('Relevé enregistré.');
@@ -325,6 +329,7 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
   }
 
   async function handleOrderStatut(orderId, nextStatut, label) {
+    setActionError('');
     setUpdatingOrderId(orderId);
     try {
       await apiRequest(`/api/commandes/${orderId}/statut`, {
@@ -335,6 +340,7 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
       toast.success(`Commande passée à : ${label}.`);
       await loadAll();
     } catch (err) {
+      setActionError(humanizeError(err).message);
       toast.apiError(err);
     } finally {
       setUpdatingOrderId(null);
@@ -343,6 +349,7 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
 
   async function handleAjustement(e) {
     e.preventDefault();
+    setAjustementFeedback(null);
     try {
       await apiRequest('/api/stock/ajustements', {
         method: 'POST',
@@ -355,9 +362,11 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
         }
       });
       setAjustement({ produit_id: '', type_mouvement: 'AJUSTEMENT', quantite_delta: '', motif: '' });
+      setAjustementFeedback({ type: 'success', text: 'Mouvement enregistré.' });
       toast.success('Mouvement enregistré.');
       await loadAll();
     } catch (err) {
+      setAjustementFeedback({ type: 'error', text: humanizeError(err).message });
       toast.apiError(err);
     }
   }
@@ -369,6 +378,12 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
           <h1 className="page-title">{sectionMeta.title}</h1>
         </div>
       </header>
+
+      {actionError && (
+        <div className="alert-banner alert-error" role="alert" style={{ marginBottom: 0 }}>
+          <span>{actionError}</span>
+        </div>
+      )}
 
       {tab === 'dashboard' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
@@ -910,6 +925,19 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
               </div>
               <button type="submit" className="btn btn-primary">Enregistrer</button>
             </form>
+            {ajustementFeedback && (
+              <div
+                role={ajustementFeedback.type === 'error' ? 'alert' : 'status'}
+                style={{
+                  marginTop: '0.65rem',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  color: ajustementFeedback.type === 'error' ? 'var(--error)' : 'var(--primary)'
+                }}
+              >
+                {ajustementFeedback.text}
+              </div>
+            )}
           </section>
 
           <section className="card" aria-label="Relevé de prix marché Louma" style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
@@ -961,7 +989,7 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
                 <input
                   id="rel-prix"
                   type="number"
-                  min="1"
+                  min="10"
                   step="1"
                   required
                   className="input mono"
@@ -1112,6 +1140,16 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
         <div
           role="dialog"
           aria-modal="true"
+          aria-label={
+            modal.type === 'collecter'
+              ? `Collecter ${modal.sig.titre}`
+              : modal.type === 'publier'
+              ? `Publier ${modal.sig.titre}`
+              : `Rejeter ${modal.sig.titre}`
+          }
+          onClick={() => {
+            if (!submittingModal) setModal(null);
+          }}
           style={{
             position: 'fixed',
             inset: 0,
@@ -1124,7 +1162,11 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
             zIndex: 900
           }}
         >
-          <div className="card surface-enter" style={{ width: '100%', maxWidth: '500px', maxHeight: 'calc(100dvh - 2rem)', overflowY: 'auto' }}>
+          <div
+            className="card surface-enter"
+            style={{ width: '100%', maxWidth: '500px', maxHeight: 'calc(100dvh - 2rem)', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
               <h2 style={{ margin: 0, fontSize: '1.18rem' }}>{modal.sig.titre}</h2>
               <button

@@ -49,18 +49,25 @@ export function SignalementsPage({ onRequireAuth }) {
   const [loadingList, setLoadingList] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
 
+  const initialZone =
+    SENEGAL_ZONES.find((z) => z.region === user?.region) ||
+    SENEGAL_ZONES.find((z) => z.region === 'Thiès') ||
+    SENEGAL_ZONES[0];
+
   const [titre, setTitre] = useState('');
   const [categorie, setCategorie] = useState('FRUITS');
   const [quantite, setQuantite] = useState('120');
   const [prixSouhaite, setPrixSouhaite] = useState('550');
-  const [region, setRegion] = useState(user?.region || 'Thiès');
-  const [latitude, setLatitude] = useState('14.7886');
-  const [longitude, setLongitude] = useState('-16.9260');
+  const [region, setRegion] = useState(initialZone.region);
+  const [latitude, setLatitude] = useState(String(initialZone.latitude));
+  const [longitude, setLongitude] = useState(String(initialZone.longitude));
   const [uploadedKey, setUploadedKey] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [editingSig, setEditingSig] = useState(null);
   const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -120,14 +127,17 @@ export function SignalementsPage({ onRequireAuth }) {
     if (!file) return;
 
     if (!ALLOWED_TYPES.includes(file.type)) {
+      setUploadError('Format accepté : JPEG, PNG ou WEBP.');
       toast.warning('Format accepté : JPEG, PNG ou WEBP.');
       return;
     }
     if (file.size > MAX_BYTES) {
+      setUploadError('Taille maximale : 5 Mo.');
       toast.warning('Taille maximale : 5 Mo.');
       return;
     }
 
+    setUploadError('');
     setPreviewUrl(URL.createObjectURL(file));
     setUploading(true);
     try {
@@ -143,6 +153,7 @@ export function SignalementsPage({ onRequireAuth }) {
       setUploadedKey(res.objectKey);
       toast.success('Photo enregistrée.');
     } catch (err) {
+      setUploadError(humanizeError(err).message);
       toast.apiError(err);
       setUploadedKey('');
     } finally {
@@ -303,7 +314,8 @@ export function SignalementsPage({ onRequireAuth }) {
                         type="button"
                         className="btn btn-secondary"
                         style={{ minHeight: '38px', padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}
-                        onClick={() =>
+                        onClick={() => {
+                          setEditError('');
                           setEditingSig({
                             id: sig.id,
                             titre: sig.titre || '',
@@ -311,8 +323,8 @@ export function SignalementsPage({ onRequireAuth }) {
                             region: sig.region || 'Thiès',
                             quantite_estimee: String(sig.quantite_estimee ?? ''),
                             prix_souhaite: String(sig.prix_souhaite ?? '')
-                          })
-                        }
+                          });
+                        }}
                       >
                         <Pencil size={13} aria-hidden="true" />
                         <span>Modifier</span>
@@ -492,6 +504,12 @@ export function SignalementsPage({ onRequireAuth }) {
                   />
                 </label>
 
+                {uploadError && (
+                  <div role="alert" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--error)' }}>
+                    {uploadError}
+                  </div>
+                )}
+
                 {previewUrl && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
                     <SmartImage
@@ -527,6 +545,9 @@ export function SignalementsPage({ onRequireAuth }) {
           role="dialog"
           aria-modal="true"
           aria-label="Modifier ma récolte"
+          onClick={() => {
+            if (!editSaving) setEditingSig(null);
+          }}
           style={{
             position: 'fixed',
             inset: 0,
@@ -542,8 +563,10 @@ export function SignalementsPage({ onRequireAuth }) {
           <form
             className="card surface-enter"
             style={{ width: '100%', maxWidth: '460px', maxHeight: 'calc(100dvh - 2rem)', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
+            onClick={(e) => e.stopPropagation()}
             onSubmit={async (e) => {
               e.preventDefault();
+              setEditError('');
               setEditSaving(true);
               try {
                 await apiRequest(`/api/signalements/${editingSig.id}`, {
@@ -561,6 +584,7 @@ export function SignalementsPage({ onRequireAuth }) {
                 setEditingSig(null);
                 await loadSignalements();
               } catch (err) {
+                setEditError(humanizeError(err).message);
                 toast.apiError(err);
               } finally {
                 setEditSaving(false);
@@ -649,6 +673,12 @@ export function SignalementsPage({ onRequireAuth }) {
                 />
               </div>
             </div>
+
+            {editError && (
+              <div role="alert" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--error)' }}>
+                {editError}
+              </div>
+            )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.25rem' }}>
               <button type="button" className="btn btn-secondary" onClick={() => setEditingSig(null)}>

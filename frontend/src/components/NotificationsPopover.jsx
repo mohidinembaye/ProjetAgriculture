@@ -4,12 +4,14 @@ import { apiRequest } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 const ALERT_TYPE_LABELS = {
+  METEO_DANGEREUSE: 'Météo dangereuse',
   SECHERESSE: 'Risque de sécheresse',
   FORTE_PLUIE: 'Fortes pluies',
   PLUIE_INTENSE: 'Pluie intense',
   CANICULE: 'Forte chaleur',
   VENT_FORT: 'Vents forts',
   INONDATION: 'Risque d’inondation',
+  MALADIE_ZONE: 'Maladie / foyer',
   MALADIE: 'Alerte sanitaire',
   MALADIE_PLANTE: 'Maladie végétale',
   RAVAGEUR: 'Risque ravageurs',

@@ -56,6 +56,15 @@ function getCropLabel(code) {
 }
 
 const MARKETS = ['Dakar', 'Thiès', 'Saint-Louis', 'Louga', 'Kaolack', 'Ziguinchor', 'Touba'];
+const DEFAULT_SELL_THRESHOLDS = {
+  OIGNON: '470',
+  TOMATE: '520',
+  MAIS: '325',
+  MIL: '295',
+  RIZ: '425',
+  ARACHIDE: '510',
+  MANGUE: '540'
+};
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -107,38 +116,45 @@ export function IaDashboardPage({ onRequireAuth }) {
 
   const [activeTab, setActiveTab] = useState('rendements');
 
+  const defaultZone =
+    SENEGAL_ZONES.find((z) => z.region === user?.region) ||
+    SENEGAL_ZONES.find((z) => z.region === 'Thiès') ||
+    SENEGAL_ZONES[0];
+
   const [cultureYield, setCultureYield] = useState('MAIS');
   const [superficieHa, setSuperficieHa] = useState('2.5');
-  const [regionYield, setRegionYield] = useState('Thiès');
-  const [latYield, setLatYield] = useState('14.7886');
-  const [lonYield, setLonYield] = useState('-16.9260');
+  const [regionYield, setRegionYield] = useState(defaultZone.region);
+  const [latYield, setLatYield] = useState(String(defaultZone.latitude));
+  const [lonYield, setLonYield] = useState(String(defaultZone.longitude));
   const [submittingYield, setSubmittingYield] = useState(false);
   const [yieldFeedback, setYieldFeedback] = useState(null);
   const [latestPrediction, setLatestPrediction] = useState(null);
   const [predictions, setPredictions] = useState([]);
 
   const [cultureDisease, setCultureDisease] = useState('TOMATE');
-  const [regionDisease, setRegionDisease] = useState('Thiès');
+  const [regionDisease, setRegionDisease] = useState(defaultZone.region);
   const [uploadedKey, setUploadedKey] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [submittingDisease, setSubmittingDisease] = useState(false);
+  const [diseaseFeedback, setDiseaseFeedback] = useState(null);
   const [latestDiagnostic, setLatestDiagnostic] = useState(null);
   const [diagnostics, setDiagnostics] = useState([]);
 
   const [culturePrice, setCulturePrice] = useState('OIGNON');
-  const [marchePrice, setMarchePrice] = useState('Dakar');
+  const [marchePrice, setMarchePrice] = useState(MARKETS.includes(user?.region) ? user.region : 'Dakar');
   const [horizonJours, setHorizonJours] = useState('14');
-  const [seuilFavorable, setSeuilFavorable] = useState('470');
+  const [seuilFavorable, setSeuilFavorable] = useState(DEFAULT_SELL_THRESHOLDS.OIGNON);
   const [submittingPrice, setSubmittingPrice] = useState(false);
+  const [priceFeedback, setPriceFeedback] = useState(null);
   const [priceForecast, setPriceForecast] = useState(null);
 
   const [cultureIrrig, setCultureIrrig] = useState('TOMATE');
-  const [regionIrrig, setRegionIrrig] = useState('Thiès');
+  const [regionIrrig, setRegionIrrig] = useState(defaultZone.region);
   const [etatSol, setEtatSol] = useState('MODERE');
   const [superficieM2, setSuperficieM2] = useState('1200');
-  const [latIrrig, setLatIrrig] = useState('14.7886');
-  const [lonIrrig, setLonIrrig] = useState('-16.9260');
+  const [latIrrig, setLatIrrig] = useState(String(defaultZone.latitude));
+  const [lonIrrig, setLonIrrig] = useState(String(defaultZone.longitude));
   const [submittingIrrig, setSubmittingIrrig] = useState(false);
   const [irrigFeedback, setIrrigFeedback] = useState(null);
   const [latestPlan, setLatestPlan] = useState(null);
@@ -243,6 +259,7 @@ export function IaDashboardPage({ onRequireAuth }) {
 
   async function handlePredictPrice(e) {
     e.preventDefault();
+    setPriceFeedback(null);
     setSubmittingPrice(true);
     try {
       const body = { culture: culturePrice, marche: marchePrice, horizon_jours: Number(horizonJours) };
@@ -251,8 +268,10 @@ export function IaDashboardPage({ onRequireAuth }) {
       }
       const data = await apiRequest('/api/ia/prix', { method: 'POST', token, body });
       setPriceForecast(data.prevision);
+      setPriceFeedback({ type: 'success', text: `Prévision J+${horizonJours} calculée.` });
       toast.success(`Prévision J+${horizonJours} calculée.`);
     } catch (err) {
+      setPriceFeedback({ type: 'error', text: humanizeError(err).message });
       toast.apiError(err);
     } finally {
       setSubmittingPrice(false);
@@ -296,14 +315,17 @@ export function IaDashboardPage({ onRequireAuth }) {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!ALLOWED_TYPES.includes(file.type)) {
+      setDiseaseFeedback({ type: 'error', text: 'Format accepté : JPEG, PNG ou WEBP.' });
       toast.warning('Format accepté : JPEG, PNG ou WEBP.');
       return;
     }
     if (file.size > MAX_BYTES) {
+      setDiseaseFeedback({ type: 'error', text: 'Taille maximale : 5 Mo.' });
       toast.warning('Taille maximale : 5 Mo.');
       return;
     }
 
+    setDiseaseFeedback(null);
     setPreviewUrl(URL.createObjectURL(file));
     setUploading(true);
     try {
@@ -317,8 +339,10 @@ export function IaDashboardPage({ onRequireAuth }) {
         isFormData: true
       });
       setUploadedKey(res.objectKey);
+      setDiseaseFeedback({ type: 'success', text: 'Photo téléversée.' });
       toast.success('Photo téléversée.');
     } catch (err) {
+      setDiseaseFeedback({ type: 'error', text: humanizeError(err).message });
       toast.apiError(err);
     } finally {
       setUploading(false);
@@ -328,9 +352,11 @@ export function IaDashboardPage({ onRequireAuth }) {
   async function handleDiagnoseDisease(e) {
     e.preventDefault();
     if (!uploadedKey) {
+      setDiseaseFeedback({ type: 'error', text: 'Téléversez d’abord une photo de feuille.' });
       toast.warning('Téléversez d’abord une photo de feuille.');
       return;
     }
+    setDiseaseFeedback(null);
     setSubmittingDisease(true);
     try {
       const zone = SENEGAL_ZONES.find((z) => z.region === regionDisease);
@@ -347,8 +373,10 @@ export function IaDashboardPage({ onRequireAuth }) {
       });
       setLatestDiagnostic(data.diagnostic);
       setDiagnostics((prev) => [data.diagnostic, ...prev]);
+      setDiseaseFeedback({ type: 'success', text: `Résultat : ${data.diagnostic.maladie_detectee}.` });
       toast.success(`Résultat : ${data.diagnostic.maladie_detectee}.`);
     } catch (err) {
+      setDiseaseFeedback({ type: 'error', text: humanizeError(err).message });
       toast.apiError(err);
     } finally {
       setSubmittingDisease(false);
@@ -579,7 +607,11 @@ export function IaDashboardPage({ onRequireAuth }) {
                     id="price-culture-select"
                     className="input"
                     value={culturePrice}
-                    onChange={(e) => setCulturePrice(e.target.value)}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setCulturePrice(next);
+                      setSeuilFavorable(DEFAULT_SELL_THRESHOLDS[next] || '');
+                    }}
                   >
                     {CROPS.map((c) => (
                       <option key={c.id} value={c.id}>{c.label}</option>
@@ -635,6 +667,18 @@ export function IaDashboardPage({ onRequireAuth }) {
                   <span>{submittingPrice ? 'Analyse...' : 'Analyser'}</span>
                 </button>
               </div>
+              {priceFeedback && (
+                <div
+                  role={priceFeedback.type === 'error' ? 'alert' : 'status'}
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: priceFeedback.type === 'error' ? 'var(--error)' : 'var(--primary)'
+                  }}
+                >
+                  {priceFeedback.text}
+                </div>
+              )}
             </form>
           </section>
 
@@ -753,7 +797,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                     id="irrig-area"
                     type="number"
                     min="10"
-                    step="50"
+                    step="10"
                     required
                     value={superficieM2}
                     onChange={(e) => setSuperficieM2(e.target.value)}
@@ -931,6 +975,18 @@ export function IaDashboardPage({ onRequireAuth }) {
                   <span>{submittingDisease ? 'Analyse...' : 'Analyser la photo'}</span>
                 </button>
               </div>
+              {diseaseFeedback && (
+                <div
+                  role={diseaseFeedback.type === 'error' ? 'alert' : 'status'}
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: diseaseFeedback.type === 'error' ? 'var(--error)' : 'var(--primary)'
+                  }}
+                >
+                  {diseaseFeedback.text}
+                </div>
+              )}
             </form>
           </section>
 

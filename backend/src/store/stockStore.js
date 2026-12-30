@@ -35,6 +35,32 @@ export function createStockStore(pool) {
       }));
     },
 
+    async listByActor(acteurId, limit = 200, produitId = null) {
+      const maxLimit = Math.min(Math.max(Number(limit) || 200, 1), 1000);
+      const params = [acteurId];
+      let where = 'WHERE sm.acteur_id = $1';
+      if (produitId) {
+        params.push(produitId);
+        where += ` AND sm.produit_id = $${params.length}`;
+      }
+      params.push(maxLimit);
+      const { rows } = await pool.query(
+        `SELECT sm.*, p.titre AS produit_titre
+         FROM stock_mouvements sm
+         JOIN produits_boutique p ON p.id = sm.produit_id
+         ${where}
+         ORDER BY sm.created_at DESC
+         LIMIT $${params.length}`,
+        params
+      );
+      return rows.map((r) => ({
+        ...r,
+        quantite_delta: Number(r.quantite_delta),
+        stock_avant: Number(r.stock_avant),
+        stock_apres: Number(r.stock_apres)
+      }));
+    },
+
     async createAjustement({ produitId, acteurId, typeMouvement, quantiteDelta, motif }) {
       const client = await pool.connect();
       try {

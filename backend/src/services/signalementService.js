@@ -49,6 +49,9 @@ export function createSignalementService({ signalementStore, auditStore, imageMe
       const images = [];
       for (const key of imageKeys) {
         const meta = imageMetaStore ? await imageMetaStore.findByKey('signalements', key) : null;
+        if (meta && meta.ownerId && meta.ownerId !== user.id && user.role !== 'ADMIN') {
+          throw new AppError(403, 'Accès interdit : cette image appartient à un autre utilisateur', 'FORBIDDEN');
+        }
         images.push({
           bucket: meta?.bucket || 'signalements',
           objectKey: key,

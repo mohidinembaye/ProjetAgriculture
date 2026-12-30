@@ -20,6 +20,17 @@ export function createStockService({ produitStore, stockStore, auditStore }) {
       return stockStore.listMouvements(produitId);
     },
 
+    async listMouvementsByActor(acteurId, limit = 200, produitId = null) {
+      if (produitId && !UUID_REGEX.test(produitId)) {
+        throw new AppError(400, 'Identifiant produit invalide (UUID attendu)', 'INVALID_UUID');
+      }
+      if (typeof stockStore.listByActor === 'function') {
+        return stockStore.listByActor(acteurId, limit, produitId);
+      }
+      const all = await stockStore.listMouvements(produitId);
+      return all.filter((m) => m.acteur_id === acteurId).slice(0, limit);
+    },
+
     async createAjustement(input, user, { ipAddress = null } = {}) {
       const produitId = input?.produit_id;
       if (!produitId || !UUID_REGEX.test(produitId)) {

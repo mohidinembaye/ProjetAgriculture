@@ -219,13 +219,17 @@ export function createIaService({
 
     async forecastMarketPrice(input, user, { ipAddress = null } = {}) {
       let historique = input?.historique_prix;
-      if ((historique === undefined || historique === null) && iaStore?.listHistoriquePrix && input?.culture) {
+      let sourceDonnees = 'REFERENCE_DEFAUT';
+      if (historique !== undefined && historique !== null) {
+        sourceDonnees = 'HISTORIQUE_REEL';
+      } else if (iaStore?.listHistoriquePrix && input?.culture) {
         const dbSeries = await iaStore.listHistoriquePrix({
           culture: String(input.culture).trim().toUpperCase(),
           marche: input?.marche || null
         });
         if (dbSeries.length >= 2) {
           historique = dbSeries;
+          sourceDonnees = 'HISTORIQUE_REEL';
         }
       }
 
@@ -234,7 +238,8 @@ export function createIaService({
         marche: input?.marche,
         horizon_jours: input?.horizon_jours ?? 7,
         historique_prix: historique,
-        seuil_vente_favorable: input?.seuil_vente_favorable
+        seuil_vente_favorable: input?.seuil_vente_favorable,
+        source_donnees: sourceDonnees
       });
 
       if (auditStore) {
@@ -284,6 +289,7 @@ export function createIaService({
         userId: user.id,
         culture: computed.culture,
         humiditeSolPct: computed.humidite_sol_pct,
+        etatSol: computed.etat_sol,
         superficieM2: computed.superficie_m2,
         latitude: lat,
         longitude: lon,

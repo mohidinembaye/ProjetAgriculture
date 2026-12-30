@@ -14,9 +14,17 @@ export function createZoneAlertScheduler({
   let sweepInFlight = false;
   let intervalHandle = null;
 
+  function normalizeZoneKey(value) {
+    return String(value || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase();
+  }
+
   function zoneKey(zone) {
-    if (zone?.id) return String(zone.id).toLowerCase();
-    if (zone?.region) return String(zone.region).trim().toLowerCase();
+    if (zone?.id) return normalizeZoneKey(zone.id);
+    if (zone?.region) return normalizeZoneKey(zone.region);
     return `${zone?.latitude},${zone?.longitude}`;
   }
 

@@ -29,6 +29,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../components/ToastProvider.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
+import { humanizeError } from '../utils/humanizeError.js';
 
 function AdminChartTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
@@ -61,12 +62,19 @@ const ENTITY_LABELS = {
   PRODUIT: 'Produit',
   COMMANDE: 'Commande',
   USER: 'Utilisateur',
-  SEUIL: 'Seuil'
+  CONFIG_SEUIL: 'Seuil système',
+  ALERTE: 'Alerte',
+  STOCK_MOUVEMENT: 'Mouvement stock',
+  HISTORIQUE_PRIX: 'Relevé prix',
+  DIAGNOSTIC_MALADIE: 'Diagnostic maladie',
+  PREDICTION_RENDEMENT: 'Prédiction rendement',
+  PLAN_IRRIGATION: 'Plan irrigation'
 };
 
 function formatAuditResult(val) {
   if (val === 'SUCCES') return 'Succès';
   if (val === 'ECHEC') return 'Échec';
+  if (val === 'REFUS') return 'Refus';
   return val || '—';
 }
 
@@ -102,12 +110,14 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
   const [updatingUserStatusId, setUpdatingUserStatusId] = useState(null);
   const [editingProduit, setEditingProduit] = useState(null);
   const [savingProduit, setSavingProduit] = useState(false);
+  const [produitError, setProduitError] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [hasLoaded, setHasLoaded] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [newUser, setNewUser] = useState({
     nom: '',
     email: '',
@@ -174,7 +184,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
       { name: 'Clients', count: counts.CLIENT, fill: '#10B981' },
       { name: 'Agriculteurs', count: counts.AGRICULTEUR, fill: '#047857' },
       { name: 'Agents', count: counts.AGENT_TERRAIN, fill: '#0F6B46' },
-      { name: 'Admins', count: counts.ADMIN, fill: '#1E332B' }
+      { name: 'Admins', count: counts.ADMIN, fill: '#059669' }
     ];
   }, [users]);
 
@@ -253,6 +263,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
   async function handleSaveProduit(e) {
     e.preventDefault();
     if (!editingProduit) return;
+    setProduitError('');
     setSavingProduit(true);
     try {
       await apiRequest(`/api/admin/produits/${editingProduit.id}`, {
@@ -268,6 +279,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
       setEditingProduit(null);
       await loadAll();
     } catch (err) {
+      setProduitError(humanizeError(err).message);
       toast.apiError(err);
     } finally {
       setSavingProduit(false);
@@ -290,7 +302,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
       header.join(';'),
       ...rows.map((c) =>
         [
-          `#${String(c.id).slice(0, 8)}`,
+          `#${String(c.id).slice(0, 8).toUpperCase()}`,
           new Date(c.created_at).toISOString(),
           c.destinataire_nom || '',
           c.region || '',
@@ -330,6 +342,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
 
   async function handleCreateUser(e) {
     e.preventDefault();
+    setCreateError('');
     setCreating(true);
     try {
       await apiRequest('/api/admin/users', {
@@ -342,6 +355,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
       setCreateOpen(false);
       await loadAll();
     } catch (err) {
+      setCreateError(humanizeError(err).message);
       toast.apiError(err);
     } finally {
       setCreating(false);
@@ -532,7 +546,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                   {(caisse.commandes || []).map((c) => (
                     <article key={c.id} className="agent-queue-card">
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        <strong className="mono" style={{ minWidth: 0 }}>#{String(c.id).slice(0, 8)}</strong>
+                        <strong className="mono" style={{ minWidth: 0 }}>#{String(c.id).slice(0, 8).toUpperCase()}</strong>
                         <StatusBadge status={c.statut} />
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', fontSize: '0.84rem' }}>
@@ -559,7 +573,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                     <tbody>
                       {(caisse.commandes || []).map((c) => (
                         <tr key={c.id}>
-                          <td className="mono">#{String(c.id).slice(0, 8)}</td>
+                          <td className="mono">#{String(c.id).slice(0, 8).toUpperCase()}</td>
                           <td className="mono">{new Date(c.created_at).toLocaleString('fr-FR')}</td>
                           <td className="mono" style={{ fontWeight: 700 }}>
                             {Number(c.montant_total || 0).toLocaleString('fr-FR')} FCFA
@@ -596,15 +610,16 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                         type="button"
                         className="btn btn-secondary"
                         style={{ minHeight: '38px', padding: '0.25rem 0.75rem', fontSize: '0.8rem', alignSelf: 'flex-start' }}
-                        onClick={() =>
+                        onClick={() => {
+                          setProduitError('');
                           setEditingProduit({
                             id: p.id,
                             titre: p.titre,
                             prix_unitaire: String(p.prix_unitaire ?? ''),
                             seuil_alerte: String(p.seuil_alerte ?? 10),
                             est_en_vente: Boolean(p.est_en_vente)
-                          })
-                        }
+                          });
+                        }}
                       >
                         <Pencil size={13} aria-hidden="true" />
                         <span>Modifier</span>
@@ -637,15 +652,16 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                               type="button"
                               className="btn btn-secondary"
                               style={{ minHeight: '36px', padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}
-                              onClick={() =>
+                              onClick={() => {
+                                setProduitError('');
                                 setEditingProduit({
                                   id: p.id,
                                   titre: p.titre,
                                   prix_unitaire: String(p.prix_unitaire ?? ''),
                                   seuil_alerte: String(p.seuil_alerte ?? 10),
                                   est_en_vente: Boolean(p.est_en_vente)
-                                })
-                              }
+                                });
+                              }}
                             >
                               <Pencil size={13} aria-hidden="true" />
                               <span>Modifier</span>
@@ -683,7 +699,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                 </select>
               </div>
             </div>
-            <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
+            <button type="button" className="btn btn-primary" onClick={() => { setCreateError(''); setCreateOpen(true); }}>
               <UserPlus size={15} aria-hidden="true" />
               <span>Créer un compte</span>
             </button>
@@ -863,6 +879,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                   <option value="">Tous les résultats</option>
                   <option value="SUCCES">Succès</option>
                   <option value="ECHEC">Échec</option>
+                  <option value="REFUS">Refus</option>
                 </select>
               </div>
               <div className="form-field" style={{ minWidth: 'min(180px, 100%)', flex: '1 1 180px', maxWidth: '240px', marginBottom: 0 }}>
@@ -873,7 +890,13 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                   <option value="PRODUIT">Produit</option>
                   <option value="COMMANDE">Commande</option>
                   <option value="USER">Utilisateur</option>
-                  <option value="SEUIL">Seuil</option>
+                  <option value="CONFIG_SEUIL">Seuil système</option>
+                  <option value="ALERTE">Alerte</option>
+                  <option value="STOCK_MOUVEMENT">Mouvement stock</option>
+                  <option value="HISTORIQUE_PRIX">Relevé prix</option>
+                  <option value="DIAGNOSTIC_MALADIE">Diagnostic maladie</option>
+                  <option value="PREDICTION_RENDEMENT">Prédiction rendement</option>
+                  <option value="PLAN_IRRIGATION">Plan irrigation</option>
                 </select>
               </div>
             </div>
@@ -988,6 +1011,12 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
               <span>Produit visible en vente dans la boutique</span>
             </label>
 
+            {produitError && (
+              <div role="alert" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--error)' }}>
+                {produitError}
+              </div>
+            )}
+
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
               <button type="button" className="btn btn-secondary" onClick={() => setEditingProduit(null)}>Annuler</button>
               <button type="submit" className="btn btn-primary" disabled={savingProduit}>
@@ -1045,6 +1074,12 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
               <label htmlFor="admin-new-pwd">Mot de passe (8+ caractères)</label>
               <input id="admin-new-pwd" className="input" type="password" minLength={8} required value={newUser.password} onChange={(e) => setNewUser((p) => ({ ...p, password: e.target.value }))} />
             </div>
+
+            {createError && (
+              <div role="alert" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--error)' }}>
+                {createError}
+              </div>
+            )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
               <button type="button" className="btn btn-secondary" onClick={() => setCreateOpen(false)}>Annuler</button>

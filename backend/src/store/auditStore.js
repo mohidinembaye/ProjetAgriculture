@@ -13,6 +13,15 @@ export function createAuditStore(pool) {
     async list() {
       const { rows } = await pool.query('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 200');
       return rows;
+    },
+
+    async listByActor(acteurId, limit = 200) {
+      const maxLimit = Math.min(Math.max(Number(limit) || 200, 1), 1000);
+      const { rows } = await pool.query(
+        'SELECT * FROM audit_logs WHERE acteur_id = $1 ORDER BY created_at DESC LIMIT $2',
+        [acteurId, maxLimit]
+      );
+      return rows;
     }
   };
 }

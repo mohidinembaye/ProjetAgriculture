@@ -10,8 +10,11 @@ export function createSignalementRouter({ signalementService, authMiddleware, au
     requireRole('AGENT_TERRAIN'),
     async (req, res, next) => {
       try {
-        const allAudits = auditStore ? await auditStore.list() : [];
-        const mine = allAudits.filter((a) => a.acteur_id === req.user.id);
+        const mine = auditStore
+          ? typeof auditStore.listByActor === 'function'
+            ? await auditStore.listByActor(req.user.id, 200)
+            : (await auditStore.list()).filter((a) => a.acteur_id === req.user.id)
+          : [];
         return res.status(200).json({ audits: mine });
       } catch (err) {
         return next(err);

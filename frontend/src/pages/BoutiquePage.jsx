@@ -74,7 +74,7 @@ function ProductCard({ produit, user, onAdd, onVisitorOrder }) {
               position: 'absolute',
               top: '0.65rem',
               left: '0.65rem',
-              background: produit.stock_disponible <= 0 ? 'var(--error)' : 'rgba(14, 23, 20, 0.84)',
+              background: produit.stock_disponible <= 0 ? '#B91C1C' : 'rgba(14, 23, 20, 0.84)',
               color: '#FFFFFF',
               borderColor: 'transparent'
             }}
@@ -145,6 +145,7 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
   const toast = useToast();
 
   const [allProduits, setAllProduits] = useState([]);
+  const [allProduitsUnfiltered, setAllProduitsUnfiltered] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedRegion, setSelectedRegion] = useState('');
@@ -170,7 +171,15 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
       if (isCatalog && statusFilter === 'IN_STOCK') params.set('en_stock', 'true');
       const qs = params.toString();
       const data = await apiRequest(`/api/boutique/produits${qs ? `?${qs}` : ''}`);
-      setAllProduits(data.produits || []);
+      const list = data.produits || [];
+      setAllProduits(list);
+      if (!selectedRegion && !selectedCategory && statusFilter === 'ALL') {
+        setAllProduitsUnfiltered(list);
+      } else if (!isCatalog && allProduitsUnfiltered.length === 0) {
+        apiRequest('/api/boutique/produits')
+          .then((full) => setAllProduitsUnfiltered(full.produits || []))
+          .catch(() => {});
+      }
       if (showToast) toast.info('Catalogue actualisé.');
     } catch (err) {
       toast.apiError(err);
@@ -217,7 +226,7 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
           <div>
             <h1 className="page-title">Catalogue des récoltes</h1>
             <p style={{ margin: '0.2rem 0 0', fontSize: '0.88rem', color: 'var(--on-surface-variant)' }}>
-              {produits.length} lot(s) disponibles
+              {produits.length} {produits.length > 1 ? 'lots disponibles' : 'lot disponible'}
             </p>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -460,17 +469,15 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
         <section id="carte-meteo-senegal" className="bento-grid" aria-label="Statistiques régionales et météo">
           <div className="card bento-7">
             <SenegalAgroStats
-              produits={allProduits}
+              produits={allProduitsUnfiltered.length > 0 ? allProduitsUnfiltered : allProduits}
               selectedRegion={selectedRegion}
               onRegionSelect={(reg) => setSelectedRegion(reg)}
+              hideVigilance={true}
               title="Statistiques régionales en temps réel"
             />
           </div>
           <div className="bento-5">
-            <WeatherLiveWidget
-              region={activeWeatherRegion}
-              onRegionChange={(reg) => setSelectedRegion(reg)}
-            />
+            <WeatherLiveWidget region={activeWeatherRegion} />
           </div>
         </section>
       </div>

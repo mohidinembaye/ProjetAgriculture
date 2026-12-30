@@ -51,6 +51,7 @@ function formatIrrigationPlan(row) {
     user_id: row.user_id,
     culture: row.culture,
     humidite_sol_pct: Number(row.humidite_sol_pct),
+    etat_sol: row.etat_sol ?? null,
     superficie_m2: superficieM2,
     latitude: Number(row.latitude),
     longitude: Number(row.longitude),
@@ -172,6 +173,7 @@ export function createIaStore(pool) {
       userId,
       culture,
       humiditeSolPct,
+      etatSol = null,
       superficieM2 = 1000,
       latitude,
       longitude,
@@ -182,13 +184,14 @@ export function createIaStore(pool) {
     }) {
       const res = await pool.query(
         `INSERT INTO plans_irrigation
-         (user_id, culture, humidite_sol_pct, superficie_m2, latitude, longitude, volume_mm, creneau_conseille, justification, meteo_snapshot)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)
+         (user_id, culture, humidite_sol_pct, etat_sol, superficie_m2, latitude, longitude, volume_mm, creneau_conseille, justification, meteo_snapshot)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)
          RETURNING *`,
         [
           userId,
           culture,
           humiditeSolPct,
+          etatSol,
           superficieM2,
           latitude,
           longitude,

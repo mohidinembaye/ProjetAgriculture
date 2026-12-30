@@ -19,6 +19,7 @@ import { apiRequest } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../components/ToastProvider.jsx';
+import { humanizeError } from '../utils/humanizeError.js';
 
 function formatOrderDate(value) {
   if (!value) return 'Date inconnue';
@@ -47,6 +48,7 @@ const PAYMENT_LABELS = {
 };
 
 const PAYMENT_STATUS_LABELS = {
+  A_LA_LIVRAISON: 'À la livraison',
   EN_ATTENTE: 'En attente',
   PAYE: 'Payé',
   PAYEE: 'Payé',
@@ -123,6 +125,7 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
   const [confirmCancelId, setConfirmCancelId] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
   const [confirmingReceiptId, setConfirmingReceiptId] = useState(null);
+  const [actionError, setActionError] = useState('');
 
   async function loadCommandes(showToast = false) {
     if (!token || !isClient) {
@@ -163,6 +166,7 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
   }, [commandes]);
 
   async function handleCancelOrder(id) {
+    setActionError('');
     setCancellingId(id);
     try {
       await apiRequest(`/api/commandes/${id}/annuler`, { method: 'POST', token });
@@ -170,6 +174,7 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
       setConfirmCancelId(null);
       await loadCommandes();
     } catch (err) {
+      setActionError(humanizeError(err).message);
       toast.apiError(err);
     } finally {
       setCancellingId(null);
@@ -177,12 +182,14 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
   }
 
   async function handleConfirmReceipt(id) {
+    setActionError('');
     setConfirmingReceiptId(id);
     try {
       await apiRequest(`/api/commandes/${id}/confirmer-reception`, { method: 'POST', token });
       toast.success('Réception confirmée. Merci pour votre commande.');
       await loadCommandes();
     } catch (err) {
+      setActionError(humanizeError(err).message);
       toast.apiError(err);
     } finally {
       setConfirmingReceiptId(null);
@@ -241,6 +248,12 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
           </button>
         </div>
       </header>
+
+      {actionError && (
+        <div className="alert-banner alert-error" role="alert" style={{ marginBottom: 0 }}>
+          <span>{actionError}</span>
+        </div>
+      )}
 
       {/* 3 mini-KPI */}
       <section className="orders-kpi-grid" aria-label="Synthèse des commandes">

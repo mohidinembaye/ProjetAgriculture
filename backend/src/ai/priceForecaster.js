@@ -74,7 +74,8 @@ export function forecastPrice({
   marche = 'Dakar',
   horizon_jours = 7,
   historique_prix = null,
-  seuil_vente_favorable = null
+  seuil_vente_favorable = null,
+  source_donnees = null
 } = {}) {
   const normCulture = typeof culture === 'string' ? culture.trim().toUpperCase() : '';
   if (!SUPPORTED_CROPS.has(normCulture)) {
@@ -161,6 +162,9 @@ export function forecastPrice({
 
   const confiance = Math.min(0.95, Math.round((0.72 + Math.min(series.length, 10) * 0.02) * 100) / 100);
 
+  const resolvedSource =
+    source_donnees || (historique_prix !== null && historique_prix !== undefined ? 'HISTORIQUE_REEL' : 'REFERENCE_DEFAUT');
+
   return {
     culture: normCulture,
     marche: normMarche,
@@ -172,6 +176,7 @@ export function forecastPrice({
     vente_favorable: venteFavorable,
     confiance,
     recommandation,
+    source_donnees: resolvedSource,
     historique_utilise: series,
     previsions
   };

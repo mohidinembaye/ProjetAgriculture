@@ -1464,7 +1464,7 @@ textarea:focus,
 }
 
 .wizard-step-pill.completed .wizard-step-circle {
-  background: var(--primary);
+  background: #047857;
   color: #FFFFFF;
 }
 
@@ -3612,9 +3612,9 @@ textarea:focus,
 }
 
 .order-timeline-step.is-done .order-timeline-dot {
-  background: var(--primary);
+  background: #047857;
   color: #FFFFFF;
-  border-color: var(--primary);
+  border-color: #047857;
 }
 
 .order-timeline-step.is-active .order-timeline-dot {
@@ -4251,10 +4251,10 @@ textarea:focus,
 }
 
 .cart-qty-control button {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  min-height: 34px;
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  min-height: 42px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -4279,10 +4279,10 @@ textarea:focus,
 }
 
 .cart-remove-btn {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  min-height: 34px;
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  min-height: 42px;
   padding: 0;
   border-radius: 50%;
   border: 1px solid var(--outline-variant);
@@ -4316,7 +4316,7 @@ textarea:focus,
 
 @media (min-width: 640px) {
   .filter-select-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

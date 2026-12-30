@@ -123,7 +123,7 @@ export function SenegalAgroStats({
 
       const tempVal =
         live?.temp_actuelle_c ?? live?.temperature_c ?? live?.meteo?.temp_actuelle_c ?? null;
-      const pluieVal = Number(live?.pluie_mm ?? live?.precipitations_mm ?? live?.meteo?.pluie_mm ?? 0);
+      const pluieVal = Number(live?.pluie_24h_mm ?? live?.pluie_mm ?? live?.meteo?.pluie_24h_mm ?? 0);
       const ventVal = Number(live?.vent_kmh ?? live?.meteo?.vent_kmh ?? 0);
       const riskRaw = live?.niveau_risque || (regionAlertes.length > 0 ? 'ELEVE' : 'NORMAL');
 

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Globe, Save, Settings2, User, UserCog, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from './ToastProvider.jsx';
+import { humanizeError } from '../utils/humanizeError.js';
 import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
 import { getRoleLabel } from './StatusBadge.jsx';
 
@@ -13,11 +14,13 @@ export function ProfileSettingsModal({ open, onClose }) {
   const [region, setRegion] = useState('Dakar');
   const [langue, setLangue] = useState(() => localStorage.getItem('pa_lang') || 'fr');
   const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     if (open && user) {
       setNom(user.nom || '');
       setRegion(user.region || 'Dakar');
+      setErrorMsg('');
     }
   }, [open, user]);
 
@@ -34,6 +37,7 @@ export function ProfileSettingsModal({ open, onClose }) {
 
   async function handleSave(e) {
     e.preventDefault();
+    setErrorMsg('');
     setSaving(true);
     try {
       await updateProfile({ nom, region });
@@ -41,6 +45,7 @@ export function ProfileSettingsModal({ open, onClose }) {
       toast.success('Profil et réglages enregistrés.');
       onClose?.();
     } catch (err) {
+      setErrorMsg(humanizeError(err).message);
       toast.apiError(err);
     } finally {
       setSaving(false);
@@ -134,6 +139,12 @@ export function ProfileSettingsModal({ open, onClose }) {
                 <option value="wo">Wolof</option>
               </select>
             </div>
+          </div>
+        )}
+
+        {errorMsg && (
+          <div role="alert" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--error)' }}>
+            {errorMsg}
           </div>
         )}
 
