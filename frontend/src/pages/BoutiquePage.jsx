@@ -55,7 +55,7 @@ const STATUS_OPTIONS = [
 function ProductCard({ produit, user, onAdd, onVisitorOrder }) {
   const primaryImg = getProductPrimaryImage(produit);
   const fallbackImg = getProductFallbackImage(produit);
-  const role = user?.role;
+  const role = String(user?.role || '').trim().toUpperCase();
   const isClient = role === 'CLIENT';
 
   return (
@@ -96,16 +96,17 @@ function ProductCard({ produit, user, onAdd, onVisitorOrder }) {
 
       <footer
         style={{
-          padding: '0.8rem 1.15rem 1.05rem',
+          padding: '0.8rem 1.05rem 1rem',
           borderTop: '1px solid var(--outline-variant)',
           display: 'flex',
+          flexWrap: 'wrap',
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: '0.5rem'
         }}
       >
-        <div>
-          <strong className="mono tabular-nums" style={{ fontSize: '0.98rem' }}>
+        <div style={{ minWidth: 0 }}>
+          <strong className="mono tabular-nums" style={{ fontSize: '0.96rem' }}>
             {Number(produit.prix_unitaire).toLocaleString('fr-FR')} FCFA
           </strong>
           <span style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>/{produit.unite}</span>
@@ -115,7 +116,7 @@ function ProductCard({ produit, user, onAdd, onVisitorOrder }) {
           <button
             type="button"
             className="btn btn-primary"
-            style={{ minHeight: '42px', padding: '0.4rem 0.9rem', fontSize: '0.84rem' }}
+            style={{ minHeight: '42px', padding: '0.4rem 0.9rem', fontSize: '0.84rem', flexShrink: 0 }}
             disabled={produit.stock_disponible <= 0}
             onClick={() => onAdd(produit)}
           >

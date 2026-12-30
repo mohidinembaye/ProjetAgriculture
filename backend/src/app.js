@@ -246,10 +246,23 @@ export function createApp({
   }
   app.use('/api/meteo', createMeteoRouter({ meteoService }));
 
-  // Endpoint public de configuration UI non-sensible (ne jamais exposer de mot de passe via HTTP)
+  // Endpoint public de configuration UI pour les environnements de démo explicitement activés via process.env
   app.get('/api/config/public', (_req, res) => {
-    const isDemoActive = Boolean(config.enableDemoSeed);
-    res.json({ enableDemoSeed: isDemoActive });
+    const isDemoActive = Boolean(config.enableDemoSeed && config.demoSeedPassword);
+    res.json({
+      enableDemoSeed: isDemoActive,
+      ...(isDemoActive
+        ? {
+            demoPassword: config.demoSeedPassword,
+            demoAccounts: [
+              { role: 'CLIENT', label: 'Client', email: 'client@projetagricole.sn' },
+              { role: 'AGRICULTEUR', label: 'Agriculteur', email: 'aminata@ferme.sn' },
+              { role: 'AGENT_TERRAIN', label: 'Agent terrain', email: 'agent@projetagricole.sn' },
+              { role: 'ADMIN', label: 'Admin', email: 'admin@projetagricole.sn' }
+            ]
+          }
+        : {})
+    });
   });
 
   if (staticDir && fs.existsSync(staticDir)) {

@@ -21,6 +21,7 @@ export function loadConfig(env = process.env) {
       bucketSignalements: env.MINIO_BUCKET_SIGNALEMENTS || 'signalements'
     },
     enableDemoSeed: env.ENABLE_DEMO_SEED === 'true',
+    demoSeedPassword: String(env.DEMO_SEED_PASSWORD || ''),
     corsOrigin: env.CORS_ORIGIN || '*'
   };
 }
