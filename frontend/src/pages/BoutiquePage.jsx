@@ -29,7 +29,7 @@ import { useToast } from '../components/ToastProvider.jsx';
 import { AmbientVideoBg } from '../components/AmbientVideoBg.jsx';
 import { LiquidWaveDivider } from '../components/LiquidWaveDivider.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
-import { SenegalAgroMap } from '../components/SenegalAgroMap.jsx';
+import { SenegalAgroStats } from '../components/SenegalAgroStats.jsx';
 import { WeatherLiveWidget } from '../components/WeatherLiveWidget.jsx';
 import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
 import { getProductFallbackImage, getProductPrimaryImage } from '../utils/media.js';
@@ -516,15 +516,14 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
           )}
         </section>
 
-        {/* Carte Interactive + Météo 7 jours */}
-        <section id="carte-meteo-senegal" className="bento-grid" aria-label="Carte et météo">
+        {/* Statistiques temps réel + Météo 7 jours */}
+        <section id="carte-meteo-senegal" className="bento-grid" aria-label="Statistiques régionales et météo">
           <div className="card bento-7">
-            <SenegalAgroMap
+            <SenegalAgroStats
               produits={allProduits}
               selectedRegion={selectedRegion}
               onRegionSelect={(reg) => setSelectedRegion(reg)}
-              height="395px"
-              title="Zones agricoles & météo"
+              title="Statistiques régionales en temps réel"
             />
           </div>
           <div className="bento-5">

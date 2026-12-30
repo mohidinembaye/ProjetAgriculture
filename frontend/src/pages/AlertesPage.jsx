@@ -12,7 +12,7 @@ import {
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/apiClient.js';
 import { useToast } from '../components/ToastProvider.jsx';
-import { SenegalAgroMap } from '../components/SenegalAgroMap.jsx';
+import { SenegalAgroStats } from '../components/SenegalAgroStats.jsx';
 
 const SEVERITY_ORDER = { CRITIQUE: 1, HAUTE: 2, AVERTISSEMENT: 3, INFO: 4 };
 
@@ -160,7 +160,7 @@ export function AlertesPage({ onRequireAuth }) {
       </header>
 
       <section className="card">
-        <SenegalAgroMap
+        <SenegalAgroStats
           alertes={alertes}
           selectable={canEvaluate}
           selectedRegion={evalRegion}
@@ -170,8 +170,7 @@ export function AlertesPage({ onRequireAuth }) {
             setEvalLon(String(longitude));
             setEvalRegion(region);
           }}
-          height="360px"
-          title="Carte des dangers détectés"
+          title="Statistiques de vigilance en temps réel"
         />
 
         {canEvaluate && (

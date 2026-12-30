@@ -36,7 +36,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/apiClient.js';
 import { useToast } from '../components/ToastProvider.jsx';
 import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
-import { SenegalAgroMap } from '../components/SenegalAgroMap.jsx';
+import { SenegalAgroStats } from '../components/SenegalAgroStats.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
 import { SENEGAL_ZONES, normalizeSevenDayForecast } from '../utils/senegalRegions.js';
 import { getDiagnosticPrimaryImage } from '../utils/media.js';
@@ -434,7 +434,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                     </div>
                   </div>
 
-                  <SenegalAgroMap
+                  <SenegalAgroStats
                     selectable={true}
                     selectedRegion={regionYield}
                     selectedPosition={{ latitude: Number(latYield), longitude: Number(lonYield) }}
@@ -443,7 +443,6 @@ export function IaDashboardPage({ onRequireAuth }) {
                       setLonYield(String(longitude));
                       setRegionYield(region);
                     }}
-                    height="275px"
                     title={`Zone parcelle : ${regionYield}`}
                   />
                 </div>
@@ -726,7 +725,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                     </div>
                   </div>
 
-                  <SenegalAgroMap
+                  <SenegalAgroStats
                     selectable={true}
                     selectedRegion={regionIrrig}
                     selectedPosition={{ latitude: Number(latIrrig), longitude: Number(lonIrrig) }}
@@ -735,8 +734,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                       setLonIrrig(String(longitude));
                       setRegionIrrig(region);
                     }}
-                    height="270px"
-                    title={`Localisation : ${regionIrrig}`}
+                    title={`Zone irrigation : ${regionIrrig}`}
                   />
                 </div>
               )}

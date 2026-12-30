@@ -18,7 +18,7 @@ import { apiRequest } from '../services/apiClient.js';
 import { useToast } from '../components/ToastProvider.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
-import { SenegalAgroMap } from '../components/SenegalAgroMap.jsx';
+import { SenegalAgroStats } from '../components/SenegalAgroStats.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
 import { getSignalementPrimaryImage } from '../utils/media.js';
 import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
@@ -428,7 +428,7 @@ export function SignalementsPage({ onRequireAuth }) {
 
             {step === 1 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                <SenegalAgroMap
+                <SenegalAgroStats
                   selectable={true}
                   selectedRegion={region}
                   selectedPosition={{ latitude: Number(latitude), longitude: Number(longitude) }}
@@ -437,8 +437,7 @@ export function SignalementsPage({ onRequireAuth }) {
                     setLongitude(String(lon));
                     setRegion(detectedReg);
                   }}
-                  height="265px"
-                  title={`Localisation (${region})`}
+                  title={`Statistiques de la zone (${region})`}
                 />
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
