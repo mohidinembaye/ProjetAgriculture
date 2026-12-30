@@ -57,11 +57,22 @@ function StockTooltip({ active, payload, label }) {
   );
 }
 
-export function AgentTerrainPage({ onRequireAuth }) {
+const AGENT_SECTION_META = {
+  dashboard: { title: 'Tableau de bord', subtitle: 'Vue synthétique de vos collectes, stocks et livraisons.' },
+  file: { title: 'Collectes', subtitle: 'Prise en charge, pesée et mise en vente des récoltes.' },
+  livraisons: { title: 'Livraisons', subtitle: 'Suivi logistique et remise des commandes clients.' },
+  stock: { title: 'Stock & Mouvements', subtitle: 'Niveaux disponibles, ajustements et historique.' },
+  audit: { title: 'Mon audit', subtitle: 'Historique de vos actions opérationnelles.' }
+};
+
+export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
   const { user, token } = useAuth();
   const toast = useToast();
 
-  const [tab, setTab] = useState('dashboard');
+  const [internalTab, setInternalTab] = useState('dashboard');
+  const tab = activeTab || internalTab;
+  const setTab = onTabChange || setInternalTab;
+  const sectionMeta = AGENT_SECTION_META[tab] || AGENT_SECTION_META.dashboard;
   const [statusFilter, setStatusFilter] = useState('');
   const [signalements, setSignalements] = useState([]);
   const [stockProduits, setStockProduits] = useState([]);
@@ -279,69 +290,13 @@ export function AgentTerrainPage({ onRequireAuth }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
       <header className="page-header" style={{ marginBottom: 0 }}>
-        <h1 className="page-title">Collectes &amp; Stock</h1>
-        <div className="tablist-pill" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'dashboard'}
-            className={`tab-pill ${tab === 'dashboard' ? 'active' : ''}`}
-            onClick={() => setTab('dashboard')}
-          >
-            <FileLock2 size={15} />
-            <span>Tableau de bord</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'file'}
-            className={`tab-pill ${tab === 'file' ? 'active' : ''}`}
-            onClick={() => setTab('file')}
-          >
-            <Truck size={15} />
-            <span>Collectes ({signalements.length})</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'livraisons'}
-            className={`tab-pill ${tab === 'livraisons' ? 'active' : ''}`}
-            onClick={() => setTab('livraisons')}
-          >
-            <Truck size={15} />
-            <span>Livraisons ({commandes.length})</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'stock'}
-            className={`tab-pill ${tab === 'stock' ? 'active' : ''}`}
-            onClick={() => setTab('stock')}
-          >
-            <Package size={15} />
-            <span>Stock</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'audit'}
-            className={`tab-pill ${tab === 'audit' ? 'active' : ''}`}
-            onClick={() => setTab('audit')}
-          >
-            <FileLock2 size={15} />
-            <span>Mon audit ({mesAudits.length})</span>
-          </button>
+        <div>
+          <h1 className="page-title">{sectionMeta.title}</h1>
+          <p className="page-subtitle" style={{ margin: '0.2rem 0 0', color: 'var(--on-surface-variant)', fontSize: '0.9rem' }}>
+            {sectionMeta.subtitle}
+          </p>
         </div>
       </header>
-
-      {alertesSeuil.length > 0 && (
-        <div role="status" className="alert-banner alert-warning" style={{ marginBottom: 0, fontSize: '0.86rem' }}>
-          <AlertTriangle size={17} />
-          <span>
-            Stock bas ({alertesSeuil.length}) : {alertesSeuil.map((p) => `${p.titre} (${p.stock_disponible})`).join(', ')}
-          </span>
-        </div>
-      )}
 
       {tab === 'dashboard' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>

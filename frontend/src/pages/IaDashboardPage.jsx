@@ -363,28 +363,22 @@ export function IaDashboardPage({ onRequireAuth }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
-      <header className="page-header" style={{ marginBottom: 0 }}>
+      <header className="page-header" style={{ marginBottom: 0, alignItems: 'flex-end' }}>
         <h1 className="page-title">Conseil IA</h1>
-        <div className="tablist-pill" role="tablist" aria-label="Modules IA">
-          {TABS.map((tab) => {
-            const Icon = tab.icon;
-            const isSelected = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                id={`tab-${tab.id}`}
-                role="tab"
-                type="button"
-                aria-selected={isSelected}
-                aria-controls={`panel-${tab.id}`}
-                className={`tab-pill ${isSelected ? 'active' : ''}`}
-                onClick={() => setActiveTab(tab.id)}
-              >
-                <Icon size={15} aria-hidden="true" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+        <div className="form-field" style={{ marginBottom: 0, minWidth: 'min(260px, 100%)' }}>
+          <label htmlFor="ia-module-select">Module</label>
+          <select
+            id="ia-module-select"
+            className="input"
+            value={activeTab}
+            onChange={(e) => setActiveTab(e.target.value)}
+          >
+            {TABS.map((tab) => (
+              <option key={tab.id} value={tab.id}>
+                {tab.label}
+              </option>
+            ))}
+          </select>
         </div>
       </header>
 
@@ -640,9 +634,9 @@ export function IaDashboardPage({ onRequireAuth }) {
                     {priceForecast.prix_actuel_kg} → <strong style={{ color: 'var(--primary)' }}>{priceForecast.prix_projete_kg} FCFA/kg</strong>
                   </div>
                 </div>
-                <span className="badge mono" style={{ color: 'var(--primary)', background: 'var(--emerald-soft)' }}>
-                  {priceForecast.tendance === 'HAUSSE' ? <ArrowUpRight size={14} /> : priceForecast.tendance === 'BAISSE' ? <ArrowDownRight size={14} /> : <ArrowRight size={14} />}
-                  <span>{priceForecast.tendance}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.84rem', fontWeight: 700, color: 'var(--primary)' }}>
+                  {priceForecast.tendance === 'HAUSSE' ? <ArrowUpRight size={15} /> : priceForecast.tendance === 'BAISSE' ? <ArrowDownRight size={15} /> : <ArrowRight size={15} />}
+                  <span>Tendance {priceForecast.tendance.toLowerCase()}</span>
                 </span>
               </div>
 

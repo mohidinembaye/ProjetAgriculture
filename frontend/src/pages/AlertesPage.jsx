@@ -7,7 +7,6 @@ import {
   Info,
   Lock,
   Radar,
-  RefreshCw,
   ShieldOff
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -158,10 +157,6 @@ export function AlertesPage({ onRequireAuth }) {
             Alertes de danger calculées automatiquement à partir des données météo et sanitaires externes.
           </p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={() => loadAlertes(true)} disabled={loading}>
-          <RefreshCw size={15} aria-hidden="true" />
-          <span>Actualiser</span>
-        </button>
       </header>
 
       <section className="card">

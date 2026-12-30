@@ -8,7 +8,6 @@ import {
   Package,
   PackageCheck,
   Phone,
-  RefreshCw,
   ShoppingBag,
   ShoppingCart,
   Truck,
@@ -228,10 +227,6 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
         </div>
 
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-secondary" onClick={() => loadCommandes(true)}>
-            <RefreshCw size={15} aria-hidden="true" />
-            <span>Actualiser</span>
-          </button>
           <button type="button" className="btn btn-secondary" onClick={() => onNavigate?.('catalogue')}>
             <ShoppingBag size={15} aria-hidden="true" />
             <span>Aller au catalogue</span>

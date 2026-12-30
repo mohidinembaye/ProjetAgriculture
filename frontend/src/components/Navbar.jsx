@@ -35,6 +35,14 @@ export const ADMIN_NAV_ITEMS = [
   { id: 'admin-audit', adminTab: 'audit', label: 'Audit', desktopLabel: 'Audit', icon: FileLock2 }
 ];
 
+export const AGENT_NAV_ITEMS = [
+  { id: 'agent-dashboard', agentTab: 'dashboard', label: 'Bord', desktopLabel: 'Tableau de bord', icon: BarChart3 },
+  { id: 'agent-file', agentTab: 'file', label: 'Collectes', desktopLabel: 'Collectes', icon: Sprout },
+  { id: 'agent-livraisons', agentTab: 'livraisons', label: 'Livraisons', desktopLabel: 'Livraisons', icon: Truck },
+  { id: 'agent-stock', agentTab: 'stock', label: 'Stock', desktopLabel: 'Stock', icon: Package },
+  { id: 'agent-audit', agentTab: 'audit', label: 'Audit', desktopLabel: 'Mon audit', icon: FileLock2 }
+];
+
 export function getLandingPageForRole(role) {
   if (role === 'ADMIN') return 'admin';
   if (role === 'AGENT_TERRAIN') return 'agent';
@@ -66,10 +74,7 @@ function buildNavItems(user) {
     ];
   }
   if (user.role === 'AGENT_TERRAIN') {
-    return [
-      { id: 'agent', label: 'Collectes', icon: Truck },
-      { id: 'alertes', label: 'Vigilance', icon: Bell }
-    ];
+    return AGENT_NAV_ITEMS;
   }
   if (user.role === 'ADMIN') {
     return ADMIN_NAV_ITEMS;
@@ -80,7 +85,15 @@ function buildNavItems(user) {
   ];
 }
 
-export function Navbar({ activePage, onNavigate, onOpenProfile, adminTab = 'dashboard', onAdminTabChange }) {
+export function Navbar({
+  activePage,
+  onNavigate,
+  onOpenProfile,
+  adminTab = 'dashboard',
+  onAdminTabChange,
+  agentTab = 'dashboard',
+  onAgentTabChange
+}) {
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { itemCount, openCart } = useCart();
@@ -93,6 +106,9 @@ export function Navbar({ activePage, onNavigate, onOpenProfile, adminTab = 'dash
     if (item.adminTab) {
       return activePage === 'admin' && adminTab === item.adminTab;
     }
+    if (item.agentTab) {
+      return activePage === 'agent' && agentTab === item.agentTab;
+    }
     return activePage === item.id;
   }
 
@@ -100,6 +116,11 @@ export function Navbar({ activePage, onNavigate, onOpenProfile, adminTab = 'dash
     if (item.adminTab) {
       onAdminTabChange?.(item.adminTab);
       onNavigate('admin');
+      return;
+    }
+    if (item.agentTab) {
+      onAgentTabChange?.(item.agentTab);
+      onNavigate('agent');
       return;
     }
     onNavigate(item.id);
@@ -114,6 +135,7 @@ export function Navbar({ activePage, onNavigate, onOpenProfile, adminTab = 'dash
             className="brand-btn"
             onClick={() => {
               if (user?.role === 'ADMIN') onAdminTabChange?.('dashboard');
+              if (user?.role === 'AGENT_TERRAIN') onAgentTabChange?.('dashboard');
               onNavigate(homeTarget);
             }}
             aria-label="Accueil ProjetAgricole"

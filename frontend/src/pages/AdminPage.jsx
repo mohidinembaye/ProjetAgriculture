@@ -18,7 +18,6 @@ import {
   Lock,
   Package,
   Pencil,
-  RefreshCw,
   ShieldOff,
   ShoppingBag,
   Sprout,
@@ -364,13 +363,6 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
           <p style={{ margin: '0.2rem 0 0', fontSize: '0.86rem', color: 'var(--on-surface-variant)' }}>
             {sectionMeta.subtitle}
           </p>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-secondary" onClick={() => loadAll(true)} disabled={loading}>
-            <RefreshCw size={15} className={loading ? 'spin-icon' : ''} aria-hidden="true" />
-            <span>{loading ? 'Chargement...' : 'Actualiser'}</span>
-          </button>
         </div>
       </header>
 

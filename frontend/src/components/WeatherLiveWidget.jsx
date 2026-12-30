@@ -15,7 +15,6 @@ import {
   CloudSun,
   Droplets,
   MapPin,
-  RefreshCw,
   Sun,
   ThermometerSun,
   Wind
@@ -107,26 +106,6 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
             <div className="mono tabular-nums" style={{ fontSize: '1.9rem', fontWeight: 700, lineHeight: 1 }}>
               {Math.round(weather.temp_actuelle_c)}°C
             </div>
-            <button
-              type="button"
-              aria-label="Actualiser la météo"
-              onClick={fetchWeather}
-              disabled={loading}
-              style={{
-                background: 'rgba(255,255,255,0.08)',
-                border: '1px solid rgba(255,255,255,0.14)',
-                color: '#FFFFFF',
-                borderRadius: '8px',
-                minWidth: '40px',
-                minHeight: '40px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer'
-              }}
-            >
-              <RefreshCw size={14} />
-            </button>
           </div>
         </div>
 

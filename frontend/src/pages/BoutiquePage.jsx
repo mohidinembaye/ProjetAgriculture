@@ -14,7 +14,6 @@ import {
   PackageCheck,
   PauseCircle,
   PlayCircle,
-  RefreshCw,
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
@@ -256,10 +255,6 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
                 Réinitialiser
               </button>
             )}
-            <button type="button" className="btn btn-secondary" onClick={() => loadProduits(true)}>
-              <RefreshCw size={15} aria-hidden="true" />
-              <span>Actualiser</span>
-            </button>
             {isClient ? (
               <>
                 <button type="button" className="btn btn-secondary" onClick={() => onNavigate?.('commandes')}>

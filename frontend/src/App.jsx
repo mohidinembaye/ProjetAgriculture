@@ -38,6 +38,7 @@ function AppShell() {
   const { user, loading } = useAuth();
   const [page, setPage] = useState('accueil');
   const [adminTab, setAdminTab] = useState('dashboard');
+  const [agentTab, setAgentTab] = useState('dashboard');
   const [catalogRefreshKey, setCatalogRefreshKey] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);
 
@@ -47,6 +48,7 @@ function AppShell() {
 
   useEffect(() => {
     setAdminTab('dashboard');
+    setAgentTab('dashboard');
   }, [user?.id, user?.role]);
 
   useEffect(() => {
@@ -83,6 +85,8 @@ function AppShell() {
         onOpenProfile={() => setProfileOpen(true)}
         adminTab={adminTab}
         onAdminTabChange={setAdminTab}
+        agentTab={agentTab}
+        onAgentTabChange={setAgentTab}
       />
       <main className="main-shell">
         <div
@@ -107,7 +111,11 @@ function AppShell() {
           ) : activePage === 'alertes' ? (
             <AlertesPage onRequireAuth={() => setPage('auth')} />
           ) : activePage === 'agent' ? (
-            <AgentTerrainPage onRequireAuth={() => setPage('auth')} />
+            <AgentTerrainPage
+              onRequireAuth={() => setPage('auth')}
+              activeTab={agentTab}
+              onTabChange={setAgentTab}
+            />
           ) : activePage === 'admin' ? (
             <AdminPage
               onRequireAuth={() => setPage('auth')}
