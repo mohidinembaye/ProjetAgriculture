@@ -25,6 +25,22 @@ export function createAlerteRouter({ alerteService, authMiddleware }) {
   });
 
   router.post(
+    '/',
+    authMiddleware.requireAuth,
+    requireRole('AGRICULTEUR', 'AGENT_TERRAIN', 'ADMIN'),
+    async (req, res, next) => {
+      try {
+        const alerte = await alerteService.createAlerte(req.body, req.user, {
+          ipAddress: req.ip
+        });
+        return res.status(201).json({ alerte });
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  router.post(
     '/evaluer',
     authMiddleware.requireAuth,
     requireRole('AGENT_TERRAIN', 'ADMIN'),

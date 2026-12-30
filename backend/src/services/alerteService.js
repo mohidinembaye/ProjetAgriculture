@@ -75,6 +75,70 @@ export function createAlerteService({
       return updated;
     },
 
+    async createAlerte(input, user, { ipAddress = null } = {}) {
+      const ALLOWED_TYPES = ['METEO_DANGEREUSE', 'SECHERESSE', 'MALADIE_ZONE'];
+      const ALLOWED_SEVERITIES = ['INFO', 'AVERTISSEMENT', 'HAUTE', 'CRITIQUE'];
+
+      const typeAlerte = String(input?.type_alerte || '').trim().toUpperCase();
+      if (!ALLOWED_TYPES.includes(typeAlerte)) {
+        throw new AppError(400, `Type d'alerte invalide (${ALLOWED_TYPES.join(', ')})`, 'VALIDATION_ERROR');
+      }
+
+      const severite = String(input?.severite || 'AVERTISSEMENT').trim().toUpperCase();
+      if (!ALLOWED_SEVERITIES.includes(severite)) {
+        throw new AppError(400, `Sévérité invalide (${ALLOWED_SEVERITIES.join(', ')})`, 'VALIDATION_ERROR');
+      }
+
+      const region = typeof input?.region === 'string' && input.region.trim()
+        ? input.region.trim()
+        : (user.region || 'Thiès');
+      const titre = typeof input?.titre === 'string' ? input.titre.trim() : '';
+      const message = typeof input?.message === 'string' ? input.message.trim() : '';
+
+      if (!titre || titre.length < 3) {
+        throw new AppError(400, 'Le titre de l\'alerte est requis (min 3 caractères)', 'VALIDATION_ERROR');
+      }
+      if (!message || message.length < 5) {
+        throw new AppError(400, 'Le message de l\'alerte est requis (min 5 caractères)', 'VALIDATION_ERROR');
+      }
+
+      const lat = input?.latitude !== undefined && input?.latitude !== null ? Number(input.latitude) : 14.7886;
+      const lon = input?.longitude !== undefined && input?.longitude !== null ? Number(input.longitude) : -16.926;
+
+      const alerte = await alerteStore.create({
+        userId: null,
+        typeAlerte,
+        severite,
+        region,
+        latitude: Number.isFinite(lat) ? lat : 14.7886,
+        longitude: Number.isFinite(lon) ? lon : -16.926,
+        rayonKm: 20,
+        titre,
+        message,
+        metadata: {
+          source: 'TERRAIN',
+          auteur_id: user.id,
+          auteur_nom: user.nom,
+          auteur_role: user.role
+        }
+      });
+
+      if (auditStore) {
+        await auditStore.record({
+          acteurId: user.id,
+          acteurRole: user.role,
+          action: 'ALERTE_CREATED',
+          entiteType: 'ALERTE',
+          entiteId: alerte.id,
+          resultat: 'SUCCES',
+          ipAddress,
+          details: { type_alerte: typeAlerte, severite, region }
+        });
+      }
+
+      return alerte;
+    },
+
     async evaluateZone(input, user, { ipAddress = null } = {}) {
       const region = typeof input?.region === 'string' && input.region.trim() ? input.region.trim() : 'Thiès';
       const { lat, lon } = validateCoordinates(input?.latitude ?? 14.7886, input?.longitude ?? -16.926);
