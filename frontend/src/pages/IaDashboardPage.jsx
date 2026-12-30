@@ -512,15 +512,15 @@ export function IaDashboardPage({ onRequireAuth }) {
 
           {predictions.length > 0 && (
             <section className="card">
-              <h3 style={{ marginTop: 0, fontSize: '1rem' }}>Historique ({predictions.length})</h3>
-              <div className="data-table-wrap">
+              <h3 style={{ marginTop: 0, marginBottom: '0.85rem', fontSize: '1rem' }}>Historique ({predictions.length})</h3>
+              <div className="agent-desktop-table data-table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
                       <th>Culture</th>
                       <th>Région</th>
-                      <th>Surface</th>
-                      <th>Estimation</th>
+                      <th style={{ textAlign: 'right' }}>Surface</th>
+                      <th style={{ textAlign: 'right' }}>Estimation</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -528,12 +528,26 @@ export function IaDashboardPage({ onRequireAuth }) {
                       <tr key={p.id}>
                         <td style={{ fontWeight: 700 }}>{p.culture}</td>
                         <td>{p.region}</td>
-                        <td className="mono">{p.superficie_ha} ha</td>
-                        <td className="mono"><strong>{p.rendement_estime_t} t</strong></td>
+                        <td className="mono" style={{ textAlign: 'right' }}>{p.superficie_ha} ha</td>
+                        <td className="mono" style={{ textAlign: 'right' }}><strong>{p.rendement_estime_t} t</strong></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+              <div className="agent-mobile-cards">
+                {predictions.map((p) => (
+                  <article key={p.id} className="agent-queue-card" style={{ gap: '0.35rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                      <strong style={{ overflowWrap: 'anywhere' }}>{p.culture}</strong>
+                      <span className="mono" style={{ fontWeight: 700, color: 'var(--primary)', flexShrink: 0 }}>{p.rendement_estime_t} t</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--on-surface-variant)' }}>
+                      <span>{p.region}</span>
+                      <span className="mono">{p.superficie_ha} ha</span>
+                    </div>
+                  </article>
+                ))}
               </div>
             </section>
           )}
@@ -795,15 +809,15 @@ export function IaDashboardPage({ onRequireAuth }) {
 
           {irrigationPlans.length > 0 && (
             <section className="card">
-              <h3 style={{ marginTop: 0, fontSize: '1rem' }}>Historique ({irrigationPlans.length})</h3>
-              <div className="data-table-wrap">
+              <h3 style={{ marginTop: 0, marginBottom: '0.85rem', fontSize: '1rem' }}>Historique ({irrigationPlans.length})</h3>
+              <div className="agent-desktop-table data-table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
                       <th>Culture</th>
-                      <th>Humidité</th>
-                      <th>Dose</th>
-                      <th>Volume</th>
+                      <th style={{ textAlign: 'right' }}>Humidité</th>
+                      <th style={{ textAlign: 'right' }}>Dose</th>
+                      <th style={{ textAlign: 'right' }}>Volume</th>
                       <th>Créneau</th>
                     </tr>
                   </thead>
@@ -811,14 +825,31 @@ export function IaDashboardPage({ onRequireAuth }) {
                     {irrigationPlans.map((p) => (
                       <tr key={p.id}>
                         <td style={{ fontWeight: 700 }}>{p.culture}</td>
-                        <td className="mono">{p.humidite_sol_pct}%</td>
-                        <td className="mono"><strong>{p.besoin_mm} mm</strong></td>
-                        <td className="mono">{p.volume_litres} L</td>
+                        <td className="mono" style={{ textAlign: 'right' }}>{p.humidite_sol_pct}%</td>
+                        <td className="mono" style={{ textAlign: 'right' }}><strong>{p.besoin_mm} mm</strong></td>
+                        <td className="mono" style={{ textAlign: 'right' }}>{p.volume_litres} L</td>
                         <td>{p.creneau_conseille}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+              <div className="agent-mobile-cards">
+                {irrigationPlans.map((p) => (
+                  <article key={p.id} className="agent-queue-card" style={{ gap: '0.4rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                      <strong style={{ overflowWrap: 'anywhere' }}>{p.culture}</strong>
+                      <span className="mono" style={{ fontWeight: 700, color: 'var(--primary)', flexShrink: 0 }}>{p.besoin_mm} mm</span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.3rem', fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
+                      <span className="mono">Humidité : {p.humidite_sol_pct}%</span>
+                      <span className="mono" style={{ textAlign: 'right' }}>{p.volume_litres} L</span>
+                    </div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
+                      Créneau : <strong style={{ color: 'var(--on-surface)' }}>{p.creneau_conseille}</strong>
+                    </div>
+                  </article>
+                ))}
               </div>
             </section>
           )}
@@ -940,15 +971,15 @@ export function IaDashboardPage({ onRequireAuth }) {
 
           {diagnostics.length > 0 && (
             <section className="card">
-              <h3 style={{ marginTop: 0, fontSize: '1rem' }}>Historique ({diagnostics.length})</h3>
-              <div className="data-table-wrap">
+              <h3 style={{ marginTop: 0, marginBottom: '0.85rem', fontSize: '1rem' }}>Historique ({diagnostics.length})</h3>
+              <div className="agent-desktop-table data-table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Photo</th>
+                      <th style={{ width: 68 }}>Photo</th>
                       <th>Culture</th>
                       <th>Diagnostic</th>
-                      <th>Confiance</th>
+                      <th style={{ textAlign: 'right' }}>Confiance</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -960,16 +991,40 @@ export function IaDashboardPage({ onRequireAuth }) {
                             fallbackSrc="/images/disease_leaf_scan.jpg"
                             token={token}
                             alt={d.maladie_detectee}
-                            style={{ width: 48, height: 36, borderRadius: 6 }}
+                            style={{ width: 52, height: 38, borderRadius: 8, objectFit: 'cover' }}
                           />
                         </td>
                         <td>{d.culture}</td>
                         <td style={{ fontWeight: 700 }}>{d.maladie_detectee}</td>
-                        <td className="mono">{Math.round(d.score_confiance * 100)}%</td>
+                        <td className="mono" style={{ textAlign: 'right' }}>{Math.round(d.score_confiance * 100)}%</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+              <div className="agent-mobile-cards">
+                {diagnostics.map((d) => (
+                  <article key={d.id} className="agent-queue-card">
+                    <div className="agent-queue-card-top">
+                      <SmartImage
+                        src={getDiagnosticPrimaryImage(d)}
+                        fallbackSrc="/images/disease_leaf_scan.jpg"
+                        token={token}
+                        alt={d.maladie_detectee}
+                        style={{ width: 54, height: 54, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{d.maladie_detectee}</strong>
+                        <div style={{ fontSize: '0.82rem', color: 'var(--on-surface-variant)', marginTop: '0.15rem', display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                          <span>{d.culture}</span>
+                          <span className="mono" style={{ fontWeight: 700, color: 'var(--primary)', flexShrink: 0 }}>
+                            {Math.round(d.score_confiance * 100)}%
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                ))}
               </div>
             </section>
           )}
