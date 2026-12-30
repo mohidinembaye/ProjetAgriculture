@@ -36,7 +36,6 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/apiClient.js';
 import { useToast } from '../components/ToastProvider.jsx';
 import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
-import { SenegalAgroStats } from '../components/SenegalAgroStats.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
 import { SENEGAL_ZONES, normalizeSevenDayForecast } from '../utils/senegalRegions.js';
 import { getDiagnosticPrimaryImage } from '../utils/media.js';
@@ -173,7 +172,7 @@ export function IaDashboardPage({ onRequireAuth }) {
         <span className="brand-mark" style={{ margin: '0 auto 0.9rem', width: 46, height: 46 }}>
           <Lock size={20} />
         </span>
-        <h2 style={{ margin: '0 0 0.45rem' }}>Conseil IA</h2>
+        <h2 style={{ margin: '0 0 0.45rem' }}>Aide</h2>
         <p style={{ margin: '0 0 1.25rem', color: 'var(--on-surface-variant)' }}>
           Connectez-vous pour accéder aux simulateurs IA.
         </p>
@@ -364,7 +363,7 @@ export function IaDashboardPage({ onRequireAuth }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
       <header className="page-header" style={{ marginBottom: 0, alignItems: 'flex-end' }}>
-        <h1 className="page-title">Conseil IA</h1>
+        <h1 className="page-title">Aide</h1>
         <div className="form-field" style={{ marginBottom: 0, minWidth: 'min(260px, 100%)' }}>
           <label htmlFor="ia-module-select">Module</label>
           <select
@@ -433,19 +432,6 @@ export function IaDashboardPage({ onRequireAuth }) {
                       </select>
                     </div>
                   </div>
-
-                  <SenegalAgroStats
-                    selectable={true}
-                    hideVigilance={true}
-                    selectedRegion={regionYield}
-                    selectedPosition={{ latitude: Number(latYield), longitude: Number(lonYield) }}
-                    onSelectLocation={({ latitude, longitude, region }) => {
-                      setLatYield(String(latitude));
-                      setLonYield(String(longitude));
-                      setRegionYield(region);
-                    }}
-                    title={`Zone parcelle : ${regionYield}`}
-                  />
                 </div>
               )}
 
@@ -725,19 +711,6 @@ export function IaDashboardPage({ onRequireAuth }) {
                       </select>
                     </div>
                   </div>
-
-                  <SenegalAgroStats
-                    selectable={true}
-                    hideVigilance={true}
-                    selectedRegion={regionIrrig}
-                    selectedPosition={{ latitude: Number(latIrrig), longitude: Number(lonIrrig) }}
-                    onSelectLocation={({ latitude, longitude, region }) => {
-                      setLatIrrig(String(latitude));
-                      setLonIrrig(String(longitude));
-                      setRegionIrrig(region);
-                    }}
-                    title={`Zone irrigation : ${regionIrrig}`}
-                  />
                 </div>
               )}
 

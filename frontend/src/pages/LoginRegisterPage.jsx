@@ -177,7 +177,7 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
             </span>
             <span className="glass-pill">
               <Mic size={14} color="#10B981" aria-hidden="true" />
-              <span>Conseil IA</span>
+              <span>Aide</span>
             </span>
           </div>
         </div>

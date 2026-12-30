@@ -70,7 +70,7 @@ function buildNavItems(user) {
       { id: 'signalements', label: 'Mes récoltes', icon: Sprout },
       { id: 'catalogue', label: 'Catalogue', icon: ShoppingBag },
       { id: 'alertes', label: 'Vigilance', icon: Bell },
-      { id: 'ia', label: 'Conseil IA', icon: Brain }
+      { id: 'ia', label: 'Aide', icon: Brain }
     ];
   }
   if (user.role === 'AGENT_TERRAIN') {
