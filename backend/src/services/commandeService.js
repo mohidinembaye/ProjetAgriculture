@@ -145,6 +145,24 @@ export function createCommandeService({ commandeStore, auditStore }) {
         details: { nouveau_statut: statut }
       });
 
+      if (statut === 'LIVREE' && user.role === 'AGENT_TERRAIN') {
+        await auditStore.record({
+          acteurId: user.id,
+          acteurRole: user.role,
+          action: 'ENCAISSEMENT_AGENT',
+          entiteType: 'PAIEMENT_COMMANDE',
+          entiteId: commande.id,
+          resultat: 'SUCCES',
+          ipAddress,
+          details: {
+            montant: Number(commande.montant_total || 0),
+            mode_paiement: commande.mode_paiement || 'LIVRAISON',
+            livreur_id: commande.livreur_id || user.id,
+            client_id: commande.client_id
+          }
+        });
+      }
+
       return commande;
     },
 

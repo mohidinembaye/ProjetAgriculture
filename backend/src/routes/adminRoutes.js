@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { requireRole } from '../middleware/rbacMiddleware.js';
 import { AppError } from '../utils/errors.js';
+import { parsePagination, applyPagination } from '../utils/pagination.js';
 
-export function createAdminRouter({ adminService, authMiddleware }) {
+export function createAdminRouter({ adminService, authMiddleware, paiementAgriService = null }) {
   const router = Router();
 
   // 405 Method Not Allowed sur audit_logs immuable (évalué en premier)
@@ -15,10 +16,18 @@ export function createAdminRouter({ adminService, authMiddleware }) {
 
   router.use(authMiddleware.requireAuth, requireRole('ADMIN'));
 
-  router.get('/users', async (_req, res, next) => {
+  router.get('/users', async (req, res, next) => {
     try {
-      const users = await adminService.listUsers();
-      return res.status(200).json({ users });
+      const allUsers = await adminService.listUsers();
+      const pagination = parsePagination(req.query);
+      if (!pagination) {
+        return res.status(200).json({ users: allUsers });
+      }
+      const users = applyPagination(allUsers, pagination);
+      return res.status(200).json({
+        users,
+        pagination: { ...pagination, total: allUsers.length }
+      });
     } catch (err) {
       return next(err);
     }
@@ -77,14 +86,45 @@ export function createAdminRouter({ adminService, authMiddleware }) {
     }
   });
 
-  router.get('/audit', async (_req, res, next) => {
+  router.get('/audit', async (req, res, next) => {
     try {
-      const audits = await adminService.listAudit();
-      return res.status(200).json({ audits });
+      const allAudits = await adminService.listAudit();
+      const pagination = parsePagination(req.query);
+      if (!pagination) {
+        return res.status(200).json({ audits: allAudits });
+      }
+      const audits = applyPagination(allAudits, pagination);
+      return res.status(200).json({
+        audits,
+        pagination: { ...pagination, total: allAudits.length }
+      });
     } catch (err) {
       return next(err);
     }
   });
+
+  if (paiementAgriService) {
+    // Supervision + décaissement uniquement (c'est l'agent terrain qui confirme le paiement remis à l'agriculteur)
+    router.get('/paiements-agriculteurs', async (_req, res, next) => {
+      try {
+        const paiements = await paiementAgriService.listAllAdmin();
+        return res.status(200).json({ paiements });
+      } catch (err) {
+        return next(err);
+      }
+    });
+
+    router.patch('/paiements-agriculteurs/:id/decaisser', async (req, res, next) => {
+      try {
+        const paiement = await paiementAgriService.decaisser(req.params.id, req.body, req.user, {
+          ipAddress: req.ip
+        });
+        return res.status(200).json({ paiement });
+      } catch (err) {
+        return next(err);
+      }
+    });
+  }
 
   router.get('/seuils', async (_req, res, next) => {
     try {

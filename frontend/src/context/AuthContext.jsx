@@ -88,6 +88,28 @@ export function AuthProvider({ children }) {
     return res.user;
   }
 
+  async function loginPhone(telephone, pin) {
+    const res = await apiRequest('/api/auth/login-phone', {
+      method: 'POST',
+      body: { telephone, pin }
+    });
+    writeStoredToken(res.token);
+    setToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }
+
+  async function registerPhone({ telephone, pin, otp_code, nom, region, role = 'CLIENT' }) {
+    const res = await apiRequest('/api/auth/register-phone', {
+      method: 'POST',
+      body: { telephone, pin, otp_code, nom, region, role }
+    });
+    writeStoredToken(res.token);
+    setToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }
+
   function logout() {
     clearStoredToken();
     setToken(null);
@@ -106,7 +128,20 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, token, loading, enableDemoSeed, demoAccounts, demoPassword, login, register, logout, updateProfile }}
+      value={{
+        user,
+        token,
+        loading,
+        enableDemoSeed,
+        demoAccounts,
+        demoPassword,
+        login,
+        register,
+        loginPhone,
+        registerPhone,
+        logout,
+        updateProfile
+      }}
     >
       {children}
     </AuthContext.Provider>

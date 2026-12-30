@@ -37,6 +37,9 @@ export function createMemoryStores() {
   const alerteLectures = new Map(); // key: `${alerteId}:${userId}`
   const historiquePrix = [];
   const imageRecords = new Map(); // key: `${bucket}/${objectKey}`
+  const paiementsCommandes = new Map();
+  const paiementsAgriculteurs = new Map();
+  const authOtps = [];
   const seuils = new Map(
     DEFAULT_SEUILS.map((s) => [s.cle, { ...s, updated_by: null, updated_at: new Date().toISOString() }])
   );
@@ -52,9 +55,17 @@ export function createMemoryStores() {
   return {
     userStore: {
       async findByEmail(email) {
+        if (!email) return null;
         const lower = email.toLowerCase();
         for (const u of users.values()) {
-          if (u.email.toLowerCase() === lower) return { ...u };
+          if (u.email && u.email.toLowerCase() === lower) return { ...u };
+        }
+        return null;
+      },
+      async findByTelephone(telephone) {
+        if (!telephone) return null;
+        for (const u of users.values()) {
+          if (u.telephone && u.telephone === telephone) return { ...u };
         }
         return null;
       },
@@ -62,13 +73,29 @@ export function createMemoryStores() {
         const u = users.get(id);
         return u ? { ...u } : null;
       },
-      async create({ email, passwordHash, nom, role, region = null, latitude = null, longitude = null }) {
+      async create({
+        email = null,
+        passwordHash = null,
+        telephone = null,
+        telephoneVerifie = false,
+        pinHash = null,
+        nom,
+        role,
+        region = null,
+        latitude = null,
+        longitude = null
+      }) {
         const id = crypto.randomUUID();
         const now = new Date().toISOString();
         const user = {
           id,
-          email: email.toLowerCase(),
+          email: email ? email.toLowerCase() : null,
           password_hash: passwordHash,
+          telephone,
+          telephone_verifie: Boolean(telephoneVerifie),
+          pin_hash: pinHash,
+          failed_login_attempts: 0,
+          locked_until: null,
           nom,
           role,
           region,
@@ -81,15 +108,64 @@ export function createMemoryStores() {
         users.set(id, user);
         return { ...user };
       },
+      async recordFailedLogin(id, { maxAttempts = 5, lockMinutes = 15 } = {}) {
+        const u = users.get(id);
+        if (!u) return null;
+        u.failed_login_attempts = (u.failed_login_attempts || 0) + 1;
+        if (u.failed_login_attempts >= maxAttempts) {
+          u.locked_until = new Date(Date.now() + lockMinutes * 60 * 1000).toISOString();
+        }
+        u.updated_at = new Date().toISOString();
+        return { ...u };
+      },
+      async resetFailedLogins(id) {
+        const u = users.get(id);
+        if (!u) return null;
+        u.failed_login_attempts = 0;
+        u.locked_until = null;
+        u.updated_at = new Date().toISOString();
+        return { ...u };
+      },
+      async createOtp({ telephone, purpose, otpHash, expiresAt }) {
+        const otp = {
+          id: crypto.randomUUID(),
+          telephone,
+          purpose,
+          otp_hash: otpHash,
+          attempts: 0,
+          expires_at: expiresAt instanceof Date ? expiresAt.toISOString() : expiresAt,
+          consumed_at: null,
+          created_at: new Date().toISOString()
+        };
+        authOtps.push(otp);
+        return { ...otp };
+      },
+      async findLatestOtp({ telephone, purpose }) {
+        for (let i = authOtps.length - 1; i >= 0; i -= 1) {
+          const o = authOtps[i];
+          if (o.telephone === telephone && o.purpose === purpose && !o.consumed_at) {
+            return { ...o };
+          }
+        }
+        return null;
+      },
+      async incrementOtpAttempts(id) {
+        const o = authOtps.find((x) => x.id === id);
+        if (o) o.attempts += 1;
+      },
+      async consumeOtp(id) {
+        const o = authOtps.find((x) => x.id === id);
+        if (o) o.consumed_at = new Date().toISOString();
+      },
       async listAll() {
-        return Array.from(users.values()).map(({ password_hash: _ph, ...rest }) => ({ ...rest }));
+        return Array.from(users.values()).map(({ password_hash: _ph, pin_hash: _pin, ...rest }) => ({ ...rest }));
       },
       async updateRole(id, role) {
         const u = users.get(id);
         if (!u) return null;
         u.role = role;
         u.updated_at = new Date().toISOString();
-        const { password_hash: _ph, ...rest } = u;
+        const { password_hash: _ph, pin_hash: _pin, ...rest } = u;
         return { ...rest };
       },
       async updateStatus(id, isActive) {
@@ -97,7 +173,7 @@ export function createMemoryStores() {
         if (!u) return null;
         u.is_active = Boolean(isActive);
         u.updated_at = new Date().toISOString();
-        const { password_hash: _ph, ...rest } = u;
+        const { password_hash: _ph, pin_hash: _pin, ...rest } = u;
         return { ...rest };
       },
       async countActiveAdmins() {
@@ -113,7 +189,7 @@ export function createMemoryStores() {
         u.nom = nom;
         u.region = region;
         u.updated_at = new Date().toISOString();
-        const { password_hash: _ph, ...rest } = u;
+        const { password_hash: _ph, pin_hash: _pin, ...rest } = u;
         return { ...rest };
       }
     },
@@ -1037,6 +1113,195 @@ export function createMemoryStores() {
           })
           .slice(0, maxLimit)
           .map((h) => ({ ...h }));
+      }
+    },
+
+    paiementStore: {
+      async create({
+        commandeId,
+        fournisseur,
+        montant,
+        referenceExterne = null,
+        idempotencyKey,
+        statut = 'INITIE',
+        checkoutUrl = null
+      }) {
+        const id = crypto.randomUUID();
+        const record = {
+          id,
+          commande_id: commandeId,
+          fournisseur,
+          montant: Number(montant),
+          reference_externe: referenceExterne,
+          idempotency_key: idempotencyKey,
+          statut,
+          checkout_url: checkoutUrl,
+          webhook_payload: {},
+          paid_at: null,
+          created_at: new Date().toISOString()
+        };
+        paiementsCommandes.set(id, record);
+        return { ...record };
+      },
+      async findById(id) {
+        const p = paiementsCommandes.get(id);
+        return p ? { ...p } : null;
+      },
+      async findByIdempotencyKey(key) {
+        for (const p of paiementsCommandes.values()) {
+          if (p.idempotency_key === key) return { ...p };
+        }
+        return null;
+      },
+      async findByReference(reference) {
+        for (const p of paiementsCommandes.values()) {
+          if (p.reference_externe === reference) return { ...p };
+        }
+        return null;
+      },
+      async listByCommandeId(commandeId) {
+        return Array.from(paiementsCommandes.values())
+          .filter((p) => p.commande_id === commandeId)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at))
+          .map((p) => ({ ...p }));
+      },
+      async markWebhookSuccessAtomic({ paiementId, webhookPayload = {} }) {
+        return withLock(async () => {
+          const p = paiementsCommandes.get(paiementId);
+          if (!p) return null;
+          if (p.statut === 'SUCCES') {
+            return { paiement: { ...p }, alreadyPaid: true };
+          }
+          p.statut = 'SUCCES';
+          p.webhook_payload = webhookPayload || {};
+          p.paid_at = new Date().toISOString();
+
+          const c = commandes.get(p.commande_id);
+          if (c) {
+            c.statut_paiement = 'PAYE';
+          }
+          return { paiement: { ...p }, alreadyPaid: false };
+        });
+      }
+    },
+
+    paiementAgriStore: {
+      async create({
+        numeroRecu,
+        signalementId,
+        agriculteurId,
+        agentCollecteurId,
+        quantiteCollectee,
+        unite,
+        prixAchatUnitaire,
+        montantBrut,
+        tauxCommissionPct,
+        montantCommission,
+        montantNetProducteur
+      }) {
+        for (const pa of paiementsAgriculteurs.values()) {
+          if (pa.signalement_id === signalementId) {
+            return { ...pa };
+          }
+        }
+        const id = crypto.randomUUID();
+        const record = {
+          id,
+          numero_recu: numeroRecu,
+          signalement_id: signalementId,
+          agriculteur_id: agriculteurId,
+          agent_collecteur_id: agentCollecteurId,
+          quantite_collectee: Number(quantiteCollectee),
+          unite,
+          prix_achat_unitaire: Number(prixAchatUnitaire),
+          montant_brut: Number(montantBrut),
+          taux_commission_pct: Number(tauxCommissionPct),
+          montant_commission: Number(montantCommission),
+          montant_net_producteur: Number(montantNetProducteur),
+          statut: 'A_DECAISSER',
+          mode_paiement: null,
+          reference_paiement: null,
+          decaisse_par: null,
+          decaisse_at: null,
+          note_paiement: null,
+          paye_par: null,
+          paid_at: null,
+          created_at: new Date().toISOString()
+        };
+        paiementsAgriculteurs.set(id, record);
+        return { ...record };
+      },
+      async findById(id) {
+        const pa = paiementsAgriculteurs.get(id);
+        return pa ? { ...pa } : null;
+      },
+      async findBySignalementId(signalementId) {
+        for (const pa of paiementsAgriculteurs.values()) {
+          if (pa.signalement_id === signalementId) return { ...pa };
+        }
+        return null;
+      },
+      async nextSequenceNumber(year) {
+        const prefix = `REC-${year}-`;
+        let count = 0;
+        for (const pa of paiementsAgriculteurs.values()) {
+          if (String(pa.numero_recu).startsWith(prefix)) count += 1;
+        }
+        return count + 1;
+      },
+      async listByAgriculteurId(agriculteurId) {
+        return Array.from(paiementsAgriculteurs.values())
+          .filter((pa) => pa.agriculteur_id === agriculteurId)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at))
+          .map((pa) => ({ ...pa }));
+      },
+      async listByAgentCollecteurId(agentCollecteurId) {
+        return Array.from(paiementsAgriculteurs.values())
+          .filter((pa) => pa.agent_collecteur_id === agentCollecteurId)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at))
+          .map((pa) => {
+            const agri = users.get(pa.agriculteur_id);
+            return {
+              ...pa,
+              agriculteur_nom: agri?.nom ?? null,
+              agriculteur_email: agri?.email ?? null,
+              agriculteur_telephone: agri?.telephone ?? null
+            };
+          });
+      },
+      async listAll() {
+        return Array.from(paiementsAgriculteurs.values())
+          .sort((a, b) => b.created_at.localeCompare(a.created_at))
+          .map((pa) => {
+            const agri = users.get(pa.agriculteur_id);
+            return {
+              ...pa,
+              agriculteur_nom: agri?.nom ?? null,
+              agriculteur_email: agri?.email ?? null,
+              agriculteur_telephone: agri?.telephone ?? null
+            };
+          });
+      },
+      async markDisbursed(id, { modePaiement, referencePaiement, decaissePar }) {
+        const pa = paiementsAgriculteurs.get(id);
+        if (!pa || pa.statut !== 'A_DECAISSER') return null;
+        pa.statut = 'DECAISSE';
+        pa.mode_paiement = modePaiement;
+        pa.reference_paiement = referencePaiement;
+        pa.decaisse_par = decaissePar;
+        pa.decaisse_at = new Date().toISOString();
+        return { ...pa };
+      },
+      async markPaid(id, { modePaiement = null, referencePaiement = null, notePaiement = null, payePar }) {
+        const pa = paiementsAgriculteurs.get(id);
+        if (!pa || pa.statut !== 'DECAISSE') return null;
+        pa.statut = 'PAYE';
+        if (modePaiement) pa.mode_paiement = modePaiement;
+        if (referencePaiement) pa.reference_paiement = referencePaiement;
+        pa.note_paiement = notePaiement;
+        pa.paye_par = payePar;
+        pa.paid_at = new Date().toISOString();
+        return { ...pa };
       }
     }
   };

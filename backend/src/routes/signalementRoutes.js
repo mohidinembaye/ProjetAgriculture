@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireRole } from '../middleware/rbacMiddleware.js';
+import { parsePagination, applyPagination } from '../utils/pagination.js';
 
 export function createSignalementRouter({ signalementService, authMiddleware, auditStore = null }) {
   const router = Router();
@@ -40,8 +41,16 @@ export function createSignalementRouter({ signalementService, authMiddleware, au
 
   router.get('/', authMiddleware.requireAuth, async (req, res, next) => {
     try {
-      const signalements = await signalementService.listSignalements(req.user);
-      return res.status(200).json({ signalements });
+      const allSignalements = await signalementService.listSignalements(req.user);
+      const pagination = parsePagination(req.query);
+      if (!pagination) {
+        return res.status(200).json({ signalements: allSignalements });
+      }
+      const signalements = applyPagination(allSignalements, pagination);
+      return res.status(200).json({
+        signalements,
+        pagination: { ...pagination, total: allSignalements.length }
+      });
     } catch (err) {
       return next(err);
     }

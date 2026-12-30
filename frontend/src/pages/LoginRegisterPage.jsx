@@ -15,6 +15,7 @@ import {
   User
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { apiRequest } from '../services/apiClient.js';
 import { useToast } from '../components/ToastProvider.jsx';
 import { AmbientVideoBg } from '../components/AmbientVideoBg.jsx';
 import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
@@ -33,15 +34,28 @@ function RoleIcon({ role }) {
   return <Sprout size={16} aria-hidden="true" />;
 }
 
+const FALLBACK_DEMO_ACCOUNTS = [
+  { role: 'CLIENT', label: 'Client', email: 'client@projetagricole.sn' },
+  { role: 'AGRICULTEUR', label: 'Agriculteur', email: 'aminata@ferme.sn' },
+  { role: 'AGENT_TERRAIN', label: 'Agent terrain', email: 'agent@projetagricole.sn' },
+  { role: 'ADMIN', label: 'Admin', email: 'admin@projetagricole.sn' }
+];
+
 export function LoginRegisterPage({ onSuccess, onBack }) {
-  const { login, register, enableDemoSeed, demoAccounts, demoPassword } = useAuth();
+  const { login, register, loginPhone, registerPhone, enableDemoSeed, demoAccounts, demoPassword } = useAuth();
   const toast = useToast();
 
   const [mode, setMode] = useState('login');
+  const [authChannel, setAuthChannel] = useState('email'); // 'email' | 'phone'
   const [regStep, setRegStep] = useState(0);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [telephone, setTelephone] = useState('');
+  const [pin, setPin] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [requestingOtp, setRequestingOtp] = useState(false);
   const [selectedDemoRole, setSelectedDemoRole] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [nom, setNom] = useState('');
@@ -54,14 +68,16 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
 
   function handlePrefillDemo(account) {
     setMode('login');
+    setAuthChannel('email');
     setEmail(account.email);
     setPassword(demoPassword || '');
     setSelectedDemoRole(account.role);
     setFieldErrors({});
     setFormError('');
     setFormErrorStatus(null);
-    toast.success(`Champs préremplis pour ${account.label}.`, { title: 'Compte de test' });
   }
+
+  const displayedDemoAccounts = demoAccounts.length > 0 ? demoAccounts : FALLBACK_DEMO_ACCOUNTS;
 
   function clearFieldError(field) {
     setFormError('');
@@ -78,6 +94,28 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
     e.preventDefault();
     setFormError('');
     setFormErrorStatus(null);
+    if (authChannel === 'phone') {
+      if (!telephone.trim() || pin.trim().length < 4) {
+        setFormError('Renseignez un numéro (+221) et un code PIN (4 à 6 chiffres).');
+        toast.warning('Renseignez votre téléphone et votre PIN.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const loggedUser = await loginPhone(telephone.trim(), pin.trim());
+        toast.success(`Bonjour ${loggedUser.nom}.`, { title: 'Connecté' });
+        onSuccess?.(loggedUser);
+      } catch (err) {
+        const info = humanizeError(err, 'auth');
+        setFormError(info.message);
+        setFormErrorStatus(err?.status ?? null);
+        toast.apiError(err, 'auth');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     const errs = {};
     if (!email.trim() || !email.includes('@')) errs.email = 'Adresse email invalide.';
     if (password.length < 8) errs.password = '8 caractères minimum.';
@@ -103,6 +141,30 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
     }
   }
 
+  async function handleRequestOtp() {
+    setFormError('');
+    setFormErrorStatus(null);
+    if (!telephone.trim()) {
+      setFormError('Renseignez votre numéro sénégalais (+221).');
+      return;
+    }
+    setRequestingOtp(true);
+    try {
+      await apiRequest('/api/auth/otp/request', {
+        method: 'POST',
+        body: { telephone: telephone.trim(), purpose: 'REGISTER' }
+      });
+      setOtpSent(true);
+      toast.success('Si ce numéro est valide, un code de vérification a été envoyé.');
+    } catch (err) {
+      const info = humanizeError(err, 'auth');
+      setFormError(info.message);
+      toast.apiError(err, 'auth');
+    } finally {
+      setRequestingOtp(false);
+    }
+  }
+
   function handleRegisterNext() {
     if (regStep === 0) {
       if (nom.trim().length < 2) {
@@ -122,6 +184,34 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
     e.preventDefault();
     setFormError('');
     setFormErrorStatus(null);
+    if (authChannel === 'phone') {
+      if (!telephone.trim() || pin.trim().length < 4 || otpCode.trim().length !== 6) {
+        setFormError('Renseignez le téléphone (+221), le code OTP (6 chiffres) et un PIN (4 à 6 chiffres).');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const createdUser = await registerPhone({
+          telephone: telephone.trim(),
+          pin: pin.trim(),
+          otp_code: otpCode.trim(),
+          nom: nom.trim(),
+          region,
+          role
+        });
+        toast.success(`Bienvenue ${createdUser.nom}.`, { title: 'Compte créé' });
+        onSuccess?.(createdUser);
+      } catch (err) {
+        const info = humanizeError(err, 'auth');
+        setFormError(info.message);
+        setFormErrorStatus(err?.status ?? null);
+        toast.apiError(err, 'auth');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     const errs = {};
     if (!email.trim() || !email.includes('@')) errs.email = 'Adresse email invalide.';
     if (password.length < 8) errs.password = '8 caractères minimum.';
@@ -304,8 +394,63 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
             </div>
           )}
 
+          <div className="field" style={{ marginBottom: 0 }}>
+            <label htmlFor="auth-channel-select">Méthode d’authentification</label>
+            <select
+              id="auth-channel-select"
+              className="input"
+              value={authChannel}
+              onChange={(e) => {
+                setAuthChannel(e.target.value);
+                setFieldErrors({});
+                setFormError('');
+                setFormErrorStatus(null);
+              }}
+            >
+              <option value="email">Email</option>
+              <option value="phone">Téléphone (+221)</option>
+            </select>
+          </div>
+
           {mode === 'login' ? (
             <form onSubmit={handleLoginSubmit} noValidate>
+              {authChannel === 'phone' ? (
+                <>
+                  <div className="field">
+                    <label htmlFor="auth-tel">Téléphone (+221)</label>
+                    <input
+                      id="auth-tel"
+                      type="tel"
+                      className="input mono"
+                      required
+                      value={telephone}
+                      onChange={(e) => {
+                        setTelephone(e.target.value);
+                        setFormError('');
+                      }}
+                      placeholder="+221 77 123 45 67"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="auth-pin">Code PIN (4 à 6 chiffres)</label>
+                    <input
+                      id="auth-pin"
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={6}
+                      className="input mono"
+                      required
+                      value={pin}
+                      onChange={(e) => {
+                        setPin(e.target.value.replace(/\D/g, ''));
+                        setFormError('');
+                      }}
+                      placeholder="••••"
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
               <div className="field">
                 <label htmlFor="auth-email">Email</label>
                 <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -365,6 +510,8 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
                 </div>
                 {fieldErrors.password && <span className="field-hint-error">{fieldErrors.password}</span>}
               </div>
+                </>
+              )}
 
               <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={submitting}>
                 {submitting ? 'Connexion...' : 'Se connecter'}
@@ -450,6 +597,64 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
                     <span>{role === 'CLIENT' ? 'Client' : 'Agriculteur'} • {region}</span>
                   </div>
 
+                  {authChannel === 'phone' ? (
+                    <>
+                      <div className="field" style={{ marginBottom: 0 }}>
+                        <label htmlFor="reg-tel">Téléphone (+221)</label>
+                        <div style={{ display: 'flex', gap: '0.5rem' }}>
+                          <input
+                            id="reg-tel"
+                            type="tel"
+                            className="input mono"
+                            required
+                            value={telephone}
+                            onChange={(e) => setTelephone(e.target.value)}
+                            placeholder="+221 77 123 45 67"
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={requestingOtp}
+                            onClick={handleRequestOtp}
+                            style={{ flexShrink: 0 }}
+                          >
+                            {requestingOtp ? 'Envoi...' : otpSent ? 'Renvoyer' : 'Recevoir OTP'}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="field" style={{ marginBottom: 0 }}>
+                        <label htmlFor="reg-otp">Code OTP (6 chiffres)</label>
+                        <input
+                          id="reg-otp"
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          className="input mono"
+                          required
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                          placeholder="000000"
+                        />
+                      </div>
+
+                      <div className="field" style={{ marginBottom: 0 }}>
+                        <label htmlFor="reg-pin">Code PIN (4 à 6 chiffres)</label>
+                        <input
+                          id="reg-pin"
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={6}
+                          className="input mono"
+                          required
+                          value={pin}
+                          onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+                          placeholder="••••"
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <>
                   <div className="field" style={{ marginBottom: 0 }}>
                     <label htmlFor="reg-email">Email</label>
                     <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -521,12 +726,14 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
                     </div>
                     {fieldErrors.password && <span className="field-hint-error">{fieldErrors.password}</span>}
                   </div>
+                    </>
+                  )}
                 </div>
               )}
             </MultiStepWizard>
           )}
 
-          {enableDemoSeed && demoAccounts.length > 0 && (
+          {displayedDemoAccounts.length > 0 && (
             <div
               style={{
                 borderTop: '1px solid var(--outline-variant)',
@@ -541,7 +748,7 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
                 <span className="mono" style={{ color: 'var(--primary)' }}>Préremplir</span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: '0.5rem' }}>
-                {demoAccounts.map((acc) => {
+                {displayedDemoAccounts.map((acc) => {
                   const isActive = selectedDemoRole === acc.role && email === acc.email;
                   return (
                     <button

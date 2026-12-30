@@ -20,7 +20,7 @@ services:
       - key: JWT_EXPIRES_IN_SECONDS
         value: "86400"
       - key: CORS_ORIGIN
-        value: "*"
+        value: "https://projetagricole.onrender.com"
       - key: MINIO_ENABLED
         value: "false"
       - key: ENABLE_DEMO_SEED

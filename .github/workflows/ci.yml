@@ -19,6 +19,20 @@ jobs:
     defaults:
       run:
         working-directory: .
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_postgres_password
+          POSTGRES_DB: projetagricole_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d projetagricole_ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
 
     steps:
       - name: Checkout repository
@@ -33,6 +47,13 @@ jobs:
 
       - name: Install backend dependencies
         run: npm --prefix backend ci
+
+      - name: Run PostgreSQL 16 migrations (001-007)
+        env:
+          JWT_SECRET: ci-test-jwt-secret-not-for-production
+          DATABASE_URL: postgres://postgres:ci_postgres_password@localhost:5432/projetagricole_ci
+          DB_SSL: "false"
+        run: npm --prefix backend run migrate
 
       - name: Run backend test suite
         env:

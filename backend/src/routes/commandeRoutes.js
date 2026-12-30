@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireRole } from '../middleware/rbacMiddleware.js';
+import { parsePagination, applyPagination } from '../utils/pagination.js';
 
 export function createCommandeRouter({ commandeService, authMiddleware }) {
   const router = Router();
@@ -19,8 +20,16 @@ export function createCommandeRouter({ commandeService, authMiddleware }) {
 
   router.get('/', requireRole('CLIENT', 'AGENT_TERRAIN', 'ADMIN'), async (req, res, next) => {
     try {
-      const commandes = await commandeService.listCommandes(req.user);
-      return res.status(200).json({ commandes });
+      const allCommandes = await commandeService.listCommandes(req.user);
+      const pagination = parsePagination(req.query);
+      if (!pagination) {
+        return res.status(200).json({ commandes: allCommandes });
+      }
+      const commandes = applyPagination(allCommandes, pagination);
+      return res.status(200).json({
+        commandes,
+        pagination: { ...pagination, total: allCommandes.length }
+      });
     } catch (err) {
       return next(err);
     }

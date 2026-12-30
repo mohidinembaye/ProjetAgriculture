@@ -41,11 +41,18 @@ const STATUS_FILTER_PILLS = [
   { value: 'REJETE', label: 'Rejetés' }
 ];
 
+const PAIEMENT_AGRI_LABELS = {
+  A_DECAISSER: 'À décaisser',
+  DECAISSE: 'Décaissé',
+  PAYE: 'Payé'
+};
+
 export function SignalementsPage({ onRequireAuth }) {
   const { user, token } = useAuth();
   const toast = useToast();
 
   const [signalements, setSignalements] = useState([]);
+  const [paiementsAgri, setPaiementsAgri] = useState([]);
   const [loadingList, setLoadingList] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
 
@@ -83,8 +90,14 @@ export function SignalementsPage({ onRequireAuth }) {
     if (!token) return;
     setLoadingList(true);
     try {
-      const data = await apiRequest('/api/signalements', { token });
+      const [data, payData] = await Promise.all([
+        apiRequest('/api/signalements', { token }),
+        user?.role === 'AGRICULTEUR'
+          ? apiRequest('/api/paiements-agriculteurs/mes-paiements', { token }).catch(() => ({ paiements: [] }))
+          : Promise.resolve({ paiements: [] })
+      ]);
       setSignalements(data.signalements || []);
+      setPaiementsAgri(payData.paiements || []);
     } catch (err) {
       toast.apiError(err);
     } finally {
@@ -690,6 +703,52 @@ export function SignalementsPage({ onRequireAuth }) {
             </div>
           </form>
         </div>
+      )}
+
+      {user?.role === 'AGRICULTEUR' && (
+        <section className="card" style={{ marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Mes paiements / reçus ({paiementsAgri.length})</h2>
+          </div>
+          {paiementsAgri.length === 0 ? (
+            <p style={{ margin: 0, color: 'var(--on-surface-variant)', fontSize: '0.88rem' }}>
+              Aucun reçu de collecte disponible pour le moment. Un reçu est généré automatiquement dès qu’un agent collecte votre lot.
+            </p>
+          ) : (
+            <div className="data-table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>N° Reçu</th>
+                    <th>Quantité</th>
+                    <th>Brut</th>
+                    <th>Commission</th>
+                    <th>Net producteur</th>
+                    <th>Statut</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paiementsAgri.map((pa) => (
+                    <tr key={pa.id}>
+                      <td className="mono" style={{ fontWeight: 700 }}>{pa.numero_recu}</td>
+                      <td className="mono">{pa.quantite_collectee} {pa.unite}</td>
+                      <td className="mono">{Number(pa.montant_brut || 0).toLocaleString('fr-FR')} FCFA</td>
+                      <td className="mono">{Number(pa.montant_commission || 0).toLocaleString('fr-FR')} FCFA ({pa.taux_commission_pct}%)</td>
+                      <td className="mono" style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                        {Number(pa.montant_net_producteur || 0).toLocaleString('fr-FR')} FCFA
+                      </td>
+                      <td>
+                        <span className="badge">
+                          {PAIEMENT_AGRI_LABELS[pa.statut] || pa.statut}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
     </section>
   );

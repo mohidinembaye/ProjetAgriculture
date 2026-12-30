@@ -14,6 +14,8 @@ import { createConfigStore } from './store/configStore.js';
 import { createIaStore } from './store/iaStore.js';
 import { createAlerteStore } from './store/alerteStore.js';
 import { createMarcheStore } from './store/marcheStore.js';
+import { createPaiementStore } from './store/paiementStore.js';
+import { createPaiementAgriStore } from './store/paiementAgriStore.js';
 import { createApp } from './app.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -42,7 +44,9 @@ const stores = {
   configStore: createConfigStore(pool),
   iaStore: createIaStore(pool),
   alerteStore: createAlerteStore(pool),
-  marcheStore: createMarcheStore(pool)
+  marcheStore: createMarcheStore(pool),
+  paiementStore: createPaiementStore(pool),
+  paiementAgriStore: createPaiementAgriStore(pool)
 };
 
 const app = createApp({

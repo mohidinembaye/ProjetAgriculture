@@ -4,7 +4,8 @@ export const DEFAULT_SEUILS = [
   { cle: 'secheresse_temp_max_c', valeur_num: 35, unite: 'C', description: 'Température maximale avant alerte sécheresse (Q06)' },
   { cle: 'maladie_min_diagnostics', valeur_num: 3, unite: 'cas', description: 'Nombre minimal de diagnostics pour alerte épidémique (Q06)' },
   { cle: 'maladie_rayon_km', valeur_num: 20, unite: 'km', description: 'Rayon géographique détection foyer maladie (Q06)' },
-  { cle: 'maladie_fenetre_jours', valeur_num: 7, unite: 'jours', description: 'Fenêtre temporelle agrégation maladie (Q06)' }
+  { cle: 'maladie_fenetre_jours', valeur_num: 7, unite: 'jours', description: 'Fenêtre temporelle agrégation maladie (Q06)' },
+  { cle: 'commission_collecte_pct', valeur_num: 8, unite: '%', description: 'Taux de commission prélevé à la collecte producteur' }
 ];
 
 export function createConfigStore(pool) {

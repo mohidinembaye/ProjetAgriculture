@@ -102,6 +102,8 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
   const [mouvements, setMouvements] = useState([]);
   const [mesAudits, setMesAudits] = useState([]);
   const [commandes, setCommandes] = useState([]);
+  const [paiementsAgri, setPaiementsAgri] = useState([]);
+  const [payingAgriId, setPayingAgriId] = useState(null);
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
 
   const [modal, setModal] = useState(null);
@@ -134,14 +136,15 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
   async function loadAll() {
     if (!token || !isAllowed) return;
     try {
-      const [sigData, stkData, alrData, mvtData, audData, cmdData, relData] = await Promise.all([
+      const [sigData, stkData, alrData, mvtData, audData, cmdData, relData, paData] = await Promise.all([
         apiRequest('/api/signalements', { token }),
         apiRequest('/api/stock', { token }),
         apiRequest('/api/stock/alertes-seuil', { token }),
         apiRequest('/api/stock/mouvements', { token }),
         apiRequest('/api/signalements/audit/mes-collectes', { token }).catch(() => ({ audits: [] })),
         apiRequest('/api/commandes', { token }).catch(() => ({ commandes: [] })),
-        apiRequest('/api/marches/releves', { token }).catch(() => ({ releves: [] }))
+        apiRequest('/api/marches/releves', { token }).catch(() => ({ releves: [] })),
+        apiRequest('/api/paiements-agriculteurs', { token }).catch(() => ({ paiements: [] }))
       ]);
       setSignalements(sigData.signalements || []);
       setStockProduits(stkData.produits || []);
@@ -150,6 +153,7 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
       setMesAudits(audData.audits || []);
       setCommandes(cmdData.commandes || []);
       setReleves(relData.releves || relData.items || []);
+      setPaiementsAgri(paData.paiements || []);
     } catch (err) {
       toast.apiError(err);
     }
@@ -232,6 +236,25 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
     } catch (err) {
       setActionError(humanizeError(err).message);
       toast.apiError(err);
+    }
+  }
+
+  async function handleSignalerPaye(id) {
+    setActionError('');
+    setPayingAgriId(id);
+    try {
+      await apiRequest(`/api/paiements-agriculteurs/${id}/payer`, {
+        method: 'PATCH',
+        token,
+        body: { note_paiement: 'Paiement confirmé sur le terrain par l\'agent collecteur' }
+      });
+      toast.success('Paiement producteur signalé comme payé.');
+      await loadAll();
+    } catch (err) {
+      setActionError(humanizeError(err).message);
+      toast.apiError(err);
+    } finally {
+      setPayingAgriId(null);
     }
   }
 
@@ -693,6 +716,7 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
           )}
         </section>
       ) : tab === 'file' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div className="form-field" style={{ maxWidth: '300px' }}>
             <label htmlFor="agent-status-select">Filtrer par statut</label>
@@ -826,6 +850,67 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
             </table>
           </div>
         </section>
+
+        <div className="card" style={{ marginTop: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+          <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Paiements agriculteurs ({paiementsAgri.length})</h2>
+          {paiementsAgri.length === 0 ? (
+            <p style={{ margin: 0, color: 'var(--on-surface-variant)', fontSize: '0.88rem' }}>
+              Aucun reçu généré sur vos collectes pour le moment.
+            </p>
+          ) : (
+            <div className="data-table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>N° Reçu</th>
+                    <th>Producteur</th>
+                    <th>Net à verser</th>
+                    <th>Statut</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paiementsAgri.map((pa) => (
+                    <tr key={pa.id}>
+                      <td className="mono" style={{ fontWeight: 700 }}>{pa.numero_recu}</td>
+                      <td>{pa.agriculteur_nom || 'Producteur'}</td>
+                      <td className="mono" style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                        {Number(pa.montant_net_producteur || 0).toLocaleString('fr-FR')} FCFA
+                      </td>
+                      <td>
+                        <span className="badge">
+                          {pa.statut === 'A_DECAISSER'
+                            ? 'En attente de décaissement admin'
+                            : pa.statut === 'DECAISSE'
+                            ? 'Décaissé'
+                            : 'Payé'}
+                        </span>
+                      </td>
+                      <td>
+                        {pa.statut === 'DECAISSE' ? (
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ minHeight: '36px', padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}
+                            disabled={payingAgriId === pa.id}
+                            onClick={() => handleSignalerPaye(pa.id)}
+                          >
+                            {payingAgriId === pa.id ? 'Envoi...' : 'Signaler payé'}
+                          </button>
+                        ) : pa.statut === 'A_DECAISSER' ? (
+                          <span style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>Attente admin</span>
+                        ) : (
+                          <span style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 600 }}>Confirmé</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+        </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <section className="card">

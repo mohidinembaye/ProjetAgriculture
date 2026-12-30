@@ -125,6 +125,9 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
   const [confirmCancelId, setConfirmCancelId] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
   const [confirmingReceiptId, setConfirmingReceiptId] = useState(null);
+  const [payingOrderId, setPayingOrderId] = useState(null);
+  const [payChoice, setPayChoice] = useState({ id: null, fournisseur: 'WAVE' });
+  const [payResult, setPayResult] = useState(null);
   const [actionError, setActionError] = useState('');
 
   async function loadCommandes(showToast = false) {
@@ -193,6 +196,32 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
       toast.apiError(err);
     } finally {
       setConfirmingReceiptId(null);
+    }
+  }
+
+  async function handleInitierPaiement(commandeId, fournisseur) {
+    setActionError('');
+    setPayingOrderId(commandeId);
+    try {
+      const data = await apiRequest(`/api/paiements/commandes/${commandeId}/initier`, {
+        method: 'POST',
+        token,
+        body: { fournisseur }
+      });
+      setPayResult({
+        commandeId,
+        fournisseur,
+        reference: data.reference_locale,
+        checkoutUrl: data.checkout_url
+      });
+      setPayChoice({ id: null, fournisseur: 'WAVE' });
+      toast.success(`Paiement ${fournisseur === 'WAVE' ? 'Wave' : 'Orange Money'} initié (${data.reference_locale}).`);
+      await loadCommandes();
+    } catch (err) {
+      setActionError(humanizeError(err).message);
+      toast.apiError(err);
+    } finally {
+      setPayingOrderId(null);
     }
   }
 
@@ -346,6 +375,7 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
             const lines = getOrderLines(cmd);
             const canCancel = cmd.statut === 'CONFIRMEE' || cmd.statut === 'EN_PREPARATION';
             const canConfirmReceipt = cmd.statut === 'LIVREE';
+            const canPayMobileMoney = cmd.statut !== 'ANNULEE' && cmd.statut_paiement === 'EN_ATTENTE';
             const hasDeliveryInfo =
               cmd.destinataire_nom || cmd.telephone || cmd.region || cmd.adresse_livraison || cmd.mode_paiement;
 
@@ -431,8 +461,67 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
                   </div>
                 )}
 
-                {(canConfirmReceipt || canCancel) && (
-                  <div className="order-card-actions">
+                {(canConfirmReceipt || canCancel || canPayMobileMoney) && (
+                  <div className="order-card-actions" style={{ flexWrap: 'wrap', gap: '0.55rem' }}>
+                    {canPayMobileMoney && payChoice.id !== cmd.id && (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{ minHeight: '40px', padding: '0.35rem 0.95rem', fontSize: '0.82rem' }}
+                        onClick={() => setPayChoice({ id: cmd.id, fournisseur: cmd.mode_paiement === 'ORANGE_MONEY' ? 'ORANGE_MONEY' : 'WAVE' })}
+                      >
+                        <CreditCard size={15} aria-hidden="true" />
+                        <span>Payer (Wave / OM)</span>
+                      </button>
+                    )}
+
+                    {canPayMobileMoney && payChoice.id === cmd.id && (
+                      <div className="order-cancel-confirm" role="region" aria-label="Choisir le mode de paiement mobile">
+                        <label htmlFor={`pay-provider-${cmd.id}`} style={{ fontSize: '0.8rem', fontWeight: 600 }}>
+                          Mode
+                        </label>
+                        <select
+                          id={`pay-provider-${cmd.id}`}
+                          className="input"
+                          style={{ minHeight: '36px', maxWidth: '170px', fontSize: '0.8rem' }}
+                          value={payChoice.fournisseur}
+                          onChange={(e) => setPayChoice((prev) => ({ ...prev, fournisseur: e.target.value }))}
+                        >
+                          <option value="WAVE">Wave Mobile Money</option>
+                          <option value="ORANGE_MONEY">Orange Money</option>
+                        </select>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          style={{ minHeight: '36px', padding: '0.25rem 0.8rem', fontSize: '0.78rem' }}
+                          disabled={payingOrderId === cmd.id}
+                          onClick={() => handleInitierPaiement(cmd.id, payChoice.fournisseur)}
+                        >
+                          {payingOrderId === cmd.id ? 'Initiation...' : 'Confirmer'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          style={{ minHeight: '36px', padding: '0.25rem 0.7rem', fontSize: '0.78rem' }}
+                          disabled={payingOrderId === cmd.id}
+                          onClick={() => setPayChoice({ id: null, fournisseur: 'WAVE' })}
+                        >
+                          Fermer
+                        </button>
+                      </div>
+                    )}
+
+                    {payResult && payResult.commandeId === cmd.id && (
+                      <div
+                        className="alert-banner alert-info"
+                        style={{ width: '100%', marginBottom: 0, fontSize: '0.8rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}
+                      >
+                        <span>
+                          Paiement simulé initié ({payResult.fournisseur}) — Réf. <strong className="mono">{payResult.reference}</strong>
+                        </span>
+                      </div>
+                    )}
+
                     {canConfirmReceipt && (
                       <button
                         type="button"

@@ -68,7 +68,9 @@ const ENTITY_LABELS = {
   HISTORIQUE_PRIX: 'Relevé prix',
   DIAGNOSTIC_MALADIE: 'Diagnostic maladie',
   PREDICTION_RENDEMENT: 'Prédiction rendement',
-  PLAN_IRRIGATION: 'Plan irrigation'
+  PLAN_IRRIGATION: 'Plan irrigation',
+  PAIEMENT_COMMANDE: 'Paiement client',
+  PAIEMENT_AGRI: 'Paiement producteur'
 };
 
 function formatAuditResult(val) {
@@ -91,6 +93,9 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
   const [signalements, setSignalements] = useState([]);
   const [produits, setProduits] = useState([]);
   const [alertes, setAlertes] = useState([]);
+  const [paiementsAgri, setPaiementsAgri] = useState([]);
+  const [disburseTarget, setDisburseTarget] = useState({ id: null, mode_paiement: 'WAVE', reference_paiement: '' });
+  const [disbursingId, setDisbursingId] = useState(null);
   const [caisse, setCaisse] = useState({
     total_commandes: 0,
     commandes_confirmees: 0,
@@ -101,7 +106,9 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
     chiffre_affaires_encaisse: 0,
     produits_en_vente: 0,
     valeur_stock: 0,
-    commandes: []
+    commandes: [],
+    encaissements_par_agent: [],
+    journal_transactions: []
   });
   const [seuilEdits, setSeuilEdits] = useState({});
   const [auditResultFilter, setAuditResultFilter] = useState('');
@@ -133,14 +140,15 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
     setLoading(true);
     setLoadError('');
     try {
-      const [uData, sData, aData, sigData, prodData, alData, cData] = await Promise.all([
+      const [uData, sData, aData, sigData, prodData, alData, cData, paData] = await Promise.all([
         apiRequest('/api/admin/users', { token }),
         apiRequest('/api/admin/seuils', { token }),
         apiRequest('/api/admin/audit', { token }),
         apiRequest('/api/signalements', { token }).catch(() => ({ signalements: [] })),
         apiRequest('/api/stock', { token }).catch(() => ({ produits: [] })),
         apiRequest('/api/alertes', { token }).catch(() => ({ alertes: [] })),
-        apiRequest('/api/admin/caisse', { token }).catch(() => null)
+        apiRequest('/api/admin/caisse', { token }).catch(() => null),
+        apiRequest('/api/admin/paiements-agriculteurs', { token }).catch(() => ({ paiements: [] }))
       ]);
       setUsers(uData.users || []);
       setSeuils(sData.seuils || []);
@@ -152,6 +160,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
       setProduits(prodData.produits || []);
       setAlertes(alData.alertes || []);
       if (cData?.caisse) setCaisse(cData.caisse);
+      setPaiementsAgri(paData.paiements || []);
       setHasLoaded(true);
       if (showToast) toast.info('Données de pilotage actualisées.');
     } catch (err) {
@@ -675,6 +684,205 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
               </>
             )}
           </section>
+
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.08rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Wallet size={17} color="var(--primary)" aria-hidden="true" /> Rémunérations producteurs ({paiementsAgri.length})
+            </h2>
+            {paiementsAgri.length === 0 ? (
+              <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucun reçu producteur enregistré.</p>
+            ) : (
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>N° Reçu</th>
+                      <th>Producteur</th>
+                      <th>Net</th>
+                      <th>Commission</th>
+                      <th>Statut</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paiementsAgri.map((pa) => (
+                      <tr key={pa.id}>
+                        <td className="mono" style={{ fontWeight: 700 }}>{pa.numero_recu}</td>
+                        <td>{pa.agriculteur_nom || 'Producteur'}</td>
+                        <td className="mono" style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                          {Number(pa.montant_net_producteur || 0).toLocaleString('fr-FR')} FCFA
+                        </td>
+                        <td className="mono">
+                          {Number(pa.montant_commission || 0).toLocaleString('fr-FR')} FCFA ({pa.taux_commission_pct}%)
+                        </td>
+                        <td>
+                          <span className="badge">
+                            {pa.statut === 'A_DECAISSER'
+                              ? 'À décaisser'
+                              : pa.statut === 'DECAISSE'
+                              ? 'Décaissé'
+                              : 'Payé'}
+                          </span>
+                        </td>
+                        <td>
+                          {pa.statut === 'A_DECAISSER' ? (
+                            disburseTarget.id === pa.id ? (
+                              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                                <select
+                                  className="input"
+                                  aria-label="Mode de décaissement"
+                                  style={{ minHeight: '34px', width: '130px', fontSize: '0.78rem' }}
+                                  value={disburseTarget.mode_paiement}
+                                  onChange={(e) => setDisburseTarget((prev) => ({ ...prev, mode_paiement: e.target.value }))}
+                                >
+                                  <option value="WAVE">Wave</option>
+                                  <option value="ORANGE_MONEY">Orange Money</option>
+                                  <option value="ESPECES">Espèces</option>
+                                </select>
+                                <input
+                                  type="text"
+                                  className="input mono"
+                                  placeholder="Réf. (optionnel)"
+                                  style={{ minHeight: '34px', width: '130px', fontSize: '0.78rem' }}
+                                  value={disburseTarget.reference_paiement}
+                                  onChange={(e) => setDisburseTarget((prev) => ({ ...prev, reference_paiement: e.target.value }))}
+                                />
+                                <button
+                                  type="button"
+                                  className="btn btn-primary"
+                                  style={{ minHeight: '34px', padding: '0.2rem 0.65rem', fontSize: '0.78rem' }}
+                                  disabled={disbursingId === pa.id}
+                                  onClick={async () => {
+                                    setDisbursingId(pa.id);
+                                    try {
+                                      await apiRequest(`/api/admin/paiements-agriculteurs/${pa.id}/decaisser`, {
+                                        method: 'PATCH',
+                                        token,
+                                        body: {
+                                          mode_paiement: disburseTarget.mode_paiement,
+                                          reference_paiement: disburseTarget.reference_paiement || null
+                                        }
+                                      });
+                                      toast.success(`Décaissement ${pa.numero_recu} enregistré.`);
+                                      setDisburseTarget({ id: null, mode_paiement: 'WAVE', reference_paiement: '' });
+                                      await loadAll();
+                                    } catch (err) {
+                                      toast.apiError(err);
+                                    } finally {
+                                      setDisbursingId(null);
+                                    }
+                                  }}
+                                >
+                                  {disbursingId === pa.id ? '...' : 'Confirmer'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  style={{ minHeight: '34px', padding: '0.2rem 0.6rem', fontSize: '0.78rem' }}
+                                  onClick={() => setDisburseTarget({ id: null, mode_paiement: 'WAVE', reference_paiement: '' })}
+                                >
+                                  Annuler
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                style={{ minHeight: '36px', padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}
+                                onClick={() => setDisburseTarget({ id: pa.id, mode_paiement: 'WAVE', reference_paiement: '' })}
+                              >
+                                Décaisser
+                              </button>
+                            )
+                          ) : (
+                            <span style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
+                              {pa.mode_paiement || '—'} {pa.reference_paiement ? `(${pa.reference_paiement})` : ''}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.08rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Users size={17} color="var(--primary)" aria-hidden="true" /> Compte rendu des agents ({(caisse.encaissements_par_agent || []).length})
+            </h2>
+            {(caisse.encaissements_par_agent || []).length === 0 ? (
+              <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucun encaissement ou versement agent enregistré.</p>
+            ) : (
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Agent</th>
+                      <th>Livraisons</th>
+                      <th>Total encaissé</th>
+                      <th>Paiements agri</th>
+                      <th>Total versé</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(caisse.encaissements_par_agent || []).map((ag) => (
+                      <tr key={ag.agent_id}>
+                        <td style={{ fontWeight: 700 }}>{ag.agent_nom}</td>
+                        <td className="mono">{ag.nb_commandes_livrees}</td>
+                        <td className="mono" style={{ color: 'var(--primary)', fontWeight: 700 }}>
+                          {Number(ag.total_encaisse || 0).toLocaleString('fr-FR')} FCFA
+                        </td>
+                        <td className="mono">{ag.nb_paiements_agri}</td>
+                        <td className="mono">
+                          {Number(ag.total_verse_agriculteurs || 0).toLocaleString('fr-FR')} FCFA
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.08rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Wallet size={17} color="var(--primary)" aria-hidden="true" /> Parcours complet des transactions ({(caisse.journal_transactions || []).length})
+            </h2>
+            {(caisse.journal_transactions || []).length === 0 ? (
+              <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucune transaction enregistrée.</p>
+            ) : (
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Type</th>
+                      <th>Acteur</th>
+                      <th>Réf.</th>
+                      <th>Montant</th>
+                      <th>Statut</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(caisse.journal_transactions || []).map((tx) => (
+                      <tr key={tx.id}>
+                        <td className="mono">{tx.date ? new Date(tx.date).toLocaleString('fr-FR') : '—'}</td>
+                        <td style={{ fontWeight: 600 }}>{tx.type}</td>
+                        <td>{tx.acteur_nom} ({ROLE_LABELS[tx.acteur_role] || tx.acteur_role})</td>
+                        <td className="mono">{tx.reference}</td>
+                        <td className="mono" style={{ fontWeight: 700, color: tx.sens === 'ENTREE' ? 'var(--primary)' : 'var(--on-surface)' }}>
+                          {tx.sens === 'SORTIE' ? '-' : '+'}{Number(tx.montant || 0).toLocaleString('fr-FR')} FCFA
+                        </td>
+                        <td><span className="badge">{tx.statut}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </div>
       )}
 
@@ -897,6 +1105,8 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                   <option value="DIAGNOSTIC_MALADIE">Diagnostic maladie</option>
                   <option value="PREDICTION_RENDEMENT">Prédiction rendement</option>
                   <option value="PLAN_IRRIGATION">Plan irrigation</option>
+                  <option value="PAIEMENT_COMMANDE">Paiement client</option>
+                  <option value="PAIEMENT_AGRI">Paiement producteur</option>
                 </select>
               </div>
             </div>

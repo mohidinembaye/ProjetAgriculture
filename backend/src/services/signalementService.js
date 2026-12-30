@@ -8,7 +8,13 @@ function inferMimeFromKey(key) {
   return 'image/jpeg';
 }
 
-export function createSignalementService({ signalementStore, auditStore, imageMetaStore = null, configStore = null }) {
+export function createSignalementService({
+  signalementStore,
+  auditStore,
+  imageMetaStore = null,
+  configStore = null,
+  paiementAgriService = null
+}) {
   return {
     async createSignalement(input, user, { ipAddress = null } = {}) {
       if (input?.statut !== undefined && input.statut !== 'SIGNALE') {
@@ -236,6 +242,21 @@ export function createSignalementService({ signalementStore, auditStore, imageMe
         seuilAlerte
       });
 
+      let paiementAgriculteur = null;
+      if (paiementAgriService) {
+        const prixAchatUnitaire =
+          prixUnitaire !== undefined
+            ? prixUnitaire
+            : Number(result.signalement.prix_souhaite || result.produit.prix_unitaire || 0);
+        paiementAgriculteur = await paiementAgriService.creerRecuCollecte({
+          signalement: result.signalement,
+          agentId: user.id,
+          quantiteCollectee: result.signalement.quantite_collectee,
+          prixAchatUnitaire,
+          ipAddress
+        });
+      }
+
       await auditStore.record({
         acteurId: user.id,
         acteurRole: user.role,
@@ -247,10 +268,11 @@ export function createSignalementService({ signalementStore, auditStore, imageMe
         details: {
           statut: result.signalement.statut,
           quantite_collectee: result.signalement.quantite_collectee,
-          produit_id: result.produit.id
+          produit_id: result.produit.id,
+          recu_numero: paiementAgriculteur?.numero_recu ?? null
         }
       });
-      return result;
+      return paiementAgriculteur ? { ...result, paiement_agriculteur: paiementAgriculteur } : result;
     },
 
     async rejeterSignalement(id, input, user, { ipAddress = null } = {}) {

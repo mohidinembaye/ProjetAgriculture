@@ -5,7 +5,14 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ALLOWED_ROLES = new Set(['ADMIN', 'AGENT_TERRAIN', 'AGRICULTEUR', 'CLIENT']);
 
-export function createAdminService({ userStore, auditStore, configStore, commandeStore = null, produitStore = null }) {
+export function createAdminService({
+  userStore,
+  auditStore,
+  configStore,
+  commandeStore = null,
+  produitStore = null,
+  paiementAgriStore = null
+}) {
   return {
     async listUsers() {
       const users = await userStore.listAll();
@@ -63,6 +70,11 @@ export function createAdminService({ userStore, auditStore, configStore, command
     async getCaisse() {
       const commandes = commandeStore?.listAll ? await commandeStore.listAll() : [];
       const produits = produitStore?.listAll ? await produitStore.listAll() : [];
+      const users = userStore?.listAll ? await userStore.listAll() : [];
+      const paiementsAgri = paiementAgriStore?.listAll ? await paiementAgriStore.listAll() : [];
+      const audits = auditStore?.list ? await auditStore.list() : [];
+
+      const userNameMap = new Map(users.map((u) => [u.id, u.nom || u.email || u.telephone || u.id]));
 
       const actives = commandes.filter((c) => c.statut !== 'ANNULEE');
       const enLivraison = commandes.filter(
@@ -82,6 +94,120 @@ export function createAdminService({ userStore, auditStore, configStore, command
         0
       );
 
+      // Agrégation encaissements & versements producteurs par agent de terrain
+      const agentStatsMap = new Map();
+      function ensureAgent(agentId) {
+        if (!agentId) return null;
+        if (!agentStatsMap.has(agentId)) {
+          agentStatsMap.set(agentId, {
+            agent_id: agentId,
+            agent_nom: userNameMap.get(agentId) || 'Agent terrain',
+            nb_commandes_livrees: 0,
+            total_encaisse: 0,
+            nb_paiements_agri: 0,
+            total_verse_agriculteurs: 0
+          });
+        }
+        return agentStatsMap.get(agentId);
+      }
+
+      for (const c of commandes) {
+        if ((c.statut === 'LIVREE' || c.statut === 'RECEPTION_CONFIRMEE') && c.livreur_id) {
+          const st = ensureAgent(c.livreur_id);
+          st.nb_commandes_livrees += 1;
+          st.total_encaisse = Number((st.total_encaisse + Number(c.montant_total || 0)).toFixed(2));
+        }
+      }
+
+      for (const pa of paiementsAgri) {
+        if (pa.statut === 'PAYE' && pa.agent_collecteur_id) {
+          const st = ensureAgent(pa.agent_collecteur_id);
+          st.nb_paiements_agri += 1;
+          st.total_verse_agriculteurs = Number(
+            (st.total_verse_agriculteurs + Number(pa.montant_net_producteur || 0)).toFixed(2)
+          );
+        }
+      }
+
+      const encaissementsParAgent = Array.from(agentStatsMap.values()).sort(
+        (a, b) => b.total_encaisse - a.total_encaisse
+      );
+
+      // Parcours complet chronologique des transactions
+      const journalTransactions = [];
+      for (const c of commandes) {
+        journalTransactions.push({
+          id: `CMD-${c.id}`,
+          type: 'COMMANDE_CLIENT',
+          sens: 'ENTREE',
+          acteur_role: 'CLIENT',
+          acteur_nom: c.client_nom || userNameMap.get(c.client_id) || 'Client',
+          reference: `#${String(c.id).slice(0, 8).toUpperCase()}`,
+          montant: Number(c.montant_total || 0),
+          mode_paiement: c.mode_paiement || 'LIVRAISON',
+          statut: c.statut_paiement || c.statut,
+          date: c.created_at
+        });
+      }
+
+      for (const a of audits) {
+        if (a.action === 'ENCAISSEMENT_AGENT') {
+          journalTransactions.push({
+            id: `ENC-${a.id}`,
+            type: 'ENCAISSEMENT_AGENT',
+            sens: 'ENTREE',
+            acteur_role: 'AGENT_TERRAIN',
+            acteur_nom: userNameMap.get(a.acteur_id) || 'Agent terrain',
+            reference: a.entite_id ? `#${String(a.entite_id).slice(0, 8).toUpperCase()}` : '—',
+            montant: Number(a.details?.montant || 0),
+            mode_paiement: a.details?.mode_paiement || 'LIVRAISON',
+            statut: 'ENCAISSE',
+            date: a.created_at
+          });
+        } else if (a.action === 'PAIEMENT_AGRI_DECAISSE') {
+          journalTransactions.push({
+            id: `DEC-${a.id}`,
+            type: 'DECAISSEMENT_ADMIN',
+            sens: 'SORTIE',
+            acteur_role: 'ADMIN',
+            acteur_nom: userNameMap.get(a.acteur_id) || 'Administrateur',
+            reference: a.details?.numero_recu || '—',
+            montant: Number(a.details?.montant_net_producteur || 0),
+            mode_paiement: a.details?.mode_paiement || '—',
+            statut: 'DECAISSE',
+            date: a.created_at
+          });
+        } else if (a.action === 'PAIEMENT_AGRI_PAYE') {
+          journalTransactions.push({
+            id: `PAG-${a.id}`,
+            type: 'PAIEMENT_PRODUCTEUR',
+            sens: 'SORTIE',
+            acteur_role: 'AGENT_TERRAIN',
+            acteur_nom: userNameMap.get(a.acteur_id) || 'Agent terrain',
+            reference: a.details?.numero_recu || '—',
+            montant: Number(a.details?.montant_net_producteur || 0),
+            mode_paiement: a.details?.mode_paiement || '—',
+            statut: 'PAYE',
+            date: a.created_at
+          });
+        } else if (a.action === 'PAIEMENT_WEBHOOK_SUCCES') {
+          journalTransactions.push({
+            id: `WH-${a.id}`,
+            type: 'PAIEMENT_MOBILE_MONEY',
+            sens: 'ENTREE',
+            acteur_role: 'CLIENT',
+            acteur_nom: a.details?.provider || 'Mobile Money',
+            reference: a.details?.reference_externe || '—',
+            montant: Number(a.details?.montant || 0),
+            mode_paiement: a.details?.provider || 'MOBILE_MONEY',
+            statut: 'PAYE',
+            date: a.created_at
+          });
+        }
+      }
+
+      journalTransactions.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
       return {
         total_commandes: commandes.length,
         commandes_confirmees: actives.length,
@@ -92,7 +218,9 @@ export function createAdminService({ userStore, auditStore, configStore, command
         chiffre_affaires_encaisse: chiffreAffairesEncaisse,
         produits_en_vente: enVente.length,
         valeur_stock: valeurStock,
-        commandes: commandes.slice(0, 50)
+        commandes: commandes.slice(0, 50),
+        encaissements_par_agent: encaissementsParAgent,
+        journal_transactions: journalTransactions.slice(0, 100)
       };
     },
 

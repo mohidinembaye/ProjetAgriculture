@@ -6,6 +6,38 @@ const scryptAsync = promisify(crypto.scrypt);
 const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 };
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SENEGAL_PHONE_REGEX = /^\+2217[05678]\d{7}$/;
+const PIN_REGEX = /^\d{4,6}$/;
+const OTP_TTL_MS = 5 * 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+const LOGIN_MAX_FAILED_ATTEMPTS = 5;
+const LOGIN_LOCK_MINUTES = 15;
+
+export function normalizeSenegalPhone(raw) {
+  if (typeof raw !== 'string' && typeof raw !== 'number') {
+    return null;
+  }
+  let cleaned = String(raw).trim().replace(/[\s\-().]/g, '');
+  if (cleaned.startsWith('00221')) {
+    cleaned = `+221${cleaned.slice(5)}`;
+  } else if (cleaned.startsWith('221') && cleaned.length === 12) {
+    cleaned = `+${cleaned}`;
+  } else if (/^7[05678]\d{7}$/.test(cleaned)) {
+    cleaned = `+221${cleaned}`;
+  }
+  return SENEGAL_PHONE_REGEX.test(cleaned) ? cleaned : null;
+}
+
+function hashOtpCode(code, secret) {
+  return crypto.createHmac('sha256', String(secret)).update(String(code)).digest('hex');
+}
+
+function verifyOtpHash(code, storedHash, secret) {
+  if (!storedHash || typeof storedHash !== 'string') return false;
+  const expected = hashOtpCode(code, secret);
+  if (expected.length !== storedHash.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(storedHash, 'hex'));
+}
 
 export async function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -107,7 +139,9 @@ export function toPublicUser(user) {
   if (!user) return null;
   return {
     id: user.id,
-    email: user.email,
+    email: user.email ?? null,
+    telephone: user.telephone ?? null,
+    telephone_verifie: Boolean(user.telephone_verifie),
     nom: user.nom,
     role: user.role,
     region: user.region ?? null,
@@ -264,6 +298,221 @@ export function createAuthService({ userStore, auditStore, config }) {
         details: { nom, region }
       });
       return toPublicUser(updated);
+    },
+
+    async requestOtp(input, { ipAddress = null } = {}) {
+      const telephone = normalizeSenegalPhone(input?.telephone);
+      const purpose = typeof input?.purpose === 'string' && input.purpose.trim()
+        ? input.purpose.trim().toUpperCase()
+        : 'REGISTER';
+
+      if (!telephone) {
+        throw new AppError(400, 'Numéro de téléphone sénégalais invalide (+2217[05678]XXXXXXX)', 'INVALID_PHONE');
+      }
+
+      const code = String(crypto.randomInt(100000, 1000000));
+      const otpHash = hashOtpCode(code, config.jwtSecret);
+      const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+
+      await userStore.createOtp({
+        telephone,
+        purpose,
+        otpHash,
+        expiresAt
+      });
+
+      await auditStore.record({
+        acteurRole: 'VISITEUR',
+        action: 'AUTH_OTP_REQUESTED',
+        entiteType: 'AUTH_OTP',
+        resultat: 'SUCCES',
+        ipAddress,
+        details: { telephone, purpose }
+      });
+
+      const response = {
+        message: 'Si ce numéro est valide, un code de vérification a été envoyé.'
+      };
+      if (process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT)) {
+        response.dev_otp = code;
+      }
+      return response;
+    },
+
+    async registerPhone(input, { ipAddress = null } = {}) {
+      const requestedRole = input?.role;
+      if (requestedRole === 'ADMIN' || requestedRole === 'AGENT_TERRAIN') {
+        await auditStore.record({
+          acteurRole: 'VISITEUR',
+          action: 'USER_REGISTER_FORBIDDEN_ROLE',
+          entiteType: 'USER',
+          resultat: 'REFUS',
+          ipAddress,
+          details: { requestedRole, channel: 'PHONE' }
+        });
+        throw new AppError(403, 'Auto-attribution de rôle privilégié interdite', 'FORBIDDEN_ROLE');
+      }
+
+      const telephone = normalizeSenegalPhone(input?.telephone);
+      const pin = typeof input?.pin === 'string' || typeof input?.pin === 'number' ? String(input.pin).trim() : '';
+      const otpCode = typeof input?.otp_code === 'string' || typeof input?.otp_code === 'number'
+        ? String(input.otp_code).trim()
+        : '';
+      const nom = typeof input?.nom === 'string' ? input.nom.trim() : '';
+
+      if (!telephone) {
+        throw new AppError(400, 'Numéro de téléphone sénégalais invalide (+2217[05678]XXXXXXX)', 'INVALID_PHONE');
+      }
+      if (!PIN_REGEX.test(pin)) {
+        throw new AppError(400, 'Le code PIN doit contenir entre 4 et 6 chiffres', 'INVALID_PIN');
+      }
+      if (!/^\d{6}$/.test(otpCode)) {
+        throw new AppError(400, 'Code OTP invalide (6 chiffres attendus)', 'INVALID_OTP');
+      }
+      if (nom.length < 2) {
+        throw new AppError(400, 'Le nom doit contenir au moins 2 caractères', 'VALIDATION_ERROR');
+      }
+      if (requestedRole && requestedRole !== 'AGRICULTEUR' && requestedRole !== 'CLIENT') {
+        throw new AppError(400, 'Rôle invalide', 'VALIDATION_ERROR');
+      }
+
+      const role = requestedRole === 'CLIENT' ? 'CLIENT' : 'AGRICULTEUR';
+
+      const existing = await userStore.findByTelephone(telephone);
+      if (existing) {
+        throw new AppError(409, 'Un compte existe déjà avec ce numéro de téléphone', 'PHONE_CONFLICT');
+      }
+
+      const otpRecord = await userStore.findLatestOtp({ telephone, purpose: 'REGISTER' });
+      if (!otpRecord) {
+        throw new AppError(401, 'Code OTP introuvable ou expiré', 'INVALID_OTP');
+      }
+      if (new Date(otpRecord.expires_at).getTime() <= Date.now()) {
+        throw new AppError(401, 'Code OTP expiré', 'OTP_EXPIRED');
+      }
+      if (otpRecord.attempts >= OTP_MAX_ATTEMPTS) {
+        throw new AppError(429, 'Trop de tentatives OTP, veuillez demander un nouveau code', 'OTP_LOCKED');
+      }
+
+      const otpOk = verifyOtpHash(otpCode, otpRecord.otp_hash, config.jwtSecret);
+      if (!otpOk) {
+        await userStore.incrementOtpAttempts(otpRecord.id);
+        throw new AppError(401, 'Code OTP invalide', 'INVALID_OTP');
+      }
+
+      await userStore.consumeOtp(otpRecord.id);
+
+      const pinHash = await hashPassword(pin);
+      const user = await userStore.create({
+        email: null,
+        passwordHash: null,
+        telephone,
+        telephoneVerifie: true,
+        pinHash,
+        nom,
+        role,
+        region: input?.region || null,
+        latitude: input?.latitude ?? null,
+        longitude: input?.longitude ?? null
+      });
+
+      await auditStore.record({
+        acteurId: user.id,
+        acteurRole: user.role,
+        action: 'USER_REGISTERED_PHONE',
+        entiteType: 'USER',
+        entiteId: user.id,
+        resultat: 'SUCCES',
+        ipAddress,
+        details: { telephone: user.telephone, role: user.role }
+      });
+
+      const token = signJwt(
+        { sub: user.id, role: user.role },
+        config.jwtSecret,
+        config.jwtExpiresInSeconds
+      );
+
+      return { user: toPublicUser(user), token };
+    },
+
+    async loginPhone(input, { ipAddress = null } = {}) {
+      const telephone = normalizeSenegalPhone(input?.telephone);
+      const pin = typeof input?.pin === 'string' || typeof input?.pin === 'number' ? String(input.pin).trim() : '';
+
+      if (!telephone || !pin) {
+        throw new AppError(400, 'Téléphone (+221) et code PIN requis', 'VALIDATION_ERROR');
+      }
+
+      const user = await userStore.findByTelephone(telephone);
+      if (user && user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
+        throw new AppError(
+          429,
+          'Compte temporairement verrouillé après trop de tentatives. Réessayez plus tard.',
+          'ACCOUNT_LOCKED'
+        );
+      }
+
+      const pinOk = Boolean(user && user.is_active && user.pin_hash && (await verifyPassword(pin, user.pin_hash)));
+      if (!pinOk) {
+        if (user) {
+          const updated = await userStore.recordFailedLogin(user.id, {
+            maxAttempts: LOGIN_MAX_FAILED_ATTEMPTS,
+            lockMinutes: LOGIN_LOCK_MINUTES
+          });
+          if (updated && updated.locked_until && new Date(updated.locked_until).getTime() > Date.now()) {
+            await auditStore.record({
+              acteurId: user.id,
+              acteurRole: user.role,
+              action: 'AUTH_PHONE_LOCKED',
+              entiteType: 'USER',
+              entiteId: user.id,
+              resultat: 'REFUS',
+              ipAddress,
+              details: { telephone }
+            });
+            throw new AppError(
+              429,
+              'Compte temporairement verrouillé après 5 tentatives échouées (15 minutes).',
+              'ACCOUNT_LOCKED'
+            );
+          }
+        }
+        await auditStore.record({
+          acteurId: user?.id || null,
+          acteurRole: user?.role || 'VISITEUR',
+          action: 'AUTH_LOGIN_PHONE_FAILED',
+          entiteType: 'USER',
+          entiteId: user?.id || null,
+          resultat: 'ECHEC',
+          ipAddress,
+          details: { telephone }
+        });
+        throw new AppError(401, 'Numéro de téléphone ou PIN invalide', 'INVALID_CREDENTIALS');
+      }
+
+      if (user.failed_login_attempts > 0 || user.locked_until) {
+        await userStore.resetFailedLogins(user.id);
+      }
+
+      await auditStore.record({
+        acteurId: user.id,
+        acteurRole: user.role,
+        action: 'AUTH_LOGIN_PHONE_SUCCESS',
+        entiteType: 'USER',
+        entiteId: user.id,
+        resultat: 'SUCCES',
+        ipAddress,
+        details: { telephone: user.telephone }
+      });
+
+      const token = signJwt(
+        { sub: user.id, role: user.role },
+        config.jwtSecret,
+        config.jwtExpiresInSeconds
+      );
+
+      return { user: toPublicUser(user), token };
     }
   };
 }

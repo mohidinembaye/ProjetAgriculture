@@ -16,6 +16,8 @@ import { createAlerteService } from './services/alerteService.js';
 import { createZoneAlertScheduler } from './services/zoneAlertScheduler.js';
 import { createMarcheService } from './services/marcheService.js';
 import { createMeteoService } from './services/meteoService.js';
+import { createPaiementService } from './services/paiementService.js';
+import { createPaiementAgriService } from './services/paiementAgriService.js';
 import { createWeatherAdapter } from './adapters/weatherAdapter.js';
 import { createDiseaseDetector } from './ai/diseaseDetector.js';
 import { createHealthRouter } from './routes/healthRoutes.js';
@@ -30,6 +32,8 @@ import { createIaRouter } from './routes/iaRoutes.js';
 import { createAlerteRouter } from './routes/alerteRoutes.js';
 import { createMarcheRouter } from './routes/marcheRoutes.js';
 import { createMeteoRouter } from './routes/meteoRoutes.js';
+import { createPaiementRouter } from './routes/paiementRoutes.js';
+import { createPaiementAgriRouter } from './routes/paiementAgriRoutes.js';
 
 export function parseCorsOrigin(corsOrigin) {
   if (!corsOrigin || corsOrigin === '*') return '*';
@@ -102,7 +106,16 @@ export function createApp({
     next();
   });
   app.use(cors({ origin: parseCorsOrigin(config.corsOrigin) }));
-  app.use(express.json({ limit: '1mb' }));
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify: (req, _res, buf) => {
+        if (req.originalUrl && req.originalUrl.startsWith('/api/paiements/webhook')) {
+          req.rawBody = buf.toString('utf8');
+        }
+      }
+    })
+  );
 
   const authMiddleware = createAuthMiddleware({
     config,
@@ -120,12 +133,30 @@ export function createApp({
     imageMetaStore: stores.imageMetaStore
   });
 
+  const paiementAgriService = stores.paiementAgriStore
+    ? createPaiementAgriService({
+        paiementAgriStore: stores.paiementAgriStore,
+        configStore: stores.configStore,
+        auditStore: stores.auditStore
+      })
+    : null;
+
   const signalementService = createSignalementService({
     signalementStore: stores.signalementStore,
     auditStore: stores.auditStore,
     imageMetaStore: stores.imageMetaStore,
-    configStore: stores.configStore
+    configStore: stores.configStore,
+    paiementAgriService
   });
+
+  const paiementService = stores.paiementStore
+    ? createPaiementService({
+        paiementStore: stores.paiementStore,
+        commandeStore: stores.commandeStore,
+        auditStore: stores.auditStore,
+        config
+      })
+    : null;
 
   const boutiqueService = createBoutiqueService({
     produitStore: stores.produitStore
@@ -147,7 +178,8 @@ export function createApp({
     auditStore: stores.auditStore,
     configStore: stores.configStore,
     commandeStore: stores.commandeStore,
-    produitStore: stores.produitStore
+    produitStore: stores.produitStore,
+    paiementAgriStore: stores.paiementAgriStore || null
   });
 
   const alerteService = createAlerteService({
@@ -199,7 +231,13 @@ export function createApp({
   app.use('/api/boutique', createBoutiqueRouter({ boutiqueService }));
   app.use('/api/stock', createStockRouter({ stockService, authMiddleware }));
   app.use('/api/commandes', createCommandeRouter({ commandeService, authMiddleware }));
-  app.use('/api/admin', createAdminRouter({ adminService, authMiddleware }));
+  if (paiementService) {
+    app.use('/api/paiements', createPaiementRouter({ paiementService, authMiddleware }));
+  }
+  if (paiementAgriService) {
+    app.use('/api/paiements-agriculteurs', createPaiementAgriRouter({ paiementAgriService, authMiddleware }));
+  }
+  app.use('/api/admin', createAdminRouter({ adminService, authMiddleware, paiementAgriService }));
   app.use('/api/ia/tts', ttsLimiter);
   app.use('/api/ia', createIaRouter({ iaService, authMiddleware }));
   app.use('/api/alertes', createAlerteRouter({ alerteService, authMiddleware }));
