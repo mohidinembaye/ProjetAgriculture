@@ -6,7 +6,6 @@ import { CartProvider } from './context/CartContext.jsx';
 import { ToastProvider } from './components/ToastProvider.jsx';
 import { Navbar, getLandingPageForRole } from './components/Navbar.jsx';
 import { AmbientMotionLayer } from './components/AmbientMotionLayer.jsx';
-import { LiveAgroTicker } from './components/LiveAgroTicker.jsx';
 import { LiquidWaveDivider } from './components/LiquidWaveDivider.jsx';
 import { CartDrawerModal } from './components/CartDrawerModal.jsx';
 import { ProfileSettingsModal } from './components/ProfileSettingsModal.jsx';
@@ -85,7 +84,6 @@ function AppShell() {
         adminTab={adminTab}
         onAdminTabChange={setAdminTab}
       />
-      {!isStaff && !(activePage === 'auth' && !user) && <LiveAgroTicker />}
       <main className="main-shell">
         <div
           key={activePage}
@@ -143,14 +141,13 @@ function AppShell() {
       <footer className={`app-footer ${isStaff ? '' : 'app-footer--animated'}`}>
         {!isStaff && <div className="footer-sheen" aria-hidden="true" />}
         <div className="app-footer-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-            <span className="pulse-dot" style={{ background: '#10B981' }} aria-hidden="true" />
-            <Leaf size={15} color="var(--primary)" className="leaf-sway" aria-hidden="true" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Leaf size={15} color="var(--primary)" aria-hidden="true" />
             <strong style={{ color: 'var(--on-surface)' }}>ProjetAgricole Sénégal</strong>
           </div>
-          <div className="mono" style={{ fontSize: '0.76rem' }}>
+          <div style={{ fontSize: '0.78rem', color: 'var(--on-surface-variant)' }}>
             {isStaff
-              ? 'Espace opérationnel sécurisé • Journal d’audit actif'
+              ? 'Espace opérationnel'
               : 'Niayes • Casamance • Vallée du Fleuve • Bassin Arachidier'}
           </div>
         </div>
