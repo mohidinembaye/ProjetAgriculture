@@ -436,6 +436,7 @@ export function IaDashboardPage({ onRequireAuth }) {
 
                   <SenegalAgroStats
                     selectable={true}
+                    hideVigilance={true}
                     selectedRegion={regionYield}
                     selectedPosition={{ latitude: Number(latYield), longitude: Number(lonYield) }}
                     onSelectLocation={({ latitude, longitude, region }) => {
@@ -727,6 +728,7 @@ export function IaDashboardPage({ onRequireAuth }) {
 
                   <SenegalAgroStats
                     selectable={true}
+                    hideVigilance={true}
                     selectedRegion={regionIrrig}
                     selectedPosition={{ latitude: Number(latIrrig), longitude: Number(lonIrrig) }}
                     onSelectLocation={({ latitude, longitude, region }) => {

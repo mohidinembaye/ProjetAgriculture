@@ -71,9 +71,10 @@ export function SenegalAgroStats({
   selectedPosition = null,
   onSelectLocation,
   onRegionSelect,
+  hideVigilance = false,
   title = 'Statistiques régionales en temps réel'
 }) {
-  const hasAlertesMode = Array.isArray(alertes) && alertes.length > 0;
+  const hasAlertesMode = !hideVigilance && Array.isArray(alertes) && alertes.length > 0;
   const [zonesLive, setZonesLive] = useState([]);
   const [produitsLive, setProduitsLive] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -238,7 +239,7 @@ export function SenegalAgroStats({
               <option value="meteo">Météo (°C)</option>
               <option value="stock">Stock réel</option>
               <option value="prix">Prix moyen (FCFA)</option>
-              <option value="alertes">Alertes actives</option>
+              {!hideVigilance && <option value="alertes">Alertes actives</option>}
             </select>
           </div>
         </div>
@@ -262,22 +263,26 @@ export function SenegalAgroStats({
             {summary.totalLots} <span className="admin-kpi-unit">({summary.totalStock.toLocaleString('fr-FR')})</span>
           </div>
         </div>
-        <div className="kpi-box">
-          <div className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-            <AlertTriangle size={13} color="var(--warning)" aria-hidden="true" /> Alertes
-          </div>
-          <div className="font-headline tabular-nums admin-kpi-value">
-            {summary.totalAlertes}
-          </div>
-        </div>
-        <div className="kpi-box">
-          <div className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-            <CloudRain size={13} color="var(--primary)" aria-hidden="true" /> Zones à risque
-          </div>
-          <div className="font-headline tabular-nums admin-kpi-value">
-            {summary.riskZones} / {regionRows.length}
-          </div>
-        </div>
+        {!hideVigilance && (
+          <>
+            <div className="kpi-box">
+              <div className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <AlertTriangle size={13} color="var(--warning)" aria-hidden="true" /> Alertes
+              </div>
+              <div className="font-headline tabular-nums admin-kpi-value">
+                {summary.totalAlertes}
+              </div>
+            </div>
+            <div className="kpi-box">
+              <div className="kpi-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                <CloudRain size={13} color="var(--primary)" aria-hidden="true" /> Zones à risque
+              </div>
+              <div className="font-headline tabular-nums admin-kpi-value">
+                {summary.riskZones} / {regionRows.length}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Graphique live */}
@@ -328,7 +333,7 @@ export function SenegalAgroStats({
               <th>Temp.</th>
               <th>Stock</th>
               <th>Prix moy.</th>
-              <th>Risque</th>
+              {!hideVigilance && <th>Risque</th>}
             </tr>
           </thead>
           <tbody>
@@ -348,7 +353,7 @@ export function SenegalAgroStats({
                   <td className="mono">{row.temp_c !== null ? `${row.temp_c}°C` : '—'}</td>
                   <td className="mono">{row.stock_total.toLocaleString('fr-FR')} ({row.nb_lots})</td>
                   <td className="mono">{row.prix_moyen ? `${row.prix_moyen.toLocaleString('fr-FR')} F` : '—'}</td>
-                  <td style={{ fontWeight: 700, color: risk.color, fontSize: '0.8rem' }}>{risk.label}</td>
+                  {!hideVigilance && <td style={{ fontWeight: 700, color: risk.color, fontSize: '0.8rem' }}>{risk.label}</td>}
                 </tr>
               );
             })}
