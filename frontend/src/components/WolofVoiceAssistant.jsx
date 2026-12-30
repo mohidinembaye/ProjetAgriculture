@@ -1021,6 +1021,15 @@ function AssistantCore({ embedded = false, onClose = null }) {
 export function WolofVoiceAssistant({ mode = 'floating' }) {
   const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    if (!open || mode === 'embedded') return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, mode]);
+
   if (mode === 'embedded') {
     return (
       <section

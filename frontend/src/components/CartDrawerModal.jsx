@@ -21,6 +21,7 @@ import { apiRequest } from '../services/apiClient.js';
 import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
 import { SmartImage } from './SmartImage.jsx';
 import { getProductFallbackImage, getProductPrimaryImage } from '../utils/media.js';
+import { humanizeError } from '../utils/humanizeError.js';
 
 const PAYMENT_OPTIONS = [
   { id: 'LIVRAISON', label: 'Paiement à la livraison' },
@@ -58,6 +59,7 @@ export function CartDrawerModal({ onOrderSuccess }) {
   const [paymentMode, setPaymentMode] = useState('LIVRAISON');
   const [acceptedRules, setAcceptedRules] = useState(false);
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState(null);
 
   useEffect(() => {
     if (user) {
@@ -78,6 +80,9 @@ export function CartDrawerModal({ onOrderSuccess }) {
   useEffect(() => {
     if (isOpen && cart.length === 0) {
       setStep(1);
+    }
+    if (!isOpen) {
+      setSubmitError(null);
     }
   }, [isOpen, cart.length]);
 
@@ -116,6 +121,7 @@ export function CartDrawerModal({ onOrderSuccess }) {
   }
 
   async function handleConfirmOrder() {
+    setSubmitError(null);
     if (!validateStep2()) {
       setStep(2);
       return;
@@ -141,6 +147,7 @@ export function CartDrawerModal({ onOrderSuccess }) {
       clearCart();
       setStep(1);
       setAcceptedRules(false);
+      setSubmitError(null);
       closeCart();
       toast.success(
         `Commande confirmée (${Number(data.commande.montant_total).toLocaleString('fr-FR')} FCFA) — livraison ${region}.`,
@@ -148,7 +155,13 @@ export function CartDrawerModal({ onOrderSuccess }) {
       );
       onOrderSuccess?.();
     } catch (err) {
+      const info = humanizeError(err, 'checkout');
       if (err.status === 409 && err.details?.produit_id) {
+        setSubmitError({
+          message: info.message,
+          details: err.details,
+          isStockConflict: true
+        });
         toast.apiError(err, 'checkout', {
           action: {
             label: `Ajuster (${err.details.stock_disponible})`,
@@ -157,6 +170,11 @@ export function CartDrawerModal({ onOrderSuccess }) {
         });
         setStep(1);
       } else {
+        setSubmitError({
+          message: info.message,
+          details: null,
+          isStockConflict: false
+        });
         toast.apiError(err, 'checkout');
       }
     } finally {
@@ -208,6 +226,31 @@ export function CartDrawerModal({ onOrderSuccess }) {
 
         {/* Corps scrollable */}
         <div className="cart-modal-body">
+          {submitError && (
+            <div
+              className="alert-banner alert-error"
+              role="alert"
+              style={{ marginBottom: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem' }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{submitError.message}</span>
+              </span>
+              {submitError.isStockConflict && submitError.details && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ minHeight: '34px', padding: '0.25rem 0.7rem', fontSize: '0.8rem' }}
+                  onClick={() => {
+                    adjustToRealStock(submitError.details);
+                    setSubmitError(null);
+                  }}
+                >
+                  Ajuster ({submitError.details.stock_disponible})
+                </button>
+              )}
+            </div>
+          )}
           {cart.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '2.5rem 1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
               <ShoppingCart size={32} color="var(--on-surface-variant)" aria-hidden="true" />

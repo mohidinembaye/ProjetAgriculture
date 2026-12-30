@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Bell, Check, Package, Sprout, X } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -29,6 +29,7 @@ export function NotificationsBell() {
   const [alertes, setAlertes] = useState([]);
   const [stockAlertes, setStockAlertes] = useState([]);
   const [pendingLots, setPendingLots] = useState([]);
+  const containerRef = useRef(null);
 
   const isFarmer = user?.role === 'AGRICULTEUR';
   const isAgent = user?.role === 'AGENT_TERRAIN';
@@ -63,8 +64,17 @@ export function NotificationsBell() {
     const onKey = (e) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    const onOutsideClick = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onOutsideClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onOutsideClick);
+    };
   }, [open]);
 
   if (!visible) return null;
@@ -80,7 +90,7 @@ export function NotificationsBell() {
   const totalBadge = unreadAlerts + (isAgent ? stockAlertes.length + pendingLots.length : 0);
 
   return (
-    <div style={{ position: 'relative' }}>
+    <div ref={containerRef} style={{ position: 'relative' }}>
       <button
         type="button"
         className="cart-nav-btn"

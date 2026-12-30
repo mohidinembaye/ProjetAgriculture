@@ -51,6 +51,35 @@ const app = createApp({
   staticDir: frontendDistDir
 });
 
-app.listen(config.port, () => {
+const server = app.listen(config.port, () => {
   console.log(`ProjetAgricole API démarrée sur le port ${config.port}`);
 });
+
+let shuttingDown = false;
+function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`Signal ${signal} reçu, arrêt gracieux du serveur...`);
+  const forceTimer = setTimeout(() => {
+    console.error('Arrêt forcé après expiration du délai.');
+    process.exit(1);
+  }, 10000);
+  forceTimer.unref();
+
+  server.close(async (err) => {
+    if (err) {
+      console.error('Erreur lors de la fermeture HTTP:', err.message);
+    }
+    try {
+      await pool.end();
+      console.log('Pool PostgreSQL fermé.');
+    } catch (poolErr) {
+      console.error('Erreur lors de la fermeture du pool PostgreSQL:', poolErr.message);
+    }
+    clearTimeout(forceTimer);
+    process.exit(err ? 1 : 0);
+  });
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

@@ -159,6 +159,12 @@ export function IaDashboardPage({ onRequireAuth }) {
   }
 
   useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  useEffect(() => {
     if (!user || user.role !== 'AGRICULTEUR') {
       setPredictions([]);
       setDiagnostics([]);
@@ -311,6 +317,7 @@ export function IaDashboardPage({ onRequireAuth }) {
     }
     setSubmittingDisease(true);
     try {
+      const zone = SENEGAL_ZONES.find((z) => z.region === regionDisease);
       const data = await apiRequest('/api/ia/maladies', {
         method: 'POST',
         token,
@@ -318,8 +325,8 @@ export function IaDashboardPage({ onRequireAuth }) {
           culture: cultureDisease,
           region: regionDisease,
           image_key: uploadedKey,
-          latitude: Number(latYield),
-          longitude: Number(lonYield)
+          latitude: zone ? Number(zone.latitude) : Number(latYield),
+          longitude: zone ? Number(zone.longitude) : Number(lonYield)
         }
       });
       setLatestDiagnostic(data.diagnostic);

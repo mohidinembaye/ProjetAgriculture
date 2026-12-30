@@ -2,6 +2,7 @@ import { AppError } from '../utils/errors.js';
 
 const DEFAULT_TIMEOUT_MS = 3000;
 const DEFAULT_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const MAX_CACHE_ENTRIES = 500;
 
 const FRENCH_SHORT_DAYS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
 
@@ -504,6 +505,10 @@ export function createWeatherAdapter({
         }
         const json = await res.json();
         const data = parseOpenMeteoResponse(json, lat, lon, new Date(now).toISOString());
+        if (!cache.has(cacheKey) && cache.size >= MAX_CACHE_ENTRIES) {
+          const oldestKey = cache.keys().next().value;
+          cache.delete(oldestKey);
+        }
         cache.set(cacheKey, { data, storedAt: now });
         return { ...data };
       } catch {

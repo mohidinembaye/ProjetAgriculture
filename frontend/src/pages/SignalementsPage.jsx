@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Apple,
   Camera,
   Carrot,
@@ -20,6 +21,7 @@ import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
 import { getSignalementPrimaryImage } from '../utils/media.js';
 import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
+import { humanizeError } from '../utils/humanizeError.js';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -70,6 +72,13 @@ export function SignalementsPage({ onRequireAuth }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   async function loadSignalements() {
     if (!token) return;
@@ -101,7 +110,7 @@ export function SignalementsPage({ onRequireAuth }) {
 
   function handleGeolocate() {
     if (!navigator.geolocation) {
-      toast.info('Cliquez directement sur la carte pour positionner votre parcelle.');
+      toast.info('Sélectionnez votre région ci-dessous.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -110,7 +119,7 @@ export function SignalementsPage({ onRequireAuth }) {
         setLongitude(pos.coords.longitude.toFixed(5));
         toast.success('Position GPS capturée.');
       },
-      () => toast.info('Cliquez sur votre zone sur la carte.')
+      () => toast.info('Sélectionnez votre région ci-dessous.')
     );
   }
 
@@ -176,6 +185,7 @@ export function SignalementsPage({ onRequireAuth }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    setSubmitError('');
     setSubmitting(true);
     try {
       const res = await apiRequest('/api/signalements', {
@@ -197,9 +207,13 @@ export function SignalementsPage({ onRequireAuth }) {
       setUploadedKey('');
       setPreviewUrl('');
       setStep(0);
+      setSubmitError('');
       toast.success('Signalement enregistré.', { title: 'Envoyé' });
+      return true;
     } catch (err) {
+      setSubmitError(humanizeError(err).message);
       toast.apiError(err);
+      return false;
     } finally {
       setSubmitting(false);
     }
@@ -249,6 +263,7 @@ export function SignalementsPage({ onRequireAuth }) {
           className="btn btn-primary"
           onClick={() => {
             setStep(0);
+            setSubmitError('');
             setCreateOpen(true);
           }}
         >
@@ -358,6 +373,13 @@ export function SignalementsPage({ onRequireAuth }) {
               </button>
             </div>
 
+            {submitError && (
+              <div className="alert-banner alert-error" role="alert" style={{ marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{submitError}</span>
+              </div>
+            )}
+
             <MultiStepWizard
               steps={WIZARD_STEPS}
               currentStep={step}
@@ -365,8 +387,8 @@ export function SignalementsPage({ onRequireAuth }) {
               onNext={handleNextStep}
               onPrev={() => setStep((s) => Math.max(0, s - 1))}
               onSubmit={async (e) => {
-                await handleSubmit(e);
-                setCreateOpen(false);
+                const ok = await handleSubmit(e);
+                if (ok) setCreateOpen(false);
               }}
               submitting={submitting || uploading}
               submitLabel="Soumettre"

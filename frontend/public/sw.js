@@ -1,4 +1,4 @@
-const CACHE_NAME = 'projetagricole-shell-v26';
+const CACHE_NAME = 'projetagricole-shell-v27';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -53,13 +53,15 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
-      return fetch(request).then((res) => {
-        if (res.ok && (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/images/') || url.pathname.endsWith('.svg'))) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-        }
-        return res;
-      });
+      return fetch(request)
+        .then((res) => {
+          if (res.ok && (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/images/') || url.pathname.endsWith('.svg'))) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return res;
+        })
+        .catch(() => new Response('Hors ligne', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
     })
   );
 });

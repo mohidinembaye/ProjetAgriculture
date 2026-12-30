@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Eye,
@@ -18,6 +19,7 @@ import { useToast } from '../components/ToastProvider.jsx';
 import { AmbientVideoBg } from '../components/AmbientVideoBg.jsx';
 import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
 import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
+import { humanizeError } from '../utils/humanizeError.js';
 
 const REGISTER_STEPS = [
   { id: 'identite', title: 'Identité & Région' },
@@ -47,6 +49,8 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
   const [role, setRole] = useState('CLIENT');
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState('');
+  const [formErrorStatus, setFormErrorStatus] = useState(null);
 
   function handlePrefillDemo(account) {
     setMode('login');
@@ -54,10 +58,14 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
     setPassword(demoPassword || '');
     setSelectedDemoRole(account.role);
     setFieldErrors({});
+    setFormError('');
+    setFormErrorStatus(null);
     toast.success(`Champs préremplis pour ${account.label}.`, { title: 'Compte de test' });
   }
 
   function clearFieldError(field) {
+    setFormError('');
+    setFormErrorStatus(null);
     setFieldErrors((prev) => {
       if (!prev[field]) return prev;
       const next = { ...prev };
@@ -68,11 +76,14 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
 
   async function handleLoginSubmit(e) {
     e.preventDefault();
+    setFormError('');
+    setFormErrorStatus(null);
     const errs = {};
     if (!email.trim() || !email.includes('@')) errs.email = 'Adresse email invalide.';
     if (password.length < 8) errs.password = '8 caractères minimum.';
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
+      setFormError('Vérifiez les champs indiqués.');
       toast.warning('Vérifiez les champs indiqués.');
       return;
     }
@@ -83,6 +94,9 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
       toast.success(`Bonjour ${loggedUser.nom}.`, { title: 'Connecté' });
       onSuccess?.(loggedUser);
     } catch (err) {
+      const info = humanizeError(err, 'auth');
+      setFormError(info.message);
+      setFormErrorStatus(err?.status ?? null);
       toast.apiError(err, 'auth');
     } finally {
       setSubmitting(false);
@@ -93,21 +107,27 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
     if (regStep === 0) {
       if (nom.trim().length < 2) {
         setFieldErrors({ nom: 'Indiquez votre nom complet.' });
+        setFormError('Renseignez votre nom pour continuer.');
         toast.warning('Renseignez votre nom pour continuer.');
         return;
       }
       setFieldErrors({});
+      setFormError('');
+      setFormErrorStatus(null);
       setRegStep(1);
     }
   }
 
   async function handleRegisterSubmit(e) {
     e.preventDefault();
+    setFormError('');
+    setFormErrorStatus(null);
     const errs = {};
     if (!email.trim() || !email.includes('@')) errs.email = 'Adresse email invalide.';
     if (password.length < 8) errs.password = '8 caractères minimum.';
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
+      setFormError('Complétez vos identifiants.');
       toast.warning('Complétez vos identifiants.');
       return;
     }
@@ -118,6 +138,9 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
       toast.success(`Bienvenue ${createdUser.nom}.`, { title: 'Compte créé' });
       onSuccess?.(createdUser);
     } catch (err) {
+      const info = humanizeError(err, 'auth');
+      setFormError(info.message);
+      setFormErrorStatus(err?.status ?? null);
       if (err.status === 409) {
         toast.apiError(err, 'auth', {
           action: {
@@ -229,6 +252,8 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
               onClick={() => {
                 setMode('login');
                 setFieldErrors({});
+                setFormError('');
+                setFormErrorStatus(null);
               }}
             >
               Connexion
@@ -243,11 +268,41 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
                 setMode('register');
                 setRegStep(0);
                 setFieldErrors({});
+                setFormError('');
+                setFormErrorStatus(null);
               }}
             >
               Inscription
             </button>
           </div>
+
+          {formError && (
+            <div
+              className="alert-banner alert-error"
+              role="alert"
+              style={{ marginBottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem' }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{formError}</span>
+              </span>
+              {mode === 'register' && formErrorStatus === 409 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ minHeight: '34px', padding: '0.25rem 0.7rem', fontSize: '0.8rem' }}
+                  onClick={() => {
+                    setMode('login');
+                    setRegStep(0);
+                    setFormError('');
+                    setFormErrorStatus(null);
+                  }}
+                >
+                  Se connecter
+                </button>
+              )}
+            </div>
+          )}
 
           {mode === 'login' ? (
             <form onSubmit={handleLoginSubmit} noValidate>

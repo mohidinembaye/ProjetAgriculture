@@ -14,10 +14,17 @@ export function createPool(connectionString) {
     throw new Error('DATABASE_URL ou DB_URL est requis pour créer le pool PostgreSQL');
   }
   const useSsl = shouldUseSsl(connectionString);
-  return new Pool({
+  const pool = new Pool({
     connectionString,
+    max: 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
     ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {})
   });
+  pool.on('error', (err) => {
+    console.error('[PG POOL ERROR]', err.message);
+  });
+  return pool;
 }
 
 export async function checkDbHealth(pool) {

@@ -409,7 +409,7 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
               </button>
               <a href="#carte-meteo-senegal" className="glass-pill" style={{ minHeight: '44px', padding: '0.5rem 1.05rem', textDecoration: 'none' }}>
                 <Compass size={15} aria-hidden="true" />
-                <span>Carte météo</span>
+                <span>Statistiques &amp; météo</span>
               </a>
             </div>
           </div>

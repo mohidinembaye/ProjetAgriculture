@@ -281,7 +281,11 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
       return;
     }
     const header = ['Reference', 'Date', 'Destinataire', 'Region', 'Mode_paiement', 'Statut', 'Montant_FCFA'];
-    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const escapeCsv = (val) => {
+      const str = String(val ?? '');
+      const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const csvLines = [
       header.join(';'),
       ...rows.map((c) =>
@@ -298,7 +302,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
           .join(';')
       )
     ];
-    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([`\uFEFF${csvLines.join('\n')}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;

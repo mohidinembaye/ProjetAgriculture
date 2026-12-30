@@ -4,10 +4,30 @@ import { apiRequest } from '../services/apiClient.js';
 const AuthContext = createContext(null);
 const TOKEN_STORAGE_KEY = 'pa_jwt_token';
 
+function readStoredToken() {
+  try {
+    return localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredToken(value) {
+  try {
+    localStorage.setItem(TOKEN_STORAGE_KEY, value);
+  } catch {}
+}
+
+function clearStoredToken() {
+  try {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {}
+}
+
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_STORAGE_KEY));
+  const [token, setToken] = useState(() => readStoredToken());
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)));
+  const [loading, setLoading] = useState(Boolean(readStoredToken()));
   const [enableDemoSeed, setEnableDemoSeed] = useState(false);
   const [demoAccounts, setDemoAccounts] = useState([]);
   const [demoPassword, setDemoPassword] = useState('');
@@ -36,10 +56,12 @@ export function AuthProvider({ children }) {
     setLoading(true);
     apiRequest('/api/auth/me', { token })
       .then((res) => setUser(res.user))
-      .catch(() => {
-        localStorage.removeItem(TOKEN_STORAGE_KEY);
-        setToken(null);
-        setUser(null);
+      .catch((err) => {
+        if (err?.status === 401 || err?.status === 403) {
+          clearStoredToken();
+          setToken(null);
+          setUser(null);
+        }
       })
       .finally(() => setLoading(false));
   }, [token]);
@@ -49,7 +71,7 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body: { email, password }
     });
-    localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+    writeStoredToken(res.token);
     setToken(res.token);
     setUser(res.user);
     return res.user;
@@ -60,14 +82,14 @@ export function AuthProvider({ children }) {
       method: 'POST',
       body: { email, password, nom, region, role }
     });
-    localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+    writeStoredToken(res.token);
     setToken(res.token);
     setUser(res.user);
     return res.user;
   }
 
   function logout() {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    clearStoredToken();
     setToken(null);
     setUser(null);
   }

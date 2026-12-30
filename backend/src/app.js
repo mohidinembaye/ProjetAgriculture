@@ -46,6 +46,37 @@ export function parseCorsOrigin(corsOrigin) {
   return raw;
 }
 
+function createMemoryRateLimiter({ windowMs, maxRequests }) {
+  const hits = new Map();
+  return function rateLimiter(req, res, next) {
+    if (process.env.NODE_ENV === 'test' || process.env.NODE_TEST_CONTEXT) {
+      return next();
+    }
+    const now = Date.now();
+    const key = req.ip || req.socket?.remoteAddress || 'unknown';
+    let entry = hits.get(key);
+    if (!entry || now >= entry.resetAt) {
+      if (hits.size >= 5000) {
+        for (const [k, v] of hits) {
+          if (now >= v.resetAt) hits.delete(k);
+        }
+      }
+      entry = { count: 0, resetAt: now + windowMs };
+      hits.set(key, entry);
+    }
+    entry.count += 1;
+    if (entry.count > maxRequests) {
+      const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      res.set('Retry-After', String(retryAfterSec));
+      return res.status(429).json({
+        error: 'Trop de requêtes, veuillez réessayer plus tard',
+        code: 'RATE_LIMITED'
+      });
+    }
+    return next();
+  };
+}
+
 export function createApp({
   config,
   stores,
@@ -60,6 +91,13 @@ export function createApp({
   }
 
   const app = express();
+  app.set('trust proxy', 1);
+  app.use((_req, res, next) => {
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('X-Frame-Options', 'DENY');
+    res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
   app.use(cors({ origin: parseCorsOrigin(config.corsOrigin) }));
   app.use(express.json({ limit: '1mb' }));
 
@@ -131,7 +169,13 @@ export function createApp({
     weatherAdapter
   });
 
+  const loginLimiter = createMemoryRateLimiter({ windowMs: 60 * 1000, maxRequests: 20 });
+  const registerLimiter = createMemoryRateLimiter({ windowMs: 60 * 1000, maxRequests: 10 });
+  const ttsLimiter = createMemoryRateLimiter({ windowMs: 60 * 1000, maxRequests: 30 });
+
   app.use('/api/health', createHealthRouter({ dbHealthCheck, minioAdapter }));
+  app.use('/api/auth/login', loginLimiter);
+  app.use('/api/auth/register', registerLimiter);
   app.use('/api/auth', createAuthRouter({ authService, authMiddleware }));
   app.use('/api/images', createImageRouter({ imageService, authMiddleware }));
   app.use('/api/signalements', createSignalementRouter({ signalementService, authMiddleware, auditStore: stores.auditStore }));
@@ -139,27 +183,15 @@ export function createApp({
   app.use('/api/stock', createStockRouter({ stockService, authMiddleware }));
   app.use('/api/commandes', createCommandeRouter({ commandeService, authMiddleware }));
   app.use('/api/admin', createAdminRouter({ adminService, authMiddleware }));
+  app.use('/api/ia/tts', ttsLimiter);
   app.use('/api/ia', createIaRouter({ iaService, authMiddleware }));
   app.use('/api/alertes', createAlerteRouter({ alerteService, authMiddleware }));
   app.use('/api/meteo', createMeteoRouter({ meteoService }));
 
-  // Endpoint public de configuration UI non-sensible (comptes démo uniquement si explicitement activé via ENABLE_DEMO_SEED=true + DEMO_SEED_PASSWORD)
+  // Endpoint public de configuration UI non-sensible (ne jamais exposer de mot de passe via HTTP)
   app.get('/api/config/public', (_req, res) => {
-    const demoPassword = process.env.DEMO_SEED_PASSWORD || '';
-    const isDemoActive = Boolean(config.enableDemoSeed) && Boolean(demoPassword);
-    if (!isDemoActive) {
-      return res.json({ enableDemoSeed: false, demoAccounts: [], demoPassword: '' });
-    }
-    res.json({
-      enableDemoSeed: true,
-      demoAccounts: [
-        { role: 'CLIENT', label: 'Client', email: 'client@projetagricole.sn', region: 'Dakar' },
-        { role: 'ADMIN', label: 'Admin', email: 'admin@projetagricole.sn', region: 'Dakar' },
-        { role: 'AGENT_TERRAIN', label: 'Agent Terrain', email: 'agent@projetagricole.sn', region: 'Thiès' },
-        { role: 'AGRICULTEUR', label: 'Agriculteur', email: 'aminata@ferme.sn', region: 'Thiès' }
-      ],
-      demoPassword
-    });
+    const isDemoActive = Boolean(config.enableDemoSeed);
+    res.json({ enableDemoSeed: isDemoActive });
   });
 
   if (staticDir && fs.existsSync(staticDir)) {

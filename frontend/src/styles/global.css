@@ -297,7 +297,7 @@ select {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: var(--primary);
+  background: #047857;
   color: #FFFFFF;
   display: inline-flex;
   align-items: center;
@@ -914,7 +914,7 @@ iframe {
 }
 
 .btn-primary {
-  background: var(--primary);
+  background: #047857;
   color: #FFFFFF;
 }
 
@@ -997,9 +997,9 @@ iframe {
 }
 
 .filter-chip.active {
-  background: var(--primary);
+  background: #047857;
   color: #FFFFFF;
-  border-color: var(--primary);
+  border-color: #047857;
 }
 
 .filter-chip.active-subtle {
@@ -3564,8 +3564,8 @@ textarea:focus,
 
 .status-badge--reception-confirmee {
   color: #FFFFFF;
-  background-color: #0F6B46;
-  border-color: #0F6B46;
+  background-color: #047857;
+  border-color: #047857;
 }
 
 [data-theme="dark"] .status-badge--reception-confirmee {
@@ -4317,6 +4317,12 @@ textarea:focus,
 @media (min-width: 640px) {
   .filter-select-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .filter-select-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

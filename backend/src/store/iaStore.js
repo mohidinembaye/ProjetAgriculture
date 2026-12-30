@@ -182,13 +182,14 @@ export function createIaStore(pool) {
     }) {
       const res = await pool.query(
         `INSERT INTO plans_irrigation
-         (user_id, culture, humidite_sol_pct, latitude, longitude, volume_mm, creneau_conseille, justification, meteo_snapshot)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+         (user_id, culture, humidite_sol_pct, superficie_m2, latitude, longitude, volume_mm, creneau_conseille, justification, meteo_snapshot)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb)
          RETURNING *`,
         [
           userId,
           culture,
           humiditeSolPct,
+          superficieM2,
           latitude,
           longitude,
           volumeMm,
@@ -197,10 +198,7 @@ export function createIaStore(pool) {
           JSON.stringify(meteoSnapshot)
         ]
       );
-      const formatted = formatIrrigationPlan(res.rows[0]);
-      formatted.superficie_m2 = superficieM2;
-      formatted.volume_litres = Math.round(volumeMm * superficieM2);
-      return formatted;
+      return formatIrrigationPlan(res.rows[0]);
     },
 
     async listIrrigationPlans({ userId, isAdmin = false }) {

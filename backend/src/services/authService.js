@@ -5,6 +5,7 @@ import { AppError } from '../utils/errors.js';
 const scryptAsync = promisify(crypto.scrypt);
 const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 };
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -19,6 +20,7 @@ export async function verifyPassword(password, storedHash) {
   const [salt, hashHex] = storedHash.split(':');
   if (!salt || !hashHex) return false;
   const expectedBuf = Buffer.from(hashHex, 'hex');
+  if (expectedBuf.length === 0) return false;
   const derivedBuf = Buffer.from(await scryptAsync(password, salt, expectedBuf.length, SCRYPT_OPTIONS));
   if (derivedBuf.length !== expectedBuf.length) return false;
   return crypto.timingSafeEqual(derivedBuf, expectedBuf);
@@ -72,6 +74,16 @@ export function verifyJwt(token, secret) {
     throw new AppError(401, 'Signature JWT invalide', 'UNAUTHORIZED');
   }
 
+  let header;
+  try {
+    header = JSON.parse(base64UrlDecode(headerB64));
+  } catch {
+    throw new AppError(401, 'En-tête JWT invalide', 'UNAUTHORIZED');
+  }
+  if (!header || header.alg !== 'HS256') {
+    throw new AppError(401, 'Algorithme JWT non supporté', 'UNAUTHORIZED');
+  }
+
   let claims;
   try {
     claims = JSON.parse(base64UrlDecode(payloadB64));
@@ -79,8 +91,12 @@ export function verifyJwt(token, secret) {
     throw new AppError(401, 'Payload JWT invalide', 'UNAUTHORIZED');
   }
 
+  if (!claims || typeof claims.sub !== 'string' || !UUID_REGEX.test(claims.sub)) {
+    throw new AppError(401, 'Sujet JWT invalide', 'UNAUTHORIZED');
+  }
+
   const now = Math.floor(Date.now() / 1000);
-  if (!claims.exp || claims.exp <= now) {
+  if (typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp <= now) {
     throw new AppError(401, 'Session expirée', 'TOKEN_EXPIRED');
   }
 
