@@ -679,10 +679,10 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                   onChange={(e) => setUserRoleFilter(e.target.value)}
                 >
                   <option value="">Tous les rôles</option>
-                  <option value="CLIENT">CLIENT</option>
-                  <option value="AGRICULTEUR">AGRICULTEUR</option>
-                  <option value="AGENT_TERRAIN">AGENT_TERRAIN</option>
-                  <option value="ADMIN">ADMIN</option>
+                  <option value="CLIENT">Client</option>
+                  <option value="AGRICULTEUR">Agriculteur</option>
+                  <option value="AGENT_TERRAIN">Agent de terrain</option>
+                  <option value="ADMIN">Administrateur</option>
                 </select>
               </div>
             </div>
@@ -701,28 +701,32 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                   const isSelf = u.id === user?.id;
                   return (
                     <article key={u.id} className="agent-queue-card">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
-                        <div style={{ minWidth: 0, flex: '1 1 160px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ fontWeight: 700, overflowWrap: 'break-word' }}>{u.nom}</div>
                           <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)', overflowWrap: 'anywhere' }}>{u.email}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)', marginTop: '0.15rem' }}>
+                          <div style={{ fontSize: '0.78rem', color: 'var(--on-surface-variant)', marginTop: '0.15rem' }}>
                             {u.region || '—'}
                           </div>
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.3rem' }}>
-                          <RoleBadge role={u.role} />
-                          <span className={`badge mono ${isActive ? 'audit-result--success' : 'audit-result--error'}`}>
-                            {isActive ? 'Actif' : 'Suspendu'}
-                          </span>
-                        </div>
+                        <span
+                          style={{
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                            color: isActive ? 'var(--primary)' : 'var(--error)',
+                            flexShrink: 0
+                          }}
+                        >
+                          {isActive ? 'Actif' : 'Suspendu'}
+                        </span>
                       </div>
                       <div className="form-field" style={{ marginBottom: 0 }}>
-                        <label htmlFor={`role-mob-${u.id}`}>Changer le rôle</label>
+                        <label htmlFor={`role-mob-${u.id}`}>Rôle</label>
                         <select id={`role-mob-${u.id}`} className="input" value={u.role} onChange={(e) => handleRoleChange(u.id, e.target.value)}>
-                          <option value="CLIENT">CLIENT</option>
-                          <option value="AGRICULTEUR">AGRICULTEUR</option>
-                          <option value="AGENT_TERRAIN">AGENT_TERRAIN</option>
-                          <option value="ADMIN">ADMIN</option>
+                          <option value="CLIENT">Client</option>
+                          <option value="AGRICULTEUR">Agriculteur</option>
+                          <option value="AGENT_TERRAIN">Agent de terrain</option>
+                          <option value="ADMIN">Administrateur</option>
                         </select>
                       </div>
                       {!isSelf && (
@@ -750,8 +754,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                       <th>Région</th>
                       <th>Rôle</th>
                       <th>Statut</th>
-                      <th>Changer le rôle</th>
-                      <th>Action</th>
+                      <th style={{ textAlign: 'right' }}>Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -763,29 +766,34 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                           <td style={{ fontWeight: 700 }}>{u.nom}</td>
                           <td className="mono">{u.email}</td>
                           <td>{u.region || '—'}</td>
-                          <td><RoleBadge role={u.role} /></td>
-                          <td>
-                            <span className={`badge mono ${isActive ? 'audit-result--success' : 'audit-result--error'}`}>
-                              {isActive ? 'Actif' : 'Suspendu'}
-                            </span>
-                          </td>
                           <td>
                             <select
                               className="input"
                               aria-label={`Rôle de ${u.email}`}
                               value={u.role}
                               onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                              style={{ minWidth: '160px', maxWidth: '190px' }}
+                              style={{ minWidth: '155px', maxWidth: '185px' }}
                             >
-                              <option value="CLIENT">CLIENT</option>
-                              <option value="AGRICULTEUR">AGRICULTEUR</option>
-                              <option value="AGENT_TERRAIN">AGENT_TERRAIN</option>
-                              <option value="ADMIN">ADMIN</option>
+                              <option value="CLIENT">Client</option>
+                              <option value="AGRICULTEUR">Agriculteur</option>
+                              <option value="AGENT_TERRAIN">Agent de terrain</option>
+                              <option value="ADMIN">Administrateur</option>
                             </select>
                           </td>
                           <td>
+                            <span
+                              style={{
+                                fontSize: '0.82rem',
+                                fontWeight: 700,
+                                color: isActive ? 'var(--primary)' : 'var(--error)'
+                              }}
+                            >
+                              {isActive ? 'Actif' : 'Suspendu'}
+                            </span>
+                          </td>
+                          <td style={{ textAlign: 'right' }}>
                             {isSelf ? (
-                              <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>Vous</span>
+                              <span style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>Vous</span>
                             ) : (
                               <button
                                 type="button"
