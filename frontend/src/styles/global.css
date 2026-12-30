@@ -4414,12 +4414,15 @@ textarea:focus,
 }
 
 .mobile-nav {
-  scroll-snap-type: x proximity;
+  overflow: hidden;
+  touch-action: manipulation;
+  transform: translate3d(0, 0, 0);
+  -webkit-backface-visibility: hidden;
 }
 
 .mobile-nav .nav-btn {
-  scroll-snap-align: start;
   white-space: nowrap;
+  font-weight: 600;
 }
 
 /* =========================================================
@@ -4580,8 +4583,23 @@ a,
 }
 
 @media (display-mode: standalone) and (max-width: 1023px) {
+  .top-navbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    transform: translate3d(0, 0, 0);
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+
   .top-navbar-inner {
     height: 56px;
+  }
+
+  .main-shell {
+    padding-top: calc(56px + env(safe-area-inset-top));
   }
 
   .brand-title {
@@ -4589,6 +4607,15 @@ a,
   }
 
   .mobile-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    overflow: hidden;
+    transform: translate3d(0, 0, 0);
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
     padding-top: 0.42rem;
     padding-left: max(0.35rem, env(safe-area-inset-left));
     padding-right: max(0.35rem, env(safe-area-inset-right));
