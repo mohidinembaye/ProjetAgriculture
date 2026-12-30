@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Clock, PackageCheck, Shield, Sprout, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, PackageCheck, Shield, Sprout, Truck, XCircle } from 'lucide-react';
 
 const STATUS_CONFIG = {
   SIGNALE: { label: 'SIGNALE', className: 'status-badge--signale', Icon: Clock },
@@ -9,6 +9,10 @@ const STATUS_CONFIG = {
   EN_VENTE: { label: 'EN_VENTE', className: 'status-badge--envente', Icon: CheckCircle2 },
   REJETE: { label: 'REJETE', className: 'status-badge--rejete', Icon: XCircle },
   CONFIRMEE: { label: 'CONFIRMEE', className: 'status-badge--confirmee', Icon: CheckCircle2 },
+  EN_PREPARATION: { label: 'EN_PREPARATION', className: 'status-badge--en-preparation', Icon: Clock },
+  EXPEDIEE: { label: 'EXPEDIEE', className: 'status-badge--expediee', Icon: Truck },
+  LIVREE: { label: 'LIVREE', className: 'status-badge--livree', Icon: PackageCheck },
+  RECEPTION_CONFIRMEE: { label: 'RECEPTION_CONFIRMEE', className: 'status-badge--reception-confirmee', Icon: CheckCircle2 },
   ANNULEE: { label: 'ANNULEE', className: 'status-badge--annulee', Icon: XCircle }
 };
 

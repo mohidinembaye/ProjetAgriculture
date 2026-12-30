@@ -1,6 +1,15 @@
 import { AppError } from '../utils/errors.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ALLOWED_MODES_PAIEMENT = new Set(['LIVRAISON', 'WAVE', 'ORANGE_MONEY']);
+const ALLOWED_STAFF_STATUTS = new Set(['EN_PREPARATION', 'EXPEDIEE', 'LIVREE']);
+
+function normalizeOptionalString(val, maxLen = 255) {
+  if (val === undefined || val === null) return null;
+  const s = String(val).trim();
+  if (!s) return null;
+  return s.slice(0, maxLen);
+}
 
 function normalizeItems(input) {
   let rawItems = [];
@@ -36,9 +45,33 @@ export function createCommandeService({ commandeStore, auditStore }) {
   return {
     async createCommande(input, user, { ipAddress = null } = {}) {
       const items = normalizeItems(input);
+
+      const rawMode = input?.mode_paiement !== undefined && input?.mode_paiement !== null
+        ? String(input.mode_paiement).trim().toUpperCase()
+        : 'LIVRAISON';
+      if (!ALLOWED_MODES_PAIEMENT.has(rawMode)) {
+        throw new AppError(
+          400,
+          'Mode de paiement invalide (LIVRAISON, WAVE ou ORANGE_MONEY)',
+          'VALIDATION_ERROR'
+        );
+      }
+
+      const destinataireNom = normalizeOptionalString(input?.destinataire_nom, 150);
+      const telephone = normalizeOptionalString(input?.telephone, 40);
+      const region = normalizeOptionalString(input?.region, 120);
+      const adresseLivraison = normalizeOptionalString(input?.adresse_livraison, 500);
+      const statutPaiement = rawMode === 'LIVRAISON' ? 'A_LA_LIVRAISON' : 'EN_ATTENTE';
+
       const result = await commandeStore.createCommandeAtomic({
         clientId: user.id,
-        items
+        items,
+        destinataireNom,
+        telephone,
+        region,
+        adresseLivraison,
+        modePaiement: rawMode,
+        statutPaiement
       });
 
       await auditStore.record({
@@ -52,6 +85,7 @@ export function createCommandeService({ commandeStore, auditStore }) {
         details: {
           montant_total: result.commande.montant_total,
           nb_lignes: result.lignes.length,
+          mode_paiement: rawMode,
           alerte_seuil_bas: result.alerte_seuil_bas
         }
       });
@@ -81,7 +115,72 @@ export function createCommandeService({ commandeStore, auditStore }) {
       return commande;
     },
 
-    async annulerCommande(id, user, { ipAddress = null } = {}) {
+    async updateStatut(id, nouveauStatut, user, { ipAddress = null } = {}) {
+      if (!id || !UUID_REGEX.test(id)) {
+        throw new AppError(400, 'Identifiant commande invalide (UUID attendu)', 'INVALID_UUID');
+      }
+      const statut = typeof nouveauStatut === 'string' ? nouveauStatut.trim().toUpperCase() : '';
+      if (!ALLOWED_STAFF_STATUTS.has(statut)) {
+        throw new AppError(
+          400,
+          'Statut invalide (EN_PREPARATION, EXPEDIEE ou LIVREE attendu)',
+          'VALIDATION_ERROR'
+        );
+      }
+
+      const commande = await commandeStore.updateStatutAtomic({
+        commandeId: id,
+        nouveauStatut: statut,
+        acteurId: user.id
+      });
+
+      await auditStore.record({
+        acteurId: user.id,
+        acteurRole: user.role,
+        action: 'COMMANDE_STATUT_UPDATED',
+        entiteType: 'COMMANDE',
+        entiteId: id,
+        resultat: 'SUCCES',
+        ipAddress,
+        details: { nouveau_statut: statut }
+      });
+
+      return commande;
+    },
+
+    async confirmerReception(id, user, { ipAddress = null } = {}) {
+      if (!id || !UUID_REGEX.test(id)) {
+        throw new AppError(400, 'Identifiant commande invalide (UUID attendu)', 'INVALID_UUID');
+      }
+      const existing = await commandeStore.findById(id);
+      if (!existing) {
+        throw new AppError(404, 'Commande introuvable', 'NOT_FOUND');
+      }
+      if (existing.client_id !== user.id) {
+        throw new AppError(403, 'Seul le client propriétaire peut confirmer la réception', 'FORBIDDEN');
+      }
+
+      const commande = await commandeStore.updateStatutAtomic({
+        commandeId: id,
+        nouveauStatut: 'RECEPTION_CONFIRMEE',
+        acteurId: user.id
+      });
+
+      await auditStore.record({
+        acteurId: user.id,
+        acteurRole: user.role,
+        action: 'COMMANDE_RECEPTION_CONFIRMEE',
+        entiteType: 'COMMANDE',
+        entiteId: id,
+        resultat: 'SUCCES',
+        ipAddress,
+        details: { nouveau_statut: 'RECEPTION_CONFIRMEE' }
+      });
+
+      return commande;
+    },
+
+    async annulerCommande(id, user, { ipAddress = null, motifAnnulation = null } = {}) {
       if (!id || !UUID_REGEX.test(id)) {
         throw new AppError(400, 'Identifiant commande invalide (UUID attendu)', 'INVALID_UUID');
       }
@@ -95,7 +194,8 @@ export function createCommandeService({ commandeStore, auditStore }) {
 
       const result = await commandeStore.annulerCommandeAtomic({
         commandeId: id,
-        acteurId: user.id
+        acteurId: user.id,
+        motifAnnulation: normalizeOptionalString(motifAnnulation, 500)
       });
 
       await auditStore.record({
@@ -106,7 +206,7 @@ export function createCommandeService({ commandeStore, auditStore }) {
         entiteId: id,
         resultat: 'SUCCES',
         ipAddress,
-        details: { nb_retours: result.mouvements.length }
+        details: { nb_retours: result.mouvements.length, motif_annulation: result.commande.motif_annulation }
       });
 
       return result;

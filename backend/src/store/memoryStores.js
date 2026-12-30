@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { AppError } from '../utils/errors.js';
 import { DEFAULT_SEUILS } from './configStore.js';
+import { ALLOWED_STATUT_TRANSITIONS, NON_CANCELLABLE_STATUTS } from './commandeStore.js';
 
 function toPublicProduit(p) {
   const stock = Number(p.stock_disponible);
@@ -89,6 +90,21 @@ export function createMemoryStores() {
         u.updated_at = new Date().toISOString();
         const { password_hash: _ph, ...rest } = u;
         return { ...rest };
+      },
+      async updateStatus(id, isActive) {
+        const u = users.get(id);
+        if (!u) return null;
+        u.is_active = Boolean(isActive);
+        u.updated_at = new Date().toISOString();
+        const { password_hash: _ph, ...rest } = u;
+        return { ...rest };
+      },
+      async countActiveAdmins() {
+        let count = 0;
+        for (const u of users.values()) {
+          if (u.role === 'ADMIN' && u.is_active) count += 1;
+        }
+        return count;
       },
       async updateProfile(id, { nom, region }) {
         const u = users.get(id);
@@ -320,6 +336,24 @@ export function createMemoryStores() {
         return Array.from(produits.values())
           .filter((p) => p.stock_disponible <= p.seuil_alerte)
           .map((p) => ({ ...p, alerte_seuil_bas: true }));
+      },
+      async updateAdmin(id, fields) {
+        const p = produits.get(id);
+        if (!p) return null;
+        if (fields.prix_unitaire !== undefined) {
+          p.prix_unitaire = Number(fields.prix_unitaire);
+        }
+        if (fields.seuil_alerte !== undefined) {
+          p.seuil_alerte = Number(fields.seuil_alerte);
+        }
+        if (fields.est_en_vente !== undefined) {
+          p.est_en_vente = Boolean(fields.est_en_vente);
+        }
+        p.updated_at = new Date().toISOString();
+        return {
+          ...p,
+          alerte_seuil_bas: p.stock_disponible <= p.seuil_alerte
+        };
       }
     },
 
@@ -364,7 +398,16 @@ export function createMemoryStores() {
     },
 
     commandeStore: {
-      async createCommandeAtomic({ clientId, items }) {
+      async createCommandeAtomic({
+        clientId,
+        items,
+        destinataireNom = null,
+        telephone = null,
+        region = null,
+        adresseLivraison = null,
+        modePaiement = 'LIVRAISON',
+        statutPaiement = 'A_LA_LIVRAISON'
+      }) {
         return withLock(async () => {
           const prepared = [];
           let montantTotal = 0;
@@ -402,6 +445,18 @@ export function createMemoryStores() {
             client_id: clientId,
             statut: 'CONFIRMEE',
             montant_total: montantTotal,
+            destinataire_nom: destinataireNom,
+            telephone,
+            region,
+            adresse_livraison: adresseLivraison,
+            mode_paiement: modePaiement,
+            statut_paiement: statutPaiement,
+            livreur_id: null,
+            motif_annulation: null,
+            prepared_at: null,
+            shipped_at: null,
+            delivered_at: null,
+            received_at: null,
             created_at: now
           };
 
@@ -464,25 +519,87 @@ export function createMemoryStores() {
       },
       async findById(id) {
         const c = commandes.get(id);
-        return c ? { ...c, lignes: c.lignes.map((l) => ({ ...l })) } : null;
+        if (!c) return null;
+        const client = users.get(c.client_id);
+        return {
+          ...c,
+          client_nom: client?.nom ?? null,
+          client_email: client?.email ?? null,
+          lignes: c.lignes.map((l) => ({ ...l }))
+        };
       },
       async listAll() {
-        return Array.from(commandes.values()).map(({ lignes: _l, ...c }) => ({ ...c }));
+        return Array.from(commandes.values())
+          .sort((a, b) => b.created_at.localeCompare(a.created_at))
+          .map((c) => {
+            const client = users.get(c.client_id);
+            return {
+              ...c,
+              client_nom: client?.nom ?? null,
+              client_email: client?.email ?? null,
+              lignes: c.lignes.map((l) => ({ ...l }))
+            };
+          });
       },
       async listByClientId(clientId) {
         return Array.from(commandes.values())
           .filter((c) => c.client_id === clientId)
-          .map(({ lignes: _l, ...c }) => ({ ...c }));
+          .sort((a, b) => b.created_at.localeCompare(a.created_at))
+          .map((c) => ({ ...c, lignes: c.lignes.map((l) => ({ ...l })) }));
       },
-      async annulerCommandeAtomic({ commandeId, acteurId }) {
+      async updateStatutAtomic({ commandeId, nouveauStatut, acteurId }) {
+        return withLock(async () => {
+          const c = commandes.get(commandeId);
+          if (!c) throw new AppError(404, 'Commande introuvable', 'NOT_FOUND');
+
+          const allowedNext = ALLOWED_STATUT_TRANSITIONS[c.statut] || [];
+          if (!allowedNext.includes(nouveauStatut)) {
+            throw new AppError(
+              409,
+              `Transition de statut invalide : ${c.statut} -> ${nouveauStatut}`,
+              'INVALID_TRANSITION'
+            );
+          }
+
+          const now = new Date().toISOString();
+          c.statut = nouveauStatut;
+          if (nouveauStatut === 'EN_PREPARATION') {
+            c.prepared_at = now;
+          } else if (nouveauStatut === 'EXPEDIEE') {
+            c.livreur_id = c.livreur_id || acteurId;
+            c.shipped_at = now;
+          } else if (nouveauStatut === 'LIVREE') {
+            c.livreur_id = c.livreur_id || acteurId;
+            c.delivered_at = now;
+            c.statut_paiement = 'PAYE';
+          } else if (nouveauStatut === 'RECEPTION_CONFIRMEE') {
+            c.received_at = now;
+            c.statut_paiement = 'PAYE';
+          }
+
+          return { ...c, lignes: c.lignes.map((l) => ({ ...l })) };
+        });
+      },
+      async annulerCommandeAtomic({ commandeId, acteurId, motifAnnulation = null }) {
         return withLock(async () => {
           const c = commandes.get(commandeId);
           if (!c) throw new AppError(404, 'Commande introuvable', 'NOT_FOUND');
           if (c.statut === 'ANNULEE') {
             throw new AppError(409, 'Cette commande est déjà annulée', 'ALREADY_CANCELLED');
           }
+          if (NON_CANCELLABLE_STATUTS.has(c.statut)) {
+            throw new AppError(
+              409,
+              `Impossible d'annuler une commande au statut ${c.statut}`,
+              'INVALID_TRANSITION'
+            );
+          }
           const now = new Date().toISOString();
           c.statut = 'ANNULEE';
+          c.motif_annulation = motifAnnulation;
+          if (c.statut_paiement === 'PAYE') {
+            c.statut_paiement = 'REMBOURSE';
+          }
 
           const createdMvts = [];
           for (const l of c.lignes) {

@@ -40,7 +40,15 @@ const CATEGORY_OPTIONS = [
   { value: 'FRUITS', label: 'Fruits', icon: Apple },
   { value: 'LEGUMES', label: 'Légumes', icon: Carrot },
   { value: 'CEREALES', label: 'Céréales', icon: Wheat },
-  { value: 'TUBERCULES', label: 'Tubercules', icon: Sprout }
+  { value: 'TUBERCULES', label: 'Tubercules', icon: Sprout },
+  { value: 'OLEAGINEUX', label: 'Oléagineux', icon: Package }
+];
+
+const SORT_OPTIONS = [
+  { value: 'PERTINENCE', label: 'Pertinence' },
+  { value: 'PRIX_ASC', label: 'Prix croissant' },
+  { value: 'PRIX_DESC', label: 'Prix décroissant' },
+  { value: 'STOCK_DESC', label: 'Stock disponible' }
 ];
 
 const STATUS_OPTIONS = [
@@ -159,6 +167,7 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedRegion, setSelectedRegion] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState('PERTINENCE');
   const [ambientPaused, setAmbientPaused] = useState(false);
 
   const isCatalog = view === 'catalog';
@@ -194,14 +203,24 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
   }, [view, selectedCategory, selectedRegion, statusFilter, refreshKey]);
 
   const produits = useMemo(() => {
-    return allProduits.filter((p) => {
+    const filtered = allProduits.filter((p) => {
       if (!isCatalog) return true;
       if (statusFilter === 'IN_STOCK') return Number(p.stock_disponible) > 0;
       if (statusFilter === 'LIMITED') return Number(p.stock_disponible) > 0 && Boolean(p.alerte_seuil_bas);
       if (statusFilter === 'BUDGET') return Number(p.prix_unitaire) <= 600;
       return true;
     });
-  }, [allProduits, statusFilter, isCatalog]);
+    if (!isCatalog || sortBy === 'PERTINENCE') return filtered;
+    const sorted = [...filtered];
+    if (sortBy === 'PRIX_ASC') {
+      sorted.sort((a, b) => Number(a.prix_unitaire || 0) - Number(b.prix_unitaire || 0));
+    } else if (sortBy === 'PRIX_DESC') {
+      sorted.sort((a, b) => Number(b.prix_unitaire || 0) - Number(a.prix_unitaire || 0));
+    } else if (sortBy === 'STOCK_DESC') {
+      sorted.sort((a, b) => Number(b.stock_disponible || 0) - Number(a.stock_disponible || 0));
+    }
+    return sorted;
+  }, [allProduits, statusFilter, isCatalog, sortBy]);
 
   const featuredProduits = useMemo(() => {
     const inStock = produits.filter((p) => Number(p.stock_disponible) > 0);
@@ -223,7 +242,7 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
             </p>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {(selectedCategory || selectedRegion || statusFilter !== 'ALL') && (
+            {(selectedCategory || selectedRegion || statusFilter !== 'ALL' || sortBy !== 'PERTINENCE') && (
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -231,6 +250,7 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
                   setSelectedCategory('');
                   setSelectedRegion('');
                   setStatusFilter('ALL');
+                  setSortBy('PERTINENCE');
                 }}
               >
                 Réinitialiser
@@ -316,6 +336,24 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
               {SENEGAL_ZONES.map((z) => (
                 <option key={z.region} value={z.region}>
                   {z.region}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-field">
+            <label htmlFor="sort-filter-select">
+              <ArrowRight size={14} aria-hidden="true" /> Trier par
+            </label>
+            <select
+              id="sort-filter-select"
+              className="input"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
                 </option>
               ))}
             </select>
@@ -422,7 +460,7 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
                 Stock certifié disponible
               </div>
               <div className="font-headline tabular-nums" style={{ fontSize: '1.85rem', marginTop: '0.2rem' }}>
-                {totalStock > 0 ? `${totalStock.toLocaleString('fr-FR')} kg` : '14 820 kg'}
+                {loading ? '—' : `${totalStock.toLocaleString('fr-FR')} kg`}
               </div>
             </div>
 

@@ -43,6 +43,23 @@ export function createUserStore(pool) {
       return rows[0] || null;
     },
 
+    async updateStatus(id, isActive) {
+      const { rows } = await pool.query(
+        `UPDATE users SET is_active = $1, updated_at = NOW()
+         WHERE id = $2
+         RETURNING id, email, nom, role, region, latitude, longitude, is_active, created_at, updated_at`,
+        [Boolean(isActive), id]
+      );
+      return rows[0] || null;
+    },
+
+    async countActiveAdmins() {
+      const { rows } = await pool.query(
+        "SELECT COUNT(*)::int AS count FROM users WHERE role = 'ADMIN' AND is_active = TRUE"
+      );
+      return rows[0]?.count ?? 0;
+    },
+
     async updateProfile(id, { nom, region }) {
       const { rows } = await pool.query(
         `UPDATE users SET nom = $1, region = $2, updated_at = NOW()

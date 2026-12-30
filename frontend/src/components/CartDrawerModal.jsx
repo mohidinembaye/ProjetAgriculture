@@ -137,7 +137,14 @@ export function CartDrawerModal({ onOrderSuccess }) {
       const data = await apiRequest('/api/commandes', {
         method: 'POST',
         token,
-        body: { items }
+        body: {
+          items,
+          destinataire_nom: fullName.trim(),
+          telephone: phone.trim(),
+          region,
+          adresse_livraison: address.trim(),
+          mode_paiement: paymentMode
+        }
       });
       clearCart();
       setStep(1);
@@ -411,7 +418,7 @@ export function CartDrawerModal({ onOrderSuccess }) {
                   onChange={(e) => setAcceptedRules(e.target.checked)}
                 />
                 <span>
-                  Je confirme mon identité et accepte la vérification atomique du stock côté serveur lors de la commande.
+                  Je confirme mon identité et accepte la vérification du stock disponible lors de la validation de la commande.
                 </span>
               </label>
               {errors.acceptedRules && (
@@ -465,7 +472,7 @@ export function CartDrawerModal({ onOrderSuccess }) {
                 </div>
                 <div className="cart-checklist-item">
                   <CheckCircle2 size={15} color="var(--primary)" aria-hidden="true" />
-                  <span>Stock vérifié côté serveur ACID</span>
+                  <span>Stock vérifié côté serveur en temps réel</span>
                 </div>
               </div>
             </div>

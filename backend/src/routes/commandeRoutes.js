@@ -4,9 +4,9 @@ import { requireRole } from '../middleware/rbacMiddleware.js';
 export function createCommandeRouter({ commandeService, authMiddleware }) {
   const router = Router();
 
-  router.use(authMiddleware.requireAuth, requireRole('CLIENT'));
+  router.use(authMiddleware.requireAuth);
 
-  router.post('/', async (req, res, next) => {
+  router.post('/', requireRole('CLIENT'), async (req, res, next) => {
     try {
       const result = await commandeService.createCommande(req.body, req.user, {
         ipAddress: req.ip
@@ -17,7 +17,7 @@ export function createCommandeRouter({ commandeService, authMiddleware }) {
     }
   });
 
-  router.get('/', async (req, res, next) => {
+  router.get('/', requireRole('CLIENT', 'AGENT_TERRAIN', 'ADMIN'), async (req, res, next) => {
     try {
       const commandes = await commandeService.listCommandes(req.user);
       return res.status(200).json({ commandes });
@@ -26,7 +26,7 @@ export function createCommandeRouter({ commandeService, authMiddleware }) {
     }
   });
 
-  router.get('/:id', async (req, res, next) => {
+  router.get('/:id', requireRole('CLIENT', 'AGENT_TERRAIN', 'ADMIN'), async (req, res, next) => {
     try {
       const commande = await commandeService.getCommandeById(req.params.id, req.user);
       return res.status(200).json({ commande });
@@ -35,10 +35,33 @@ export function createCommandeRouter({ commandeService, authMiddleware }) {
     }
   });
 
-  router.post('/:id/annuler', async (req, res, next) => {
+  router.patch('/:id/statut', requireRole('AGENT_TERRAIN', 'ADMIN'), async (req, res, next) => {
+    try {
+      const commande = await commandeService.updateStatut(req.params.id, req.body?.statut, req.user, {
+        ipAddress: req.ip
+      });
+      return res.status(200).json({ commande });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/:id/confirmer-reception', requireRole('CLIENT'), async (req, res, next) => {
+    try {
+      const commande = await commandeService.confirmerReception(req.params.id, req.user, {
+        ipAddress: req.ip
+      });
+      return res.status(200).json({ commande });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/:id/annuler', requireRole('CLIENT', 'ADMIN'), async (req, res, next) => {
     try {
       const result = await commandeService.annulerCommande(req.params.id, req.user, {
-        ipAddress: req.ip
+        ipAddress: req.ip,
+        motifAnnulation: req.body?.motif_annulation ?? req.body?.motif ?? null
       });
       return res.status(200).json(result);
     } catch (err) {

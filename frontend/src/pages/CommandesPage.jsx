@@ -2,11 +2,17 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
+  CreditCard,
   Lock,
+  MapPin,
   Package,
+  PackageCheck,
+  Phone,
   RefreshCw,
   ShoppingBag,
   ShoppingCart,
+  Truck,
+  User,
   Wallet,
   XCircle
 } from 'lucide-react';
@@ -36,10 +42,67 @@ const ROLE_LABELS = {
   CLIENT: 'Client'
 };
 
+const PAYMENT_LABELS = {
+  LIVRAISON: 'Paiement à la livraison',
+  WAVE: 'Wave Mobile Money',
+  ORANGE_MONEY: 'Orange Money'
+};
+
+const TIMELINE_STEPS = [
+  { key: 'CONFIRMEE', label: 'Confirmée', Icon: CheckCircle2 },
+  { key: 'EN_PREPARATION', label: 'En préparation', Icon: Clock },
+  { key: 'EXPEDIEE', label: 'Expédiée', Icon: Truck },
+  { key: 'LIVREE', label: 'Livrée', Icon: PackageCheck },
+  { key: 'RECEPTION_CONFIRMEE', label: 'Reçue', Icon: CheckCircle2 }
+];
+
+const STATUS_INDEX = {
+  CONFIRMEE: 0,
+  EN_PREPARATION: 1,
+  EXPEDIEE: 2,
+  LIVREE: 3,
+  RECEPTION_CONFIRMEE: 4
+};
+
 function getOrderLines(cmd) {
   if (Array.isArray(cmd?.lignes) && cmd.lignes.length > 0) return cmd.lignes;
   if (Array.isArray(cmd?.items) && cmd.items.length > 0) return cmd.items;
   return [];
+}
+
+function OrderTimeline({ statut }) {
+  if (statut === 'ANNULEE') {
+    return (
+      <div className="order-timeline-cancelled" role="status">
+        <XCircle size={14} aria-hidden="true" />
+        <span>Commande annulée — stock restitué</span>
+      </div>
+    );
+  }
+
+  const currentIdx = STATUS_INDEX[statut] ?? 0;
+
+  return (
+    <ol className="order-timeline" aria-label="Suivi de la commande">
+      {TIMELINE_STEPS.map((step, idx) => {
+        const done = idx < currentIdx;
+        const active = idx === currentIdx;
+        const StepIcon = step.Icon;
+        return (
+          <li
+            key={step.key}
+            className={`order-timeline-step ${done ? 'is-done' : ''} ${active ? 'is-active' : ''}`}
+            aria-current={active ? 'step' : undefined}
+          >
+            <span className="order-timeline-dot" aria-hidden="true">
+              <StepIcon size={12} />
+            </span>
+            <span className="order-timeline-label">{step.label}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
@@ -51,7 +114,9 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
   const [commandes, setCommandes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [confirmCancelId, setConfirmCancelId] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
+  const [confirmingReceiptId, setConfirmingReceiptId] = useState(null);
 
   async function loadCommandes(showToast = false) {
     if (!token || !isClient) {
@@ -82,11 +147,11 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
 
   const kpis = useMemo(() => {
     const total = commandes.length;
-    const confirmed = commandes.filter((c) => c.statut === 'CONFIRMEE');
-    const amount = confirmed.reduce((sum, c) => sum + Number(c.montant_total || 0), 0);
+    const activeOrders = commandes.filter((c) => c.statut !== 'ANNULEE');
+    const amount = activeOrders.reduce((sum, c) => sum + Number(c.montant_total || 0), 0);
     return {
       total,
-      confirmedCount: confirmed.length,
+      activeCount: activeOrders.length,
       totalAmount: amount
     };
   }, [commandes]);
@@ -96,11 +161,25 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
     try {
       await apiRequest(`/api/commandes/${id}/annuler`, { method: 'POST', token });
       toast.success('Commande annulée et stock restitué.');
+      setConfirmCancelId(null);
       await loadCommandes();
     } catch (err) {
       toast.apiError(err);
     } finally {
       setCancellingId(null);
+    }
+  }
+
+  async function handleConfirmReceipt(id) {
+    setConfirmingReceiptId(id);
+    try {
+      await apiRequest(`/api/commandes/${id}/confirmer-reception`, { method: 'POST', token });
+      toast.success('Réception confirmée. Merci pour votre commande.');
+      await loadCommandes();
+    } catch (err) {
+      toast.apiError(err);
+    } finally {
+      setConfirmingReceiptId(null);
     }
   }
 
@@ -177,9 +256,9 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
         <div className="card orders-kpi-card">
           <div className="orders-kpi-label">
             <CheckCircle2 size={15} color="var(--primary)" aria-hidden="true" />
-            <span>Confirmées</span>
+            <span>Actives</span>
           </div>
-          <div className="orders-kpi-value mono tabular-nums">{kpis.confirmedCount}</div>
+          <div className="orders-kpi-value mono tabular-nums">{kpis.activeCount}</div>
         </div>
 
         <div className="card orders-kpi-card">
@@ -195,7 +274,7 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
 
       {/* Filtre par statut */}
       <div className="card orders-filter-bar">
-        <div className="form-field" style={{ maxWidth: '280px', width: '100%' }}>
+        <div className="form-field" style={{ maxWidth: '300px', width: '100%' }}>
           <label htmlFor="orders-status-filter">
             <Clock size={14} aria-hidden="true" /> Filtrer par statut
           </label>
@@ -207,6 +286,10 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
           >
             <option value="ALL">Toutes</option>
             <option value="CONFIRMEE">Confirmées</option>
+            <option value="EN_PREPARATION">En préparation</option>
+            <option value="EXPEDIEE">Expédiées</option>
+            <option value="LIVREE">Livrées</option>
+            <option value="RECEPTION_CONFIRMEE">Reçues</option>
             <option value="ANNULEE">Annulées</option>
           </select>
         </div>
@@ -252,6 +335,11 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
           {filteredCommandes.map((cmd) => {
             const refShort = String(cmd.id || '').slice(0, 8).toUpperCase() || 'CMD';
             const lines = getOrderLines(cmd);
+            const canCancel = cmd.statut === 'CONFIRMEE' || cmd.statut === 'EN_PREPARATION';
+            const canConfirmReceipt = cmd.statut === 'LIVREE';
+            const hasDeliveryInfo =
+              cmd.destinataire_nom || cmd.telephone || cmd.region || cmd.adresse_livraison || cmd.mode_paiement;
+
             return (
               <article key={cmd.id} className="card order-card">
                 <div className="order-card-top">
@@ -277,13 +365,49 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
                   </div>
                 </div>
 
+                <OrderTimeline statut={cmd.statut} />
+
+                {hasDeliveryInfo && (
+                  <div className="order-delivery-meta">
+                    {cmd.destinataire_nom && (
+                      <span className="order-meta-chip">
+                        <User size={13} aria-hidden="true" />
+                        <span>{cmd.destinataire_nom}</span>
+                      </span>
+                    )}
+                    {cmd.telephone && (
+                      <span className="order-meta-chip mono">
+                        <Phone size={13} aria-hidden="true" />
+                        <span>{cmd.telephone}</span>
+                      </span>
+                    )}
+                    {(cmd.region || cmd.adresse_livraison) && (
+                      <span className="order-meta-chip">
+                        <MapPin size={13} aria-hidden="true" />
+                        <span>
+                          {[cmd.region, cmd.adresse_livraison].filter(Boolean).join(' — ')}
+                        </span>
+                      </span>
+                    )}
+                    {cmd.mode_paiement && (
+                      <span className="order-meta-chip">
+                        <CreditCard size={13} aria-hidden="true" />
+                        <span>
+                          {PAYMENT_LABELS[cmd.mode_paiement] || cmd.mode_paiement}
+                          {cmd.statut_paiement ? ` (${cmd.statut_paiement})` : ''}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 {lines.length > 0 && (
                   <div className="order-card-items">
                     {lines.map((line, idx) => {
                       const label = line.titre || line.produit_titre || line.nom || `Lot ${String(line.produit_id || idx + 1).slice(0, 6)}`;
                       const qty = Number(line.quantite || 0);
                       const unitPrice = Number(line.prix_unitaire || 0);
-                      const lineTotal = unitPrice > 0 ? unitPrice * qty : Number(line.sous_total || 0);
+                      const lineTotal = Number(line.sous_total || 0) || (unitPrice > 0 ? unitPrice * qty : 0);
                       return (
                         <div key={`${cmd.id}-${line.produit_id || idx}`} className="order-item-row">
                           <span style={{ color: 'var(--on-surface)' }}>
@@ -300,18 +424,61 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
                   </div>
                 )}
 
-                {cmd.statut === 'CONFIRMEE' && (
+                {(canConfirmReceipt || canCancel) && (
                   <div className="order-card-actions">
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      style={{ minHeight: '40px', padding: '0.35rem 0.9rem', fontSize: '0.82rem' }}
-                      disabled={cancellingId === cmd.id}
-                      onClick={() => handleCancelOrder(cmd.id)}
-                    >
-                      <XCircle size={15} aria-hidden="true" />
-                      <span>{cancellingId === cmd.id ? 'Annulation...' : 'Annuler'}</span>
-                    </button>
+                    {canConfirmReceipt && (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{ minHeight: '40px', padding: '0.35rem 0.95rem', fontSize: '0.82rem' }}
+                        disabled={confirmingReceiptId === cmd.id}
+                        onClick={() => handleConfirmReceipt(cmd.id)}
+                      >
+                        <PackageCheck size={15} aria-hidden="true" />
+                        <span>{confirmingReceiptId === cmd.id ? 'Confirmation...' : 'Confirmer la réception'}</span>
+                      </button>
+                    )}
+
+                    {canCancel && confirmCancelId !== cmd.id && (
+                      <button
+                        type="button"
+                        className="btn btn-danger-outline"
+                        style={{ minHeight: '40px', padding: '0.35rem 0.9rem', fontSize: '0.82rem' }}
+                        onClick={() => setConfirmCancelId(cmd.id)}
+                      >
+                        <XCircle size={15} aria-hidden="true" />
+                        <span>Annuler</span>
+                      </button>
+                    )}
+
+                    {canCancel && confirmCancelId === cmd.id && (
+                      <div className="order-cancel-confirm" role="alertdialog" aria-label="Confirmer l'annulation">
+                        <span style={{ fontSize: '0.8rem', color: 'var(--on-surface)' }}>
+                          Confirmer l’annulation ?
+                        </span>
+                        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            style={{ minHeight: '36px', padding: '0.25rem 0.75rem', fontSize: '0.78rem' }}
+                            disabled={cancellingId === cmd.id}
+                            onClick={() => setConfirmCancelId(null)}
+                          >
+                            Conserver
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger-outline"
+                            style={{ minHeight: '36px', padding: '0.25rem 0.75rem', fontSize: '0.78rem' }}
+                            disabled={cancellingId === cmd.id}
+                            onClick={() => handleCancelOrder(cmd.id)}
+                          >
+                            <XCircle size={14} aria-hidden="true" />
+                            <span>{cancellingId === cmd.id ? 'Annulation...' : 'Oui, annuler'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </article>

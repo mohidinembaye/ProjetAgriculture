@@ -1,14 +1,17 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from './AuthContext.jsx';
 import { useToast } from '../components/ToastProvider.jsx';
 
 const CartContext = createContext(null);
-const CART_STORAGE_KEY = 'pa_cart_v1';
 
-function loadInitialCart() {
-  if (typeof window === 'undefined') return [];
+function getCartStorageKey(userId) {
+  return userId ? `pa_cart_${userId}` : null;
+}
+
+function loadCartForKey(storageKey) {
+  if (typeof window === 'undefined' || !storageKey) return [];
   try {
-    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -20,29 +23,34 @@ function loadInitialCart() {
 export function CartProvider({ children }) {
   const { user, loading: authLoading } = useAuth();
   const toast = useToast();
-  const [cart, setCart] = useState(loadInitialCart);
+  const [cart, setCart] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
+  const loadedKeyRef = useRef(null);
 
-  const isClient = user?.role === 'CLIENT';
+  const isClient = user?.role === 'CLIENT' && Boolean(user?.id);
+  const storageKey = isClient ? getCartStorageKey(user.id) : null;
 
-  // RBAC strict : fermer le panier et vider tout panier résiduel pour les comptes non-CLIENT
+  // Charger le panier isolé par utilisateur ou fermer pour les comptes non-CLIENT
   useEffect(() => {
     if (authLoading) return;
-    if (!isClient) {
+    if (!isClient || !storageKey) {
+      loadedKeyRef.current = null;
       setIsOpen(false);
       setCart([]);
-      try {
-        window.localStorage.removeItem(CART_STORAGE_KEY);
-      } catch {}
+      return;
     }
-  }, [authLoading, isClient]);
+    if (loadedKeyRef.current !== storageKey) {
+      setCart(loadCartForKey(storageKey));
+      loadedKeyRef.current = storageKey;
+    }
+  }, [authLoading, isClient, storageKey]);
 
   useEffect(() => {
-    if (!isClient) return;
+    if (!isClient || !storageKey || loadedKeyRef.current !== storageKey) return;
     try {
-      window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+      window.localStorage.setItem(storageKey, JSON.stringify(cart));
     } catch {}
-  }, [cart, isClient]);
+  }, [cart, isClient, storageKey]);
 
   function openCart() {
     if (!isClient) {
@@ -120,8 +128,9 @@ export function CartProvider({ children }) {
 
   function clearCart() {
     setCart([]);
+    if (!storageKey) return;
     try {
-      window.localStorage.removeItem(CART_STORAGE_KEY);
+      window.localStorage.removeItem(storageKey);
     } catch {}
   }
 

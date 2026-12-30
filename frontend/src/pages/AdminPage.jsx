@@ -13,9 +13,11 @@ import {
   Activity,
   AlertTriangle,
   Bell,
+  Download,
   FileLock2,
   Lock,
   Package,
+  Pencil,
   RefreshCw,
   ShieldOff,
   ShoppingBag,
@@ -80,14 +82,22 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
   const [caisse, setCaisse] = useState({
     total_commandes: 0,
     commandes_confirmees: 0,
+    commandes_en_livraison: 0,
+    commandes_livrees: 0,
     commandes_annulees: 0,
     chiffre_affaires: 0,
+    chiffre_affaires_encaisse: 0,
     produits_en_vente: 0,
     valeur_stock: 0,
     commandes: []
   });
   const [seuilEdits, setSeuilEdits] = useState({});
-  const [auditFilter, setAuditFilter] = useState('');
+  const [auditResultFilter, setAuditResultFilter] = useState('');
+  const [auditEntityFilter, setAuditEntityFilter] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState('');
+  const [updatingUserStatusId, setUpdatingUserStatusId] = useState(null);
+  const [editingProduit, setEditingProduit] = useState(null);
+  const [savingProduit, setSavingProduit] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -143,13 +153,15 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
   }, [token, isAdmin]);
 
   useEffect(() => {
-    if (!createOpen) return;
+    if (!createOpen && !editingProduit) return;
     const onKey = (e) => {
-      if (e.key === 'Escape' && !creating) setCreateOpen(false);
+      if (e.key !== 'Escape') return;
+      if (editingProduit && !savingProduit) setEditingProduit(null);
+      else if (createOpen && !creating) setCreateOpen(false);
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [createOpen, creating]);
+  }, [createOpen, creating, editingProduit, savingProduit]);
 
   const roleChartData = useMemo(() => {
     const counts = { CLIENT: 0, AGRICULTEUR: 0, AGENT_TERRAIN: 0, ADMIN: 0 };
@@ -174,10 +186,18 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
     ];
   }, [signalements]);
 
+  const filteredUsers = useMemo(() => {
+    if (!userRoleFilter) return users;
+    return users.filter((u) => u.role === userRoleFilter);
+  }, [users, userRoleFilter]);
+
   const filteredAudits = useMemo(() => {
-    if (!auditFilter) return audits;
-    return audits.filter((a) => a.resultat === auditFilter || a.entite_type === auditFilter);
-  }, [audits, auditFilter]);
+    return audits.filter((a) => {
+      if (auditResultFilter && a.resultat !== auditResultFilter) return false;
+      if (auditEntityFilter && a.entite_type !== auditEntityFilter) return false;
+      return true;
+    });
+  }, [audits, auditResultFilter, auditEntityFilter]);
 
   const totalStock = produits.reduce((sum, p) => sum + Number(p.stock_disponible || 0), 0);
   const unreadAlerts = alertes.filter((a) => !a.est_lue).length;
@@ -206,6 +226,84 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
         <span>Accès réservé à l’administration.</span>
       </div>
     );
+  }
+
+  async function handleToggleUserStatus(targetUser) {
+    const nextActive = targetUser.is_active === false;
+    setUpdatingUserStatusId(targetUser.id);
+    try {
+      await apiRequest(`/api/admin/users/${targetUser.id}/status`, {
+        method: 'PATCH',
+        token,
+        body: { is_active: nextActive }
+      });
+      toast.success(nextActive ? `Compte ${targetUser.email} réactivé.` : `Compte ${targetUser.email} suspendu.`);
+      await loadAll();
+    } catch (err) {
+      toast.apiError(err);
+    } finally {
+      setUpdatingUserStatusId(null);
+    }
+  }
+
+  async function handleSaveProduit(e) {
+    e.preventDefault();
+    if (!editingProduit) return;
+    setSavingProduit(true);
+    try {
+      await apiRequest(`/api/admin/produits/${editingProduit.id}`, {
+        method: 'PATCH',
+        token,
+        body: {
+          prix_unitaire: Number(editingProduit.prix_unitaire),
+          seuil_alerte: Number(editingProduit.seuil_alerte),
+          est_en_vente: Boolean(editingProduit.est_en_vente)
+        }
+      });
+      toast.success('Produit mis à jour.');
+      setEditingProduit(null);
+      await loadAll();
+    } catch (err) {
+      toast.apiError(err);
+    } finally {
+      setSavingProduit(false);
+    }
+  }
+
+  function handleExportOrdersCsv() {
+    const rows = caisse.commandes || [];
+    if (rows.length === 0) {
+      toast.info('Aucune commande à exporter.');
+      return;
+    }
+    const header = ['Reference', 'Date', 'Destinataire', 'Region', 'Mode_paiement', 'Statut', 'Montant_FCFA'];
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const csvLines = [
+      header.join(';'),
+      ...rows.map((c) =>
+        [
+          `#${String(c.id).slice(0, 8)}`,
+          new Date(c.created_at).toISOString(),
+          c.destinataire_nom || '',
+          c.region || '',
+          c.mode_paiement || '',
+          c.statut || '',
+          Number(c.montant_total || 0)
+        ]
+          .map(escapeCsv)
+          .join(';')
+      )
+    ];
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `commandes-projetagricole-${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success('Export CSV généré.');
   }
 
   async function handleRoleChange(userId, role) {
@@ -269,10 +367,6 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
-            <UserPlus size={15} aria-hidden="true" />
-            <span>Créer un compte</span>
-          </button>
           <button type="button" className="btn btn-secondary" onClick={() => loadAll(true)} disabled={loading}>
             <RefreshCw size={15} className={loading ? 'spin-icon' : ''} aria-hidden="true" />
             <span>{loading ? 'Chargement...' : 'Actualiser'}</span>
@@ -400,9 +494,15 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem', minWidth: 0 }}>
           <section className="kpi-grid admin-kpi-grid">
             <div className="kpi-box">
-              <div className="kpi-label">Caisse encaissée</div>
+              <div className="kpi-label">Chiffre d’affaires commandé</div>
               <div className="kpi-value admin-kpi-value" style={{ color: 'var(--primary)' }}>
                 {Number(caisse.chiffre_affaires || 0).toLocaleString('fr-FR')} <span className="admin-kpi-unit">FCFA</span>
+              </div>
+            </div>
+            <div className="kpi-box">
+              <div className="kpi-label">Encaissé (livré)</div>
+              <div className="kpi-value admin-kpi-value" style={{ color: 'var(--primary)' }}>
+                {Number(caisse.chiffre_affaires_encaisse || 0).toLocaleString('fr-FR')} <span className="admin-kpi-unit">FCFA</span>
               </div>
             </div>
             <div className="kpi-box">
@@ -426,9 +526,15 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
           </section>
 
           <section className="card">
-            <h2 style={{ margin: '0 0 0.85rem', fontSize: '1.08rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <ShoppingBag size={17} color="var(--primary)" aria-hidden="true" /> Commandes boutique ({caisse.total_commandes})
-            </h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+              <h2 style={{ margin: 0, fontSize: '1.08rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <ShoppingBag size={17} color="var(--primary)" aria-hidden="true" /> Commandes boutique ({caisse.total_commandes})
+              </h2>
+              <button type="button" className="btn btn-secondary" onClick={handleExportOrdersCsv}>
+                <Download size={15} aria-hidden="true" />
+                <span>Exporter CSV</span>
+              </button>
+            </div>
             {(caisse.commandes || []).length === 0 ? (
               <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucune commande enregistrée.</p>
             ) : (
@@ -497,6 +603,23 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                       <div className="mono" style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
                         {p.stock_disponible} {p.unite} • {Number(p.prix_unitaire).toLocaleString('fr-FR')} FCFA • {p.region}
                       </div>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ minHeight: '38px', padding: '0.25rem 0.75rem', fontSize: '0.8rem', alignSelf: 'flex-start' }}
+                        onClick={() =>
+                          setEditingProduit({
+                            id: p.id,
+                            titre: p.titre,
+                            prix_unitaire: String(p.prix_unitaire ?? ''),
+                            seuil_alerte: String(p.seuil_alerte ?? 10),
+                            est_en_vente: Boolean(p.est_en_vente)
+                          })
+                        }
+                      >
+                        <Pencil size={13} aria-hidden="true" />
+                        <span>Modifier</span>
+                      </button>
                     </article>
                   ))}
                 </div>
@@ -509,6 +632,7 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                         <th>Prix</th>
                         <th>Stock</th>
                         <th>État</th>
+                        <th>Action</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -519,6 +643,25 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                           <td className="mono">{Number(p.prix_unitaire).toLocaleString('fr-FR')} FCFA</td>
                           <td className="mono">{p.stock_disponible} {p.unite}</td>
                           <td><StatusBadge status={p.est_en_vente ? 'EN_VENTE' : 'STOCK'} /></td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              style={{ minHeight: '36px', padding: '0.25rem 0.75rem', fontSize: '0.8rem' }}
+                              onClick={() =>
+                                setEditingProduit({
+                                  id: p.id,
+                                  titre: p.titre,
+                                  prix_unitaire: String(p.prix_unitaire ?? ''),
+                                  seuil_alerte: String(p.seuil_alerte ?? 10),
+                                  est_en_vente: Boolean(p.est_en_vente)
+                                })
+                              }
+                            >
+                              <Pencil size={13} aria-hidden="true" />
+                              <span>Modifier</span>
+                            </button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -532,34 +675,78 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
 
       {tab === 'users' && (
         <section className="card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
-            <h2 style={{ margin: 0, fontSize: '1.08rem' }}>Comptes ({users.length})</h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.75rem', flexWrap: 'wrap', flex: '1 1 280px' }}>
+              <h2 style={{ margin: '0 0 0.45rem', fontSize: '1.08rem' }}>Comptes ({filteredUsers.length})</h2>
+              <div className="form-field" style={{ minWidth: '180px', maxWidth: '220px', marginBottom: 0 }}>
+                <label htmlFor="admin-user-role-filter">Filtrer par rôle</label>
+                <select
+                  id="admin-user-role-filter"
+                  className="input"
+                  value={userRoleFilter}
+                  onChange={(e) => setUserRoleFilter(e.target.value)}
+                >
+                  <option value="">Tous les rôles</option>
+                  <option value="CLIENT">CLIENT</option>
+                  <option value="AGRICULTEUR">AGRICULTEUR</option>
+                  <option value="AGENT_TERRAIN">AGENT_TERRAIN</option>
+                  <option value="ADMIN">ADMIN</option>
+                </select>
+              </div>
+            </div>
+            <button type="button" className="btn btn-primary" onClick={() => setCreateOpen(true)}>
+              <UserPlus size={15} aria-hidden="true" />
+              <span>Créer un compte</span>
+            </button>
           </div>
-          {users.length === 0 ? (
+          {filteredUsers.length === 0 ? (
             <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucun compte trouvé.</p>
           ) : (
             <>
               <div className="agent-mobile-cards">
-                {users.map((u) => (
-                  <article key={u.id} className="agent-queue-card">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <div style={{ minWidth: 0, flex: '1 1 160px' }}>
-                        <div style={{ fontWeight: 700, overflowWrap: 'break-word' }}>{u.nom}</div>
-                        <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)', overflowWrap: 'anywhere' }}>{u.email}</div>
+                {filteredUsers.map((u) => {
+                  const isActive = u.is_active !== false;
+                  const isSelf = u.id === user?.id;
+                  return (
+                    <article key={u.id} className="agent-queue-card">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <div style={{ minWidth: 0, flex: '1 1 160px' }}>
+                          <div style={{ fontWeight: 700, overflowWrap: 'break-word' }}>{u.nom}</div>
+                          <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)', overflowWrap: 'anywhere' }}>{u.email}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)', marginTop: '0.15rem' }}>
+                            {u.region || '—'}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.3rem' }}>
+                          <RoleBadge role={u.role} />
+                          <span className={`badge mono ${isActive ? 'audit-result--success' : 'audit-result--error'}`}>
+                            {isActive ? 'Actif' : 'Suspendu'}
+                          </span>
+                        </div>
                       </div>
-                      <RoleBadge role={u.role} />
-                    </div>
-                    <div className="form-field" style={{ marginBottom: 0 }}>
-                      <label htmlFor={`role-mob-${u.id}`}>Changer le rôle</label>
-                      <select id={`role-mob-${u.id}`} className="input" value={u.role} onChange={(e) => handleRoleChange(u.id, e.target.value)}>
-                        <option value="CLIENT">CLIENT</option>
-                        <option value="AGRICULTEUR">AGRICULTEUR</option>
-                        <option value="AGENT_TERRAIN">AGENT_TERRAIN</option>
-                        <option value="ADMIN">ADMIN</option>
-                      </select>
-                    </div>
-                  </article>
-                ))}
+                      <div className="form-field" style={{ marginBottom: 0 }}>
+                        <label htmlFor={`role-mob-${u.id}`}>Changer le rôle</label>
+                        <select id={`role-mob-${u.id}`} className="input" value={u.role} onChange={(e) => handleRoleChange(u.id, e.target.value)}>
+                          <option value="CLIENT">CLIENT</option>
+                          <option value="AGRICULTEUR">AGRICULTEUR</option>
+                          <option value="AGENT_TERRAIN">AGENT_TERRAIN</option>
+                          <option value="ADMIN">ADMIN</option>
+                        </select>
+                      </div>
+                      {!isSelf && (
+                        <button
+                          type="button"
+                          className={`btn ${isActive ? 'btn-danger-outline' : 'btn-secondary'}`}
+                          style={{ minHeight: '38px', fontSize: '0.8rem', alignSelf: 'flex-start' }}
+                          disabled={updatingUserStatusId === u.id}
+                          onClick={() => handleToggleUserStatus(u)}
+                        >
+                          {updatingUserStatusId === u.id ? 'Mise à jour...' : isActive ? 'Suspendre' : 'Réactiver'}
+                        </button>
+                      )}
+                    </article>
+                  );
+                })}
               </div>
 
               <div className="data-table-wrap agent-desktop-table">
@@ -568,32 +755,60 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                     <tr>
                       <th>Nom</th>
                       <th>Email</th>
+                      <th>Région</th>
                       <th>Rôle</th>
+                      <th>Statut</th>
                       <th>Changer le rôle</th>
+                      <th>Action</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {users.map((u) => (
-                      <tr key={u.id}>
-                        <td style={{ fontWeight: 700 }}>{u.nom}</td>
-                        <td className="mono">{u.email}</td>
-                        <td><RoleBadge role={u.role} /></td>
-                        <td>
-                          <select
-                            className="input"
-                            aria-label={`Rôle de ${u.email}`}
-                            value={u.role}
-                            onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                            style={{ minWidth: '170px', maxWidth: '200px' }}
-                          >
-                            <option value="CLIENT">CLIENT</option>
-                            <option value="AGRICULTEUR">AGRICULTEUR</option>
-                            <option value="AGENT_TERRAIN">AGENT_TERRAIN</option>
-                            <option value="ADMIN">ADMIN</option>
-                          </select>
-                        </td>
-                      </tr>
-                    ))}
+                    {filteredUsers.map((u) => {
+                      const isActive = u.is_active !== false;
+                      const isSelf = u.id === user?.id;
+                      return (
+                        <tr key={u.id}>
+                          <td style={{ fontWeight: 700 }}>{u.nom}</td>
+                          <td className="mono">{u.email}</td>
+                          <td>{u.region || '—'}</td>
+                          <td><RoleBadge role={u.role} /></td>
+                          <td>
+                            <span className={`badge mono ${isActive ? 'audit-result--success' : 'audit-result--error'}`}>
+                              {isActive ? 'Actif' : 'Suspendu'}
+                            </span>
+                          </td>
+                          <td>
+                            <select
+                              className="input"
+                              aria-label={`Rôle de ${u.email}`}
+                              value={u.role}
+                              onChange={(e) => handleRoleChange(u.id, e.target.value)}
+                              style={{ minWidth: '160px', maxWidth: '190px' }}
+                            >
+                              <option value="CLIENT">CLIENT</option>
+                              <option value="AGRICULTEUR">AGRICULTEUR</option>
+                              <option value="AGENT_TERRAIN">AGENT_TERRAIN</option>
+                              <option value="ADMIN">ADMIN</option>
+                            </select>
+                          </td>
+                          <td>
+                            {isSelf ? (
+                              <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>Vous</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className={`btn ${isActive ? 'btn-danger-outline' : 'btn-secondary'}`}
+                                style={{ minHeight: '36px', padding: '0.25rem 0.7rem', fontSize: '0.78rem' }}
+                                disabled={updatingUserStatusId === u.id}
+                                onClick={() => handleToggleUserStatus(u)}
+                              >
+                                {updatingUserStatusId === u.id ? '...' : isActive ? 'Suspendre' : 'Réactiver'}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -638,18 +853,28 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
       {tab === 'audit' && (
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <div className="form-field" style={{ minWidth: 'min(220px, 100%)', flex: '1 1 220px', maxWidth: '300px', marginBottom: 0 }}>
-              <label htmlFor="audit-filter-select">Filtrer l’audit</label>
-              <select id="audit-filter-select" className="input" value={auditFilter} onChange={(e) => setAuditFilter(e.target.value)}>
-                <option value="">Tous les événements ({audits.length})</option>
-                <option value="SUCCES">SUCCES</option>
-                <option value="ECHEC">ECHEC</option>
-                <option value="SIGNALEMENT">SIGNALEMENT</option>
-                <option value="PRODUIT">PRODUIT</option>
-                <option value="COMMANDE">COMMANDE</option>
-              </select>
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', flex: '1 1 320px' }}>
+              <div className="form-field" style={{ minWidth: 'min(180px, 100%)', flex: '1 1 180px', maxWidth: '240px', marginBottom: 0 }}>
+                <label htmlFor="audit-result-select">Résultat</label>
+                <select id="audit-result-select" className="input" value={auditResultFilter} onChange={(e) => setAuditResultFilter(e.target.value)}>
+                  <option value="">Tous les résultats</option>
+                  <option value="SUCCES">SUCCES</option>
+                  <option value="ECHEC">ECHEC</option>
+                </select>
+              </div>
+              <div className="form-field" style={{ minWidth: 'min(180px, 100%)', flex: '1 1 180px', maxWidth: '240px', marginBottom: 0 }}>
+                <label htmlFor="audit-entity-select">Entité</label>
+                <select id="audit-entity-select" className="input" value={auditEntityFilter} onChange={(e) => setAuditEntityFilter(e.target.value)}>
+                  <option value="">Toutes les entités</option>
+                  <option value="SIGNALEMENT">SIGNALEMENT</option>
+                  <option value="PRODUIT">PRODUIT</option>
+                  <option value="COMMANDE">COMMANDE</option>
+                  <option value="USER">USER</option>
+                  <option value="SEUIL">SEUIL</option>
+                </select>
+              </div>
             </div>
-            <span className="badge mono"><FileLock2 size={13} aria-hidden="true" /> Immuable • Lecture seule</span>
+            <span className="badge mono"><FileLock2 size={13} aria-hidden="true" /> Immuable • Lecture seule ({filteredAudits.length})</span>
           </div>
 
           {filteredAudits.length === 0 ? (
@@ -704,6 +929,69 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
             </>
           )}
         </section>
+      )}
+
+      {editingProduit && (
+        <div className="modal-backdrop-center" role="dialog" aria-modal="true" aria-label="Modifier le produit" onClick={() => setEditingProduit(null)}>
+          <form
+            className="card surface-enter"
+            style={{ width: '100%', maxWidth: '440px', maxHeight: 'calc(100dvh - 2rem)', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveProduit}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ margin: 0, fontSize: '1.1rem' }}>{editingProduit.titre}</h2>
+              <button type="button" className="theme-toggle-btn" aria-label="Fermer" onClick={() => setEditingProduit(null)}>
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="form-grid-2">
+              <div className="form-field">
+                <label htmlFor="admin-prod-prix">Prix unitaire (FCFA)</label>
+                <input
+                  id="admin-prod-prix"
+                  className="input mono"
+                  type="number"
+                  min="1"
+                  step="1"
+                  required
+                  value={editingProduit.prix_unitaire}
+                  onChange={(e) => setEditingProduit((p) => ({ ...p, prix_unitaire: e.target.value }))}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="admin-prod-seuil">Seuil d’alerte</label>
+                <input
+                  id="admin-prod-seuil"
+                  className="input mono"
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+                  value={editingProduit.seuil_alerte}
+                  onChange={(e) => setEditingProduit((p) => ({ ...p, seuil_alerte: e.target.value }))}
+                />
+              </div>
+            </div>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.86rem', color: 'var(--on-surface)', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={editingProduit.est_en_vente}
+                onChange={(e) => setEditingProduit((p) => ({ ...p, est_en_vente: e.target.checked }))}
+              />
+              <span>Produit visible en vente dans la boutique</span>
+            </label>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditingProduit(null)}>Annuler</button>
+              <button type="submit" className="btn btn-primary" disabled={savingProduit}>
+                {savingProduit ? 'Enregistrement...' : 'Enregistrer'}
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {createOpen && (

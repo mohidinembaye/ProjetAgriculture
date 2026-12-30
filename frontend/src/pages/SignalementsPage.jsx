@@ -44,7 +44,8 @@ const STATUS_FILTER_PILLS = [
   { value: 'SIGNALE', label: 'En attente' },
   { value: 'ASSIGNE', label: 'Assignés' },
   { value: 'COLLECTE_STOCKEE', label: 'Collectés' },
-  { value: 'EN_VENTE', label: 'En vente' }
+  { value: 'EN_VENTE', label: 'En vente' },
+  { value: 'REJETE', label: 'Rejetés' }
 ];
 
 export function SignalementsPage({ onRequireAuth }) {

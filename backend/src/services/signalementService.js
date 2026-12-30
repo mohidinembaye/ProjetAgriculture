@@ -220,6 +220,11 @@ export function createSignalementService({ signalementStore, auditStore, imageMe
         if (seuilCfg) seuilAlerte = seuilCfg.valeur_num;
       }
 
+      const existing = await signalementStore.findById(id);
+      if (existing && existing.agent_id && user.role !== 'ADMIN' && existing.agent_id !== user.id) {
+        throw new AppError(403, 'Ce signalement est assigné à un autre agent (isolation ABAC)', 'FORBIDDEN');
+      }
+
       const result = await signalementStore.collecter({
         id,
         agentId: user.id,
@@ -255,6 +260,11 @@ export function createSignalementService({ signalementStore, auditStore, imageMe
         throw new AppError(400, 'Le motif de rejet est obligatoire', 'VALIDATION_ERROR');
       }
 
+      const existing = await signalementStore.findById(id);
+      if (existing && existing.agent_id && user.role !== 'ADMIN' && existing.agent_id !== user.id) {
+        throw new AppError(403, 'Ce signalement est assigné à un autre agent (isolation ABAC)', 'FORBIDDEN');
+      }
+
       const signalement = await signalementStore.rejeter({ id, agentId: user.id, motifRejet });
       await auditStore.record({
         acteurId: user.id,
@@ -276,6 +286,11 @@ export function createSignalementService({ signalementStore, auditStore, imageMe
       const prixUnitaire = Number(input?.prix_unitaire ?? input?.prix_vente);
       if (!Number.isFinite(prixUnitaire) || prixUnitaire <= 0) {
         throw new AppError(400, 'Le prix unitaire de vente doit être strictement positif (> 0)', 'INVALID_PRICE');
+      }
+
+      const existing = await signalementStore.findById(id);
+      if (existing && existing.agent_id && user.role !== 'ADMIN' && existing.agent_id !== user.id) {
+        throw new AppError(403, 'Ce signalement est assigné à un autre agent (isolation ABAC)', 'FORBIDDEN');
       }
 
       const result = await signalementStore.publier({ id, prixUnitaire });

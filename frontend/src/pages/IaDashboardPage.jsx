@@ -28,7 +28,6 @@ import {
   Camera,
   Droplets,
   Lock,
-  Mic,
   ShieldOff,
   TrendingUp,
   Upload
@@ -39,7 +38,6 @@ import { useToast } from '../components/ToastProvider.jsx';
 import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
 import { SenegalAgroMap } from '../components/SenegalAgroMap.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
-import { WolofVoiceAssistant } from '../components/WolofVoiceAssistant.jsx';
 import { SENEGAL_ZONES, normalizeSevenDayForecast } from '../utils/senegalRegions.js';
 import { getDiagnosticPrimaryImage } from '../utils/media.js';
 
@@ -61,8 +59,7 @@ const TABS = [
   { id: 'rendements', label: 'Rendements', icon: Brain },
   { id: 'prix', label: 'Prix', icon: TrendingUp },
   { id: 'irrigation', label: 'Irrigation', icon: Droplets },
-  { id: 'maladies', label: 'Maladies', icon: Bug },
-  { id: 'wolof', label: 'Wolof', icon: Mic }
+  { id: 'maladies', label: 'Maladies', icon: Bug }
 ];
 
 const YIELD_WIZARD_STEPS = [
@@ -1009,13 +1006,6 @@ export function IaDashboardPage({ onRequireAuth }) {
               </div>
             </section>
           )}
-        </div>
-      )}
-
-      {/* ONGLET 5 : ASSISTANT WOLOF */}
-      {activeTab === 'wolof' && (
-        <div id="panel-wolof" role="tabpanel">
-          <WolofVoiceAssistant mode="embedded" />
         </div>
       )}
     </div>

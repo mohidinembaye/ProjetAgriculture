@@ -68,6 +68,8 @@ export function AgentTerrainPage({ onRequireAuth }) {
   const [alertesSeuil, setAlertesSeuil] = useState([]);
   const [mouvements, setMouvements] = useState([]);
   const [mesAudits, setMesAudits] = useState([]);
+  const [commandes, setCommandes] = useState([]);
+  const [updatingOrderId, setUpdatingOrderId] = useState(null);
 
   const [modal, setModal] = useState(null);
   const [modalStep, setModalStep] = useState(0);
@@ -86,18 +88,20 @@ export function AgentTerrainPage({ onRequireAuth }) {
   async function loadAll() {
     if (!token || !isAllowed) return;
     try {
-      const [sigData, stkData, alrData, mvtData, audData] = await Promise.all([
+      const [sigData, stkData, alrData, mvtData, audData, cmdData] = await Promise.all([
         apiRequest('/api/signalements', { token }),
         apiRequest('/api/stock', { token }),
         apiRequest('/api/stock/alertes-seuil', { token }),
         apiRequest('/api/stock/mouvements', { token }),
-        apiRequest('/api/signalements/audit/mes-collectes', { token }).catch(() => ({ audits: [] }))
+        apiRequest('/api/signalements/audit/mes-collectes', { token }).catch(() => ({ audits: [] })),
+        apiRequest('/api/commandes', { token }).catch(() => ({ commandes: [] }))
       ]);
       setSignalements(sigData.signalements || []);
       setStockProduits(stkData.produits || []);
       setAlertesSeuil(alrData.produits || []);
       setMouvements(mvtData.mouvements || []);
       setMesAudits(audData.audits || []);
+      setCommandes(cmdData.commandes || []);
     } catch (err) {
       toast.apiError(err);
     }
@@ -227,6 +231,23 @@ export function AgentTerrainPage({ onRequireAuth }) {
     }
   }
 
+  async function handleOrderStatut(orderId, nextStatut, label) {
+    setUpdatingOrderId(orderId);
+    try {
+      await apiRequest(`/api/commandes/${orderId}/statut`, {
+        method: 'PATCH',
+        token,
+        body: { statut: nextStatut }
+      });
+      toast.success(`Commande passée à : ${label}.`);
+      await loadAll();
+    } catch (err) {
+      toast.apiError(err);
+    } finally {
+      setUpdatingOrderId(null);
+    }
+  }
+
   async function handleAjustement(e) {
     e.preventDefault();
     try {
@@ -279,6 +300,16 @@ export function AgentTerrainPage({ onRequireAuth }) {
           >
             <Truck size={15} />
             <span>Collectes ({signalements.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'livraisons'}
+            className={`tab-pill ${tab === 'livraisons' ? 'active' : ''}`}
+            onClick={() => setTab('livraisons')}
+          >
+            <Truck size={15} />
+            <span>Livraisons ({commandes.length})</span>
           </button>
           <button
             type="button"
@@ -346,31 +377,135 @@ export function AgentTerrainPage({ onRequireAuth }) {
               </div>
             </div>
           </section>
-
-          <section className="card">
-            <h2 style={{ margin: '0 0 0.75rem', fontSize: '1.1rem' }}>Niveaux de stock</h2>
-            {stockChartData.length === 0 ? (
-              <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucun stock enregistré.</p>
-            ) : (
-              <div style={{ width: '100%', height: 240 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={stockChartData} margin={{ top: 10, right: 16, left: -12, bottom: 12 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--outline-variant)" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fill: 'var(--on-surface-variant)', fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <Tooltip content={<StockTooltip />} />
-                    <ReferenceLine y={avgThreshold} stroke="#B45309" strokeDasharray="5 4" strokeWidth={1.5} />
-                    <Bar dataKey="stock_disponible" name="Stock" radius={[7, 7, 0, 0]} maxBarSize={46}>
-                      {stockChartData.map((entry, idx) => (
-                        <Cell key={idx} fill={entry.stock_disponible <= 0 ? '#B91C1C' : entry.alerte ? '#B45309' : '#0F6B46'} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </section>
         </div>
+      ) : tab === 'livraisons' ? (
+        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.12rem' }}>Suivi des livraisons ({commandes.length})</h2>
+            <span className="badge mono"><Truck size={13} aria-hidden="true" /> Commandes clients</span>
+          </div>
+
+          {commandes.length === 0 ? (
+            <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucune commande à livrer pour le moment.</p>
+          ) : (
+            <>
+              <div className="agent-mobile-cards">
+                {commandes.map((cmd) => {
+                  const refShort = String(cmd.id || '').slice(0, 8).toUpperCase();
+                  const nextAction =
+                    cmd.statut === 'CONFIRMEE'
+                      ? { statut: 'EN_PREPARATION', label: 'Prendre en charge' }
+                      : cmd.statut === 'EN_PREPARATION'
+                      ? { statut: 'EXPEDIEE', label: 'Expédier' }
+                      : cmd.statut === 'EXPEDIEE'
+                      ? { statut: 'LIVREE', label: 'Marquer livrée' }
+                      : null;
+                  return (
+                    <article key={cmd.id} className="agent-queue-card">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <strong className="mono">#{refShort}</strong>
+                        <StatusBadge status={cmd.statut} />
+                      </div>
+                      <div style={{ fontSize: '0.84rem', color: 'var(--on-surface)' }}>
+                        <strong>{cmd.destinataire_nom || 'Client'}</strong>
+                        {cmd.region ? ` • ${cmd.region}` : ''}
+                      </div>
+                      {(cmd.telephone || cmd.adresse_livraison) && (
+                        <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>
+                          {[cmd.telephone, cmd.adresse_livraison].filter(Boolean).join(' • ')}
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <span className="mono" style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.84rem' }}>
+                          {Number(cmd.montant_total || 0).toLocaleString('fr-FR')} FCFA
+                        </span>
+                        {nextAction && (
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            style={{ minHeight: '40px', padding: '0.3rem 0.85rem', fontSize: '0.8rem' }}
+                            disabled={updatingOrderId === cmd.id}
+                            onClick={() => handleOrderStatut(cmd.id, nextAction.statut, nextAction.label)}
+                          >
+                            {updatingOrderId === cmd.id ? 'Mise à jour...' : nextAction.label}
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="data-table-wrap agent-desktop-table">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Réf.</th>
+                      <th>Destinataire</th>
+                      <th>Zone</th>
+                      <th>Montant</th>
+                      <th>Statut</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {commandes.map((cmd) => {
+                      const refShort = String(cmd.id || '').slice(0, 8).toUpperCase();
+                      const nextAction =
+                        cmd.statut === 'CONFIRMEE'
+                          ? { statut: 'EN_PREPARATION', label: 'Prendre en charge' }
+                          : cmd.statut === 'EN_PREPARATION'
+                          ? { statut: 'EXPEDIEE', label: 'Expédier' }
+                          : cmd.statut === 'EXPEDIEE'
+                          ? { statut: 'LIVREE', label: 'Marquer livrée' }
+                          : null;
+                      return (
+                        <tr key={cmd.id}>
+                          <td className="mono">#{refShort}</td>
+                          <td>
+                            <div style={{ fontWeight: 700 }}>{cmd.destinataire_nom || 'Client'}</div>
+                            {cmd.telephone && (
+                              <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>
+                                {cmd.telephone}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <div>{cmd.region || '—'}</div>
+                            {cmd.adresse_livraison && (
+                              <div style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>
+                                {cmd.adresse_livraison}
+                              </div>
+                            )}
+                          </td>
+                          <td className="mono" style={{ fontWeight: 700 }}>
+                            {Number(cmd.montant_total || 0).toLocaleString('fr-FR')} FCFA
+                          </td>
+                          <td><StatusBadge status={cmd.statut} /></td>
+                          <td>
+                            {nextAction ? (
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                style={{ minHeight: '38px', padding: '0.3rem 0.85rem', fontSize: '0.8rem' }}
+                                disabled={updatingOrderId === cmd.id}
+                                onClick={() => handleOrderStatut(cmd.id, nextAction.statut, nextAction.label)}
+                              >
+                                {updatingOrderId === cmd.id ? 'Mise à jour...' : nextAction.label}
+                              </button>
+                            ) : (
+                              <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
       ) : tab === 'audit' ? (
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -605,6 +740,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
                 <label htmlFor="adj-prod" className="field-label" style={{ display: 'block', marginBottom: '0.28rem' }}>Produit</label>
                 <select
                   id="adj-prod"
+                  className="input"
                   required
                   value={ajustement.produit_id}
                   onChange={(e) => setAjustement((a) => ({ ...a, produit_id: e.target.value }))}
@@ -621,6 +757,7 @@ export function AgentTerrainPage({ onRequireAuth }) {
                 <label htmlFor="adj-type" className="field-label" style={{ display: 'block', marginBottom: '0.28rem' }}>Type</label>
                 <select
                   id="adj-type"
+                  className="input"
                   value={ajustement.type_mouvement}
                   onChange={(e) => setAjustement((a) => ({ ...a, type_mouvement: e.target.value }))}
                 >

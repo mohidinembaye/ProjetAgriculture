@@ -55,6 +55,28 @@ export function createAdminRouter({ adminService, authMiddleware }) {
     }
   });
 
+  router.patch('/users/:id/status', async (req, res, next) => {
+    try {
+      const user = await adminService.updateUserStatus(req.params.id, req.body?.is_active, req.user, {
+        ipAddress: req.ip
+      });
+      return res.status(200).json({ user });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.patch('/produits/:id', async (req, res, next) => {
+    try {
+      const produit = await adminService.updateProduit(req.params.id, req.body, req.user, {
+        ipAddress: req.ip
+      });
+      return res.status(200).json({ produit });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   router.get('/audit', async (_req, res, next) => {
     try {
       const audits = await adminService.listAudit();

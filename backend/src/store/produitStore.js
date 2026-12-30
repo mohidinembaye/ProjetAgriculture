@@ -94,6 +94,42 @@ export function createProduitStore(pool) {
         seuil_alerte: Number(r.seuil_alerte),
         alerte_seuil_bas: true
       }));
+    },
+
+    async updateAdmin(id, fields) {
+      const sets = [];
+      const params = [];
+
+      if (fields.prix_unitaire !== undefined) {
+        params.push(Number(fields.prix_unitaire));
+        sets.push(`prix_unitaire = $${params.length}`);
+      }
+      if (fields.seuil_alerte !== undefined) {
+        params.push(Number(fields.seuil_alerte));
+        sets.push(`seuil_alerte = $${params.length}`);
+      }
+      if (fields.est_en_vente !== undefined) {
+        params.push(Boolean(fields.est_en_vente));
+        sets.push(`est_en_vente = $${params.length}`);
+      }
+      if (sets.length === 0) return null;
+
+      sets.push('updated_at = NOW()');
+      params.push(id);
+
+      const { rows } = await pool.query(
+        `UPDATE produits_boutique SET ${sets.join(', ')} WHERE id = $${params.length} RETURNING *`,
+        params
+      );
+      if (!rows[0]) return null;
+      const r = rows[0];
+      return {
+        ...r,
+        prix_unitaire: Number(r.prix_unitaire),
+        stock_disponible: Number(r.stock_disponible),
+        seuil_alerte: Number(r.seuil_alerte),
+        alerte_seuil_bas: Number(r.stock_disponible) <= Number(r.seuil_alerte)
+      };
     }
   };
 }

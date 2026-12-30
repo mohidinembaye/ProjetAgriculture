@@ -64,9 +64,18 @@ export function createAdminService({ userStore, auditStore, configStore, command
       const commandes = commandeStore?.listAll ? await commandeStore.listAll() : [];
       const produits = produitStore?.listAll ? await produitStore.listAll() : [];
 
-      const confirmees = commandes.filter((c) => c.statut === 'CONFIRMEE');
+      const actives = commandes.filter((c) => c.statut !== 'ANNULEE');
+      const enLivraison = commandes.filter(
+        (c) => c.statut === 'EN_PREPARATION' || c.statut === 'EXPEDIEE'
+      );
+      const livrees = commandes.filter(
+        (c) => c.statut === 'LIVREE' || c.statut === 'RECEPTION_CONFIRMEE'
+      );
       const annulees = commandes.filter((c) => c.statut === 'ANNULEE');
-      const chiffreAffaires = confirmees.reduce((sum, c) => sum + Number(c.montant_total || 0), 0);
+      const chiffreAffaires = actives.reduce((sum, c) => sum + Number(c.montant_total || 0), 0);
+      const chiffreAffairesEncaisse = actives
+        .filter((c) => c.statut_paiement === 'PAYE')
+        .reduce((sum, c) => sum + Number(c.montant_total || 0), 0);
       const enVente = produits.filter((p) => Boolean(p.est_en_vente));
       const valeurStock = enVente.reduce(
         (sum, p) => sum + Number(p.stock_disponible || 0) * Number(p.prix_unitaire || 0),
@@ -75,9 +84,12 @@ export function createAdminService({ userStore, auditStore, configStore, command
 
       return {
         total_commandes: commandes.length,
-        commandes_confirmees: confirmees.length,
+        commandes_confirmees: actives.length,
+        commandes_en_livraison: enLivraison.length,
+        commandes_livrees: livrees.length,
         commandes_annulees: annulees.length,
         chiffre_affaires: chiffreAffaires,
+        chiffre_affaires_encaisse: chiffreAffairesEncaisse,
         produits_en_vente: enVente.length,
         valeur_stock: valeurStock,
         commandes: commandes.slice(0, 50)
@@ -91,6 +103,23 @@ export function createAdminService({ userStore, auditStore, configStore, command
       if (!ALLOWED_ROLES.has(role)) {
         throw new AppError(400, 'Rôle invalide (ADMIN, AGENT_TERRAIN, AGRICULTEUR ou CLIENT)', 'VALIDATION_ERROR');
       }
+
+      const target = await userStore.findById(id);
+      if (!target) {
+        throw new AppError(404, 'Utilisateur introuvable', 'NOT_FOUND');
+      }
+
+      if (target.id === adminUser.id && role !== 'ADMIN') {
+        throw new AppError(409, 'Impossible de rétrograder votre propre rôle ADMIN', 'SELF_ROLE_DEMOTION');
+      }
+
+      if (target.role === 'ADMIN' && target.is_active && role !== 'ADMIN') {
+        const activeAdmins = await userStore.countActiveAdmins();
+        if (activeAdmins <= 1) {
+          throw new AppError(409, 'Impossible de rétrograder le dernier ADMIN actif', 'LAST_ADMIN');
+        }
+      }
+
       const updated = await userStore.updateRole(id, role);
       if (!updated) {
         throw new AppError(404, 'Utilisateur introuvable', 'NOT_FOUND');
@@ -103,9 +132,108 @@ export function createAdminService({ userStore, auditStore, configStore, command
         entiteId: id,
         resultat: 'SUCCES',
         ipAddress,
-        details: { new_role: role }
+        details: { previous_role: target.role, new_role: role }
       });
       return toPublicUser(updated);
+    },
+
+    async updateUserStatus(id, isActive, adminUser, { ipAddress = null } = {}) {
+      if (!id || !UUID_REGEX.test(id)) {
+        throw new AppError(400, 'Identifiant utilisateur invalide (UUID attendu)', 'INVALID_UUID');
+      }
+      if (typeof isActive !== 'boolean') {
+        throw new AppError(400, 'Le champ is_active doit être un booléen', 'VALIDATION_ERROR');
+      }
+
+      const target = await userStore.findById(id);
+      if (!target) {
+        throw new AppError(404, 'Utilisateur introuvable', 'NOT_FOUND');
+      }
+
+      if (target.id === adminUser.id && !isActive) {
+        throw new AppError(409, 'Impossible de désactiver votre propre compte ADMIN', 'SELF_DEACTIVATION');
+      }
+
+      if (target.role === 'ADMIN' && target.is_active && !isActive) {
+        const activeAdmins = await userStore.countActiveAdmins();
+        if (activeAdmins <= 1) {
+          throw new AppError(409, 'Impossible de désactiver le dernier ADMIN actif', 'LAST_ADMIN');
+        }
+      }
+
+      const updated = await userStore.updateStatus(id, isActive);
+      if (!updated) {
+        throw new AppError(404, 'Utilisateur introuvable', 'NOT_FOUND');
+      }
+
+      await auditStore.record({
+        acteurId: adminUser.id,
+        acteurRole: adminUser.role,
+        action: 'ADMIN_USER_STATUS_UPDATED',
+        entiteType: 'USER',
+        entiteId: id,
+        resultat: 'SUCCES',
+        ipAddress,
+        details: { is_active: isActive }
+      });
+      return toPublicUser(updated);
+    },
+
+    async updateProduit(id, input, adminUser, { ipAddress = null } = {}) {
+      if (!id || !UUID_REGEX.test(id)) {
+        throw new AppError(400, 'Identifiant produit invalide (UUID attendu)', 'INVALID_UUID');
+      }
+      if (!produitStore?.updateAdmin) {
+        throw new AppError(500, 'Store produit non configuré', 'INTERNAL_ERROR');
+      }
+
+      const fields = {};
+      if (input?.prix_unitaire !== undefined) {
+        const prix = Number(input.prix_unitaire);
+        if (!Number.isFinite(prix) || prix <= 0) {
+          throw new AppError(400, 'Le prix unitaire doit être strictement positif (> 0)', 'INVALID_PRICE');
+        }
+        fields.prix_unitaire = prix;
+      }
+      if (input?.seuil_alerte !== undefined) {
+        const seuil = Number(input.seuil_alerte);
+        if (!Number.isFinite(seuil) || seuil < 0) {
+          throw new AppError(400, 'Le seuil d\'alerte doit être >= 0', 'VALIDATION_ERROR');
+        }
+        fields.seuil_alerte = seuil;
+      }
+      if (input?.est_en_vente !== undefined) {
+        if (typeof input.est_en_vente !== 'boolean') {
+          throw new AppError(400, 'Le champ est_en_vente doit être un booléen', 'VALIDATION_ERROR');
+        }
+        fields.est_en_vente = input.est_en_vente;
+      }
+
+      if (Object.keys(fields).length === 0) {
+        throw new AppError(
+          400,
+          'Au moins un champ modifiable requis (prix_unitaire, seuil_alerte ou est_en_vente)',
+          'VALIDATION_ERROR'
+        );
+      }
+
+      const updated = await produitStore.updateAdmin(id, fields);
+      if (!updated) {
+        throw new AppError(404, 'Produit introuvable', 'NOT_FOUND');
+      }
+
+      await auditStore.record({
+        acteurId: adminUser.id,
+        acteurRole: adminUser.role,
+        action: 'ADMIN_PRODUIT_UPDATED',
+        entiteType: 'PRODUIT',
+        entiteId: id,
+        resultat: 'SUCCES',
+        ipAddress,
+        details: fields
+      });
+
+      return updated;
     },
 
     async listAudit() {
