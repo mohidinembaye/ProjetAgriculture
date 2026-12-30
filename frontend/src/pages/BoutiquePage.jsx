@@ -5,21 +5,16 @@ import {
   Carrot,
   CheckCircle2,
   Compass,
-  Eye,
   Flame,
   LayoutGrid,
   LogIn,
   MapPin,
   Package,
   PackageCheck,
-  PauseCircle,
-  PlayCircle,
-  ShieldCheck,
   ShoppingBag,
   ShoppingCart,
   Sprout,
   Tag,
-  Truck,
   Wheat
 } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
@@ -62,8 +57,6 @@ function ProductCard({ produit, user, onAdd, onVisitorOrder }) {
   const fallbackImg = getProductFallbackImage(produit);
   const role = user?.role;
   const isClient = role === 'CLIENT';
-  const isFarmer = role === 'AGRICULTEUR';
-  const isStaff = role === 'AGENT_TERRAIN' || role === 'ADMIN';
 
   return (
     <article className="product-card">
@@ -140,16 +133,6 @@ function ProductCard({ produit, user, onAdd, onVisitorOrder }) {
             <LogIn size={14} aria-hidden="true" />
             <span>{produit.stock_disponible > 0 ? 'Commander' : 'Épuisé'}</span>
           </button>
-        ) : isFarmer ? (
-          <span className="product-role-badge product-role-badge--vendor">
-            <Sprout size={13} aria-hidden="true" />
-            <span>Espace Vendeur</span>
-          </span>
-        ) : isStaff ? (
-          <span className="product-role-badge">
-            <Eye size={13} aria-hidden="true" />
-            <span>Consultation</span>
-          </span>
         ) : null}
       </footer>
     </article>
@@ -167,7 +150,6 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
   const [selectedRegion, setSelectedRegion] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('PERTINENCE');
-  const [ambientPaused, setAmbientPaused] = useState(false);
 
   const isCatalog = view === 'catalog';
   const isClient = user?.role === 'CLIENT';
@@ -226,7 +208,6 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
     return (inStock.length > 0 ? inStock : produits).slice(0, 3);
   }, [produits]);
 
-  const totalStock = allProduits.reduce((sum, p) => sum + Number(p.stock_disponible || 0), 0);
   const activeWeatherRegion = selectedRegion || user?.region || 'Thiès';
 
   if (isCatalog) {
@@ -236,8 +217,7 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
           <div>
             <h1 className="page-title">Catalogue des récoltes</h1>
             <p style={{ margin: '0.2rem 0 0', fontSize: '0.88rem', color: 'var(--on-surface-variant)' }}>
-              {produits.length} lot(s) certifié(s) disponibles
-              {isClient ? ' • Commande vérifiée via le panier' : ''}
+              {produits.length} lot(s) disponibles
             </p>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -406,16 +386,10 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
       <AmbientVideoBg
         poster="/images/hero_senegal_harvest.jpg"
         alt="Récoltes agricoles du Sénégal"
-        paused={ambientPaused}
         className="hero-showcase"
       >
         <div className="hero-inner">
-          <div className="bento-7" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <div className="glass-pill hero-eyebrow">
-              <span className="pulse-dot" style={{ background: '#34D399' }} aria-hidden="true" />
-              <span>Agriculture de précision • Sénégal</span>
-            </div>
-
+          <div className="bento-12" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
             <h1 className="hero-title">
               Récoltes directes du Sénégal, <span className="hero-title-accent">météo et IA intégrées.</span>
             </h1>
@@ -437,40 +411,6 @@ export function BoutiquePage({ view = 'home', onNavigate, refreshKey = 0 }) {
                 <Compass size={15} aria-hidden="true" />
                 <span>Carte météo</span>
               </a>
-              <button
-                type="button"
-                className="glass-pill"
-                style={{ cursor: 'pointer', minHeight: '44px' }}
-                onClick={() => setAmbientPaused((p) => !p)}
-              >
-                {ambientPaused ? <PlayCircle size={15} /> : <PauseCircle size={15} />}
-                <span>{ambientPaused ? 'Animer' : 'Pause'}</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="bento-5 hero-kpi-grid">
-            <div className="glass-card-dark hero-float-card hero-float-card--1 hero-kpi-span-2" style={{ padding: '1.15rem' }}>
-              <div style={{ fontSize: '0.72rem', color: 'rgba(246,248,247,0.88)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Stock certifié disponible
-              </div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.85rem', marginTop: '0.2rem' }}>
-                {loading ? '—' : `${totalStock.toLocaleString('fr-FR')} kg`}
-              </div>
-            </div>
-
-            <div className="glass-card-dark hero-float-card hero-float-card--2" style={{ padding: '1rem' }}>
-              <div style={{ fontSize: '0.72rem', color: 'rgba(246,248,247,0.88)' }}>Lots en vente</div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.5rem', marginTop: '0.15rem' }}>
-                {allProduits.length}
-              </div>
-            </div>
-
-            <div className="glass-card-dark hero-float-card hero-float-card--3" style={{ padding: '1rem' }}>
-              <div style={{ fontSize: '0.72rem', color: 'rgba(246,248,247,0.88)' }}>Zones suivies</div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.5rem', marginTop: '0.15rem' }}>
-                6 régions
-              </div>
             </div>
           </div>
         </div>

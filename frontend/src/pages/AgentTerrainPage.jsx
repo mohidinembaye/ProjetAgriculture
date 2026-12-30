@@ -11,13 +11,9 @@ import {
   YAxis
 } from 'recharts';
 import {
-  AlertTriangle,
-  FileLock2,
   Lock,
-  Package,
   PlusCircle,
   ShieldOff,
-  Truck,
   X
 } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
@@ -58,12 +54,18 @@ function StockTooltip({ active, payload, label }) {
 }
 
 const AGENT_SECTION_META = {
-  dashboard: { title: 'Tableau de bord', subtitle: 'Vue synthétique de vos collectes, stocks et livraisons.' },
-  file: { title: 'Collectes', subtitle: 'Prise en charge, pesée et mise en vente des récoltes.' },
-  livraisons: { title: 'Livraisons', subtitle: 'Suivi logistique et remise des commandes clients.' },
-  stock: { title: 'Stock & Mouvements', subtitle: 'Niveaux disponibles, ajustements et historique.' },
-  audit: { title: 'Mon audit', subtitle: 'Historique de vos actions opérationnelles.' }
+  dashboard: { title: 'Tableau de bord' },
+  file: { title: 'Collectes' },
+  livraisons: { title: 'Livraisons' },
+  stock: { title: 'Stock & Mouvements' },
+  audit: { title: 'Mon audit' }
 };
+
+function formatAuditResult(val) {
+  if (val === 'SUCCES') return 'Succès';
+  if (val === 'ECHEC') return 'Échec';
+  return val || '—';
+}
 
 export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
   const { user, token } = useAuth();
@@ -292,9 +294,6 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
       <header className="page-header" style={{ marginBottom: 0 }}>
         <div>
           <h1 className="page-title">{sectionMeta.title}</h1>
-          <p className="page-subtitle" style={{ margin: '0.2rem 0 0', color: 'var(--on-surface-variant)', fontSize: '0.9rem' }}>
-            {sectionMeta.subtitle}
-          </p>
         </div>
       </header>
 
@@ -325,19 +324,12 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
                 {signalements.filter((s) => s.statut === 'EN_VENTE').length}
               </div>
             </div>
-            <div className="kpi-box">
-              <div className="kpi-label">Mes actions d’audit</div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
-                {mesAudits.length}
-              </div>
-            </div>
           </section>
         </div>
       ) : tab === 'livraisons' ? (
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
             <h2 style={{ margin: 0, fontSize: '1.12rem' }}>Suivi des livraisons ({commandes.length})</h2>
-            <span className="badge mono"><Truck size={13} aria-hidden="true" /> Commandes clients</span>
           </div>
 
           {commandes.length === 0 ? (
@@ -465,7 +457,6 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
             <h2 style={{ margin: 0, fontSize: '1.12rem' }}>Audit de mes collectes</h2>
-            <span className="badge mono"><FileLock2 size={13} /> Mes actions uniquement</span>
           </div>
           {mesAudits.length === 0 ? (
             <p style={{ margin: 0, color: 'var(--on-surface-variant)' }}>Aucune action enregistrée pour votre compte.</p>
@@ -476,7 +467,7 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
                   <article key={a.id} className="agent-queue-card">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                       <strong className="mono" style={{ fontSize: '0.82rem', minWidth: 0, overflowWrap: 'anywhere' }}>{a.action}</strong>
-                      <span className={`badge mono ${a.resultat === 'SUCCES' ? 'audit-result--success' : 'audit-result--error'}`}>{a.resultat}</span>
+                      <span className={`badge ${a.resultat === 'SUCCES' ? 'audit-result--success' : 'audit-result--error'}`}>{formatAuditResult(a.resultat)}</span>
                     </div>
                     <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)' }}>
                       {a.entite_type} • {new Date(a.created_at).toLocaleString('fr-FR')}
@@ -500,7 +491,7 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
                         <td className="mono">{new Date(a.created_at).toLocaleString('fr-FR')}</td>
                         <td className="mono" style={{ fontWeight: 700 }}>{a.action}</td>
                         <td className="mono">{a.entite_type}</td>
-                        <td><span className="badge mono">{a.resultat}</span></td>
+                        <td><span className={`badge ${a.resultat === 'SUCCES' ? 'audit-result--success' : 'audit-result--error'}`}>{formatAuditResult(a.resultat)}</span></td>
                       </tr>
                     ))}
                   </tbody>
@@ -648,7 +639,6 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
           <section className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
               <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Niveaux de stock</h2>
-              <span className="badge mono">Seuil moyen : {avgThreshold} kg</span>
             </div>
 
             {stockChartData.length === 0 ? (
@@ -716,8 +706,8 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
                   value={ajustement.type_mouvement}
                   onChange={(e) => setAjustement((a) => ({ ...a, type_mouvement: e.target.value }))}
                 >
-                  <option value="AJUSTEMENT">AJUSTEMENT</option>
-                  <option value="RETOUR">RETOUR</option>
+                  <option value="AJUSTEMENT">Ajustement</option>
+                  <option value="RETOUR">Retour</option>
                 </select>
               </div>
               <div>
@@ -748,16 +738,13 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
           <section className="card" aria-label="Registre stock immuable">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
               <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Mouvements de stock</h2>
-              <span className="badge mono">
-                <FileLock2 size={13} /> Lecture seule
-              </span>
             </div>
             <div className="agent-mobile-cards">
               {mouvements.map((m) => (
                 <article key={m.id} className="agent-queue-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                     <strong style={{ fontSize: '0.9rem', color: 'var(--on-surface)' }}>
-                      {m.produit_titre || m.produit_id}
+                      {m.produit_titre || 'Produit'}
                     </strong>
                     <span className="badge mono">{m.type_mouvement}</span>
                   </div>
@@ -790,7 +777,7 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
                   {mouvements.map((m) => (
                     <tr key={m.id}>
                       <td className="mono">{new Date(m.created_at).toLocaleString('fr-FR')}</td>
-                      <td style={{ fontWeight: 700 }}>{m.produit_titre || m.produit_id}</td>
+                      <td style={{ fontWeight: 700 }}>{m.produit_titre || 'Produit'}</td>
                       <td><span className="badge mono">{m.type_mouvement}</span></td>
                       <td className="mono" style={{ color: m.quantite_delta >= 0 ? 'var(--primary)' : 'var(--error)', fontWeight: 700 }}>
                         {m.quantite_delta > 0 ? `+${m.quantite_delta}` : m.quantite_delta}

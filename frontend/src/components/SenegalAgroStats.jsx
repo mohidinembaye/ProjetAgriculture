@@ -13,7 +13,6 @@ import {
   AlertTriangle,
   BarChart3,
   CloudRain,
-  MapPin,
   Package,
   Thermometer
 } from 'lucide-react';
@@ -184,8 +183,6 @@ export function SenegalAgroStats({
       ? 'prix_moyen'
       : 'nb_alertes';
 
-  const activeRegionLabel = selectedRegion || (selectedPosition ? 'Zone sélectionnée' : '');
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', minWidth: 0 }}>
       <div
@@ -202,12 +199,6 @@ export function SenegalAgroStats({
             <BarChart3 size={18} color="var(--primary)" aria-hidden="true" />
             <span>{title}</span>
           </h3>
-          {activeRegionLabel && (
-            <div style={{ fontSize: '0.78rem', color: 'var(--on-surface-variant)', marginTop: '0.18rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-              <MapPin size={12} color="var(--primary)" aria-hidden="true" />
-              <span>Zone active : <strong>{activeRegionLabel}</strong></span>
-            </div>
-          )}
         </div>
 
         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', width: '100%', maxWidth: '420px' }}>
@@ -323,43 +314,6 @@ export function SenegalAgroStats({
           </ResponsiveContainer>
         </div>
       )}
-
-      {/* Synthèse compacte par zone (mobile-first) */}
-      <div className="data-table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Région</th>
-              <th>Temp.</th>
-              <th>Stock</th>
-              <th>Prix moy.</th>
-              {!hideVigilance && <th>Risque</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {regionRows.map((row) => {
-              const risk = getRiskLabel(row.niveau_risque);
-              const isSelected = selectedRegion && row.region === selectedRegion;
-              return (
-                <tr
-                  key={row.region}
-                  onClick={() => handleSelectRegion(row.region)}
-                  style={{
-                    cursor: 'pointer',
-                    background: isSelected ? 'var(--emerald-soft)' : undefined
-                  }}
-                >
-                  <td><strong>{row.region}</strong></td>
-                  <td className="mono">{row.temp_c !== null ? `${row.temp_c}°C` : '—'}</td>
-                  <td className="mono">{row.stock_total.toLocaleString('fr-FR')} ({row.nb_lots})</td>
-                  <td className="mono">{row.prix_moyen ? `${row.prix_moyen.toLocaleString('fr-FR')} F` : '—'}</td>
-                  {!hideVigilance && <td style={{ fontWeight: 700, color: risk.color, fontSize: '0.8rem' }}>{risk.label}</td>}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }

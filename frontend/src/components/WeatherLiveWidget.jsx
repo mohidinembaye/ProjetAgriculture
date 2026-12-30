@@ -20,7 +20,7 @@ import {
   Wind
 } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
-import { SENEGAL_ZONES, getRegionBase, normalizeZoneWeather } from '../utils/senegalRegions.js';
+import { getRegionBase, normalizeZoneWeather } from '../utils/senegalRegions.js';
 
 function WeatherIconSvg({ type, size = 22 }) {
   switch (type) {
@@ -53,7 +53,7 @@ function WeatherChartTooltip({ active, payload, label }) {
   );
 }
 
-export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRegionChange = null, compact = false }) {
+export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, compact = false }) {
   const base = getRegionBase(region);
   const targetLat = Number.isFinite(Number(latitude)) ? Number(latitude) : base.latitude;
   const targetLon = Number.isFinite(Number(longitude)) ? Number(longitude) : base.longitude;
@@ -88,16 +88,15 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.72rem', color: '#10B981', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              <span className="pulse-dot" style={{ backgroundColor: '#10B981' }} />
-              <span>Météo {weather.source === 'live' ? 'Live' : 'Sahel'}</span>
+            <div style={{ fontSize: '0.72rem', color: '#10B981', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Météo
             </div>
             <h3 style={{ margin: '0.2rem 0 0', fontSize: '1.3rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <MapPin size={16} color="#10B981" aria-hidden="true" />
               <span>{weather.region}</span>
             </h3>
             <div style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.9)', marginTop: '0.15rem' }}>
-              {weather.condition_fr} — {weather.condition_wolof}
+              {weather.condition_fr}
             </div>
           </div>
 
@@ -108,26 +107,6 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
             </div>
           </div>
         </div>
-
-        {typeof onRegionChange === 'function' && (
-          <div className="form-field">
-            <label htmlFor="weather-region-select" style={{ color: '#D2E5DC' }}>
-              <MapPin size={13} aria-hidden="true" /> Région suivie
-            </label>
-            <select
-              id="weather-region-select"
-              className="select-dark"
-              value={weather.region}
-              onChange={(e) => onRegionChange(e.target.value)}
-            >
-              {SENEGAL_ZONES.map((z) => (
-                <option key={z.region} value={z.region}>
-                  {z.region}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: '0.55rem' }}>
           <div style={{ background: 'rgba(255,255,255,0.07)', borderRadius: '10px', padding: '0.6rem', border: '1px solid rgba(255,255,255,0.12)' }}>
@@ -189,10 +168,6 @@ export function WeatherLiveWidget({ region = 'Thiès', latitude, longitude, onRe
               />
             </ComposedChart>
           </ResponsiveContainer>
-        </div>
-
-        <div style={{ fontSize: '0.82rem', color: '#F0F7F4', borderTop: '1px solid rgba(255,255,255,0.14)', paddingTop: '0.7rem' }}>
-          {weather.conseil_agricole}
         </div>
       </div>
     </section>

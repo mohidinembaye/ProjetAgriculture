@@ -17,7 +17,6 @@ import {
   Sun,
   Truck,
   User,
-  UserCog,
   Users,
   Wallet
 } from 'lucide-react';
@@ -25,10 +24,9 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { NotificationsBell } from './NotificationsPopover.jsx';
-import { RoleBadge } from './StatusBadge.jsx';
 
 export const ADMIN_NAV_ITEMS = [
-  { id: 'admin-dashboard', adminTab: 'dashboard', label: 'Bord', desktopLabel: 'Tableau de bord', icon: BarChart3 },
+  { id: 'admin-dashboard', adminTab: 'dashboard', label: 'Synthèse', desktopLabel: 'Tableau de bord', icon: BarChart3 },
   { id: 'admin-caisse', adminTab: 'caisse', label: 'Caisse', desktopLabel: 'Caisse', icon: Wallet },
   { id: 'admin-users', adminTab: 'users', label: 'Comptes', desktopLabel: 'Comptes', icon: Users },
   { id: 'admin-seuils', adminTab: 'seuils', label: 'Seuils', desktopLabel: 'Seuils', icon: Sliders },
@@ -36,7 +34,7 @@ export const ADMIN_NAV_ITEMS = [
 ];
 
 export const AGENT_NAV_ITEMS = [
-  { id: 'agent-dashboard', agentTab: 'dashboard', label: 'Bord', desktopLabel: 'Tableau de bord', icon: BarChart3 },
+  { id: 'agent-dashboard', agentTab: 'dashboard', label: 'Synthèse', desktopLabel: 'Tableau de bord', icon: BarChart3 },
   { id: 'agent-file', agentTab: 'file', label: 'Collecte', desktopLabel: 'Collectes', icon: Sprout },
   { id: 'agent-livraisons', agentTab: 'livraisons', label: 'Livrer', desktopLabel: 'Livraisons', icon: Truck },
   { id: 'agent-stock', agentTab: 'stock', label: 'Stock', desktopLabel: 'Stock', icon: Package },
@@ -196,20 +194,15 @@ export function Navbar({
               <>
                 <button
                   type="button"
-                  className="theme-toggle-btn"
+                  className="user-pill"
                   onClick={onOpenProfile}
-                  aria-label="Profil et réglages"
+                  aria-label={`Profil et réglages de ${user.nom}`}
                   title="Profil et réglages"
+                  style={{ cursor: 'pointer' }}
                 >
-                  <UserCog size={16} aria-hidden="true" />
-                </button>
-                <span className="user-pill" title={user.nom}>
                   <User size={13} color="var(--primary)" aria-hidden="true" />
                   <span className="user-pill-name">{user.nom}</span>
-                </span>
-                <span className="nav-role-badge">
-                  <RoleBadge role={user.role} />
-                </span>
+                </button>
                 <button
                   type="button"
                   className="btn btn-secondary nav-logout-btn"

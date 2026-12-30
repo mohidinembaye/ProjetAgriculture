@@ -1,14 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Globe, Moon, Save, Settings2, Sun, User, UserCog, X } from 'lucide-react';
+import { Globe, Save, Settings2, User, UserCog, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useTheme } from '../context/ThemeContext.jsx';
 import { useToast } from './ToastProvider.jsx';
 import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
-import { RoleBadge } from './StatusBadge.jsx';
+import { getRoleLabel } from './StatusBadge.jsx';
 
 export function ProfileSettingsModal({ open, onClose }) {
   const { user, updateProfile } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
   const toast = useToast();
 
   const [nom, setNom] = useState('');
@@ -82,7 +80,7 @@ export function ProfileSettingsModal({ open, onClose }) {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <span style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>Rôle actuel :</span>
-          <RoleBadge role={user.role} />
+          <strong style={{ fontSize: '0.84rem', color: 'var(--on-surface)' }}>{getRoleLabel(user.role)}</strong>
         </div>
 
         <div className="form-field">
@@ -116,36 +114,28 @@ export function ProfileSettingsModal({ open, onClose }) {
           </select>
         </div>
 
-        <div style={{ borderTop: '1px solid var(--outline-variant)', paddingTop: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--on-surface-variant)', textTransform: 'uppercase' }}>
-            <Settings2 size={14} color="var(--primary)" /> Réglages de l’application
-          </div>
+        {user.role === 'AGRICULTEUR' && (
+          <div style={{ borderTop: '1px solid var(--outline-variant)', paddingTop: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 700, color: 'var(--on-surface-variant)', textTransform: 'uppercase' }}>
+              <Settings2 size={14} color="var(--primary)" /> Réglages de l’application
+            </div>
 
-          <div className="form-field">
-            <label htmlFor="prof-lang">
-              <Globe size={14} /> Langue préférée
-            </label>
-            <select
-              id="prof-lang"
-              className="input"
-              value={langue}
-              onChange={(e) => setLangue(e.target.value)}
-            >
-              <option value="fr">Français</option>
-              <option value="wo">Wolof</option>
-            </select>
+            <div className="form-field">
+              <label htmlFor="prof-lang">
+                <Globe size={14} /> Langue préférée
+              </label>
+              <select
+                id="prof-lang"
+                className="input"
+                value={langue}
+                onChange={(e) => setLangue(e.target.value)}
+              >
+                <option value="fr">Français</option>
+                <option value="wo">Wolof</option>
+              </select>
+            </div>
           </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-md)', background: 'var(--surface-container-low)', border: '1px solid var(--outline-variant)' }}>
-            <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--on-surface)' }}>
-              Apparence ({isDark ? 'Mode sombre' : 'Mode clair'})
-            </span>
-            <button type="button" className="btn btn-secondary" onClick={toggleTheme} style={{ minHeight: '38px' }}>
-              {isDark ? <Sun size={15} /> : <Moon size={15} />}
-              <span>{isDark ? 'Clair' : 'Sombre'}</span>
-            </button>
-          </div>
-        </div>
+        )}
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.2rem' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>

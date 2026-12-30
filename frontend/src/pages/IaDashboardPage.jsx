@@ -50,6 +50,11 @@ const CROPS = [
   { id: 'MANGUE', label: 'Mangue' }
 ];
 
+function getCropLabel(code) {
+  if (!code) return '';
+  return CROPS.find((c) => c.id === String(code).toUpperCase())?.label || code;
+}
+
 const MARKETS = ['Dakar', 'Thiès', 'Saint-Louis', 'Louga', 'Kaolack', 'Ziguinchor', 'Touba'];
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -439,7 +444,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <label htmlFor="yield-ha-slider" className="field-label">
-                      Superficie ({cultureYield} • {regionYield})
+                      Superficie ({getCropLabel(cultureYield)} • {regionYield})
                     </label>
                     <span className="mono" style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--primary)' }}>
                       {superficieHa} ha
@@ -526,7 +531,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                   <tbody>
                     {predictions.map((p) => (
                       <tr key={p.id}>
-                        <td style={{ fontWeight: 700 }}>{p.culture}</td>
+                        <td style={{ fontWeight: 700 }}>{getCropLabel(p.culture)}</td>
                         <td>{p.region}</td>
                         <td className="mono" style={{ textAlign: 'right' }}>{p.superficie_ha} ha</td>
                         <td className="mono" style={{ textAlign: 'right' }}><strong>{p.rendement_estime_t} t</strong></td>
@@ -539,7 +544,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                 {predictions.map((p) => (
                   <article key={p.id} className="agent-queue-card" style={{ gap: '0.35rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
-                      <strong style={{ overflowWrap: 'anywhere' }}>{p.culture}</strong>
+                      <strong style={{ overflowWrap: 'anywhere' }}>{getCropLabel(p.culture)}</strong>
                       <span className="mono" style={{ fontWeight: 700, color: 'var(--primary)', flexShrink: 0 }}>{p.rendement_estime_t} t</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--on-surface-variant)' }}>
@@ -629,7 +634,7 @@ export function IaDashboardPage({ onRequireAuth }) {
             <section className="card surface-enter" aria-live="polite" style={{ display: 'grid', gap: '1rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem' }}>
                 <div>
-                  <h3 style={{ margin: 0 }}>{priceForecast.culture} • {priceForecast.marche}</h3>
+                  <h3 style={{ margin: 0 }}>{getCropLabel(priceForecast.culture)} • {priceForecast.marche}</h3>
                   <div className="mono" style={{ fontSize: '0.9rem', color: 'var(--on-surface-variant)', marginTop: '0.2rem' }}>
                     {priceForecast.prix_actuel_kg} → <strong style={{ color: 'var(--primary)' }}>{priceForecast.prix_projete_kg} FCFA/kg</strong>
                   </div>
@@ -824,7 +829,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                   <tbody>
                     {irrigationPlans.map((p) => (
                       <tr key={p.id}>
-                        <td style={{ fontWeight: 700 }}>{p.culture}</td>
+                        <td style={{ fontWeight: 700 }}>{getCropLabel(p.culture)}</td>
                         <td className="mono" style={{ textAlign: 'right' }}>{p.humidite_sol_pct}%</td>
                         <td className="mono" style={{ textAlign: 'right' }}><strong>{p.besoin_mm} mm</strong></td>
                         <td className="mono" style={{ textAlign: 'right' }}>{p.volume_litres} L</td>
@@ -838,7 +843,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                 {irrigationPlans.map((p) => (
                   <article key={p.id} className="agent-queue-card" style={{ gap: '0.4rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
-                      <strong style={{ overflowWrap: 'anywhere' }}>{p.culture}</strong>
+                      <strong style={{ overflowWrap: 'anywhere' }}>{getCropLabel(p.culture)}</strong>
                       <span className="mono" style={{ fontWeight: 700, color: 'var(--primary)', flexShrink: 0 }}>{p.besoin_mm} mm</span>
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.3rem', fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
@@ -894,7 +899,7 @@ export function IaDashboardPage({ onRequireAuth }) {
               <label htmlFor="diag-photo" className="upload-dropzone">
                 <Camera size={24} color="var(--primary)" />
                 <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-                  {uploading ? 'Téléversement MinIO...' : 'Photo de la plante (JPEG, PNG, WEBP ≤ 5 Mo)'}
+                  {uploading ? 'Envoi de la photo...' : 'Photo de la plante (JPEG, PNG, WEBP ≤ 5 Mo)'}
                 </div>
                 <input
                   id="diag-photo"
@@ -906,12 +911,14 @@ export function IaDashboardPage({ onRequireAuth }) {
               </label>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                <SmartImage
-                  src={previewUrl || '/images/disease_leaf_scan.jpg'}
-                  fallbackSrc="/images/disease_leaf_scan.jpg"
-                  alt="Aperçu"
-                  style={{ width: 120, height: 84, borderRadius: '10px' }}
-                />
+                {previewUrl && (
+                  <SmartImage
+                    src={previewUrl}
+                    fallbackSrc="/images/disease_leaf_scan.jpg"
+                    alt="Aperçu"
+                    style={{ width: 120, height: 84, borderRadius: '10px' }}
+                  />
+                )}
                 <button type="submit" className="btn btn-primary" disabled={uploading || submittingDisease || !uploadedKey}>
                   <Upload size={15} />
                   <span>{submittingDisease ? 'Analyse...' : 'Analyser la photo'}</span>
@@ -994,7 +1001,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                             style={{ width: 52, height: 38, borderRadius: 8, objectFit: 'cover' }}
                           />
                         </td>
-                        <td>{d.culture}</td>
+                        <td>{getCropLabel(d.culture)}</td>
                         <td style={{ fontWeight: 700 }}>{d.maladie_detectee}</td>
                         <td className="mono" style={{ textAlign: 'right' }}>{Math.round(d.score_confiance * 100)}%</td>
                       </tr>
@@ -1016,7 +1023,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{d.maladie_detectee}</strong>
                         <div style={{ fontSize: '0.82rem', color: 'var(--on-surface-variant)', marginTop: '0.15rem', display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-                          <span>{d.culture}</span>
+                          <span>{getCropLabel(d.culture)}</span>
                           <span className="mono" style={{ fontWeight: 700, color: 'var(--primary)', flexShrink: 0 }}>
                             {Math.round(d.score_confiance * 100)}%
                           </span>

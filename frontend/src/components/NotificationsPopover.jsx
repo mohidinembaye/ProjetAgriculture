@@ -3,6 +3,26 @@ import { AlertTriangle, Bell, Check, Package, Sprout, X } from 'lucide-react';
 import { apiRequest } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
+const ALERT_TYPE_LABELS = {
+  SECHERESSE: 'Risque de sécheresse',
+  FORTE_PLUIE: 'Fortes pluies',
+  PLUIE_INTENSE: 'Pluie intense',
+  CANICULE: 'Forte chaleur',
+  VENT_FORT: 'Vents forts',
+  INONDATION: 'Risque d’inondation',
+  MALADIE: 'Alerte sanitaire',
+  MALADIE_PLANTE: 'Maladie végétale',
+  RAVAGEUR: 'Risque ravageurs',
+  GEL: 'Risque de froid',
+  STOCK_BAS: 'Stock faible',
+  PRIX_FAVORABLE: 'Prix favorable'
+};
+
+function getAlertTitle(alerte) {
+  if (alerte?.titre) return alerte.titre;
+  return ALERT_TYPE_LABELS[alerte?.type_alerte] || 'Alerte agricole';
+}
+
 export function NotificationsBell() {
   const { user, token } = useAuth();
   const [open, setOpen] = useState(false);
@@ -84,7 +104,7 @@ export function NotificationsBell() {
         >
           <div className="notif-popover-header">
             <strong style={{ fontSize: '0.9rem', color: 'var(--on-surface)' }}>
-              Notifications ({totalBadge})
+              Notifications
             </strong>
             <button
               type="button"
@@ -151,7 +171,7 @@ export function NotificationsBell() {
                   >
                     <div style={{ minWidth: 0, flex: 1 }}>
                       <div style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--on-surface)', overflowWrap: 'break-word' }}>
-                        {a.titre || a.type_alerte}
+                        {getAlertTitle(a)}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)', overflowWrap: 'break-word' }}>
                         {a.region} — {a.message}

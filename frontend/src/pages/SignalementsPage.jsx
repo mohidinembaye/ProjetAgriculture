@@ -9,7 +9,6 @@ import {
   Pencil,
   ShieldOff,
   Sprout,
-  Upload,
   Wheat,
   X
 } from 'lucide-react';
@@ -18,7 +17,6 @@ import { apiRequest } from '../services/apiClient.js';
 import { useToast } from '../components/ToastProvider.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
-import { SenegalAgroStats } from '../components/SenegalAgroStats.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
 import { getSignalementPrimaryImage } from '../utils/media.js';
 import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
@@ -245,9 +243,6 @@ export function SignalementsPage({ onRequireAuth }) {
       <header className="page-header" style={{ marginBottom: 0 }}>
         <div>
           <h1 id="sig-heading" className="page-title">Mes récoltes ({signalements.length})</h1>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.86rem', color: 'var(--on-surface-variant)' }}>
-            Déclarez vos lots, modifiez-les avant collecte et suivez leur état unique.
-          </p>
         </div>
         <button
           type="button"
@@ -428,26 +423,38 @@ export function SignalementsPage({ onRequireAuth }) {
 
             {step === 1 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                <SenegalAgroStats
-                  selectable={true}
-                  selectedRegion={region}
-                  selectedPosition={{ latitude: Number(latitude), longitude: Number(longitude) }}
-                  onSelectLocation={({ latitude: lat, longitude: lon, region: detectedReg }) => {
-                    setLatitude(String(lat));
-                    setLongitude(String(lon));
-                    setRegion(detectedReg);
-                  }}
-                  title={`Statistiques de la zone (${region})`}
-                />
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <span className="mono" style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
-                    {region} • {latitude}, {longitude}
-                  </span>
-                  <button type="button" className="btn btn-secondary" onClick={handleGeolocate} style={{ minHeight: '36px' }}>
-                    <MapPin size={14} />
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <div className="form-field" style={{ flex: '1 1 220px', marginBottom: 0 }}>
+                    <label htmlFor="sig-region">Région</label>
+                    <select
+                      id="sig-region"
+                      className="input"
+                      value={region}
+                      onChange={(e) => {
+                        const selected = e.target.value;
+                        setRegion(selected);
+                        const zone = SENEGAL_ZONES.find((z) => z.region === selected);
+                        if (zone) {
+                          setLatitude(String(zone.latitude));
+                          setLongitude(String(zone.longitude));
+                        }
+                      }}
+                    >
+                      {SENEGAL_ZONES.map((z) => (
+                        <option key={z.region} value={z.region}>
+                          {z.region}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button type="button" className="btn btn-secondary" onClick={handleGeolocate} style={{ minHeight: '42px' }}>
+                    <MapPin size={14} aria-hidden="true" />
                     <span>Ma position</span>
                   </button>
+                </div>
+
+                <div style={{ fontSize: '0.84rem', color: 'var(--on-surface-variant)' }}>
+                  Zone sélectionnée : <strong style={{ color: 'var(--on-surface)' }}>{region}</strong>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.85rem' }}>
@@ -488,7 +495,7 @@ export function SignalementsPage({ onRequireAuth }) {
                 <label htmlFor="sig-photo" className="upload-dropzone">
                   <Camera size={24} color="var(--primary)" />
                   <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-                    {uploading ? 'Envoi vers MinIO...' : 'Ajouter une photo (JPEG, PNG, WEBP ≤ 5 Mo)'}
+                    {uploading ? 'Envoi de la photo...' : 'Ajouter une photo (JPEG, PNG, WEBP ≤ 5 Mo)'}
                   </div>
                   <input
                     id="sig-photo"
@@ -499,19 +506,16 @@ export function SignalementsPage({ onRequireAuth }) {
                   />
                 </label>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-                  <SmartImage
-                    src={previewUrl || '/images/signalement_parcel_photo.jpg'}
-                    fallbackSrc="/images/signalement_parcel_photo.jpg"
-                    alt="Aperçu"
-                    style={{ width: 120, height: 84, borderRadius: 'var(--radius-md)' }}
-                  />
-                  {uploadedKey && (
-                    <span className="badge mono" style={{ color: 'var(--primary)', background: 'var(--emerald-soft)' }}>
-                      <Upload size={12} /> MinIO OK
-                    </span>
-                  )}
-                </div>
+                {previewUrl && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                    <SmartImage
+                      src={previewUrl}
+                      fallbackSrc="/images/signalement_parcel_photo.jpg"
+                      alt="Aperçu"
+                      style={{ width: 120, height: 84, borderRadius: 'var(--radius-md)' }}
+                    />
+                  </div>
+                )}
 
                 <div className="kpi-grid">
                   <div className="kpi-box">

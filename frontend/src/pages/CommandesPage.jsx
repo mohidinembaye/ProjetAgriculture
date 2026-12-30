@@ -19,7 +19,6 @@ import { apiRequest } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../components/ToastProvider.jsx';
-import { StatusBadge } from '../components/StatusBadge.jsx';
 
 function formatOrderDate(value) {
   if (!value) return 'Date inconnue';
@@ -45,6 +44,14 @@ const PAYMENT_LABELS = {
   LIVRAISON: 'Paiement à la livraison',
   WAVE: 'Wave Mobile Money',
   ORANGE_MONEY: 'Orange Money'
+};
+
+const PAYMENT_STATUS_LABELS = {
+  EN_ATTENTE: 'En attente',
+  PAYE: 'Payé',
+  PAYEE: 'Payé',
+  ECHOUE: 'Échoué',
+  REMBOURSE: 'Remboursé'
 };
 
 const TIMELINE_STEPS = [
@@ -221,9 +228,6 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
             <Package size={24} color="var(--primary)" aria-hidden="true" />
             <span>Mes commandes</span>
           </h1>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.88rem', color: 'var(--on-surface-variant)' }}>
-            {commandes.length} commande(s) enregistrée(s) sur votre compte Client
-          </p>
         </div>
 
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -288,9 +292,6 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
             <option value="ANNULEE">Annulées</option>
           </select>
         </div>
-        <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--on-surface-variant)' }}>
-          {filteredCommandes.length} affichée(s)
-        </span>
       </div>
 
       {/* Liste des commandes */}
@@ -343,7 +344,6 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
                       <strong className="mono" style={{ fontSize: '0.94rem', color: 'var(--on-surface)' }}>
                         REF #{refShort}
                       </strong>
-                      <StatusBadge status={cmd.statut} />
                     </div>
                     <span style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
                       {formatOrderDate(cmd.created_at || cmd.date_commande)}
@@ -351,9 +351,6 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
                   </div>
 
                   <div className="order-card-amount">
-                    <span style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)', textTransform: 'uppercase' }}>
-                      Montant total
-                    </span>
                     <strong className="mono tabular-nums" style={{ fontSize: '1.12rem', color: 'var(--primary)' }}>
                       {Number(cmd.montant_total || 0).toLocaleString('fr-FR')} FCFA
                     </strong>
@@ -389,7 +386,9 @@ export function CommandesPage({ onNavigate, onRequireAuth, refreshKey = 0 }) {
                         <CreditCard size={13} aria-hidden="true" />
                         <span>
                           {PAYMENT_LABELS[cmd.mode_paiement] || cmd.mode_paiement}
-                          {cmd.statut_paiement ? ` (${cmd.statut_paiement})` : ''}
+                          {cmd.statut_paiement
+                            ? ` — ${PAYMENT_STATUS_LABELS[cmd.statut_paiement] || cmd.statut_paiement}`
+                            : ''}
                         </span>
                       </span>
                     )}

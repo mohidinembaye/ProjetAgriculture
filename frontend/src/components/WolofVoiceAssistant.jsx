@@ -55,31 +55,10 @@ const QUICK_WOLOF_QUESTIONS = [
 ];
 
 const VOICE_PROFILES = [
-  { id: 'wo-galsenai', label: 'Wolof (F)', sub: 'GalsenAI', lang: 'wo', voice: 'galsenai' },
-  { id: 'wo-alffa', label: 'Wolof (H)', sub: 'ALFFA', lang: 'wo', voice: 'alffa' },
-  { id: 'fr', label: 'Français', sub: 'Claire', lang: 'fr', voice: 'galsenai' }
+  { id: 'wo-galsenai', label: 'Voix femme', sub: 'Wolof', lang: 'wo', voice: 'galsenai' },
+  { id: 'wo-alffa', label: 'Voix homme', sub: 'Wolof', lang: 'wo', voice: 'alffa' },
+  { id: 'fr', label: 'Français', sub: 'Standard', lang: 'fr', voice: 'galsenai' }
 ];
-
-const INTENTION_ICON = {
-  METEO: CloudSun,
-  PRIX: TrendingUp,
-  MALADIE: Leaf,
-  IRRIGATION: Droplets,
-  RENDEMENT: Leaf,
-  BOUTIQUE: Package,
-  AIDE: Sparkles
-};
-
-function formatTime(ts) {
-  try {
-    return new Date(ts || Date.now()).toLocaleTimeString('fr-FR', {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  } catch {
-    return '';
-  }
-}
 
 function buildLocalWolofFallback(question, regionName) {
   const q = (question || '').toLowerCase();
@@ -385,7 +364,7 @@ function createWelcomeMessage() {
     intention: 'AIDE',
     ts: Date.now(),
     reponse_wolof: 'Salaam aleekum! Man la Sunu IA. Laaj ma ci taw bi, njëgu màrse bi, feebaru garab yi walla ndox mi.',
-    reponse_fr: 'Posez votre question en Wolof ou en Français. Voix native GalsenAI et ALFFA intégrées.',
+    reponse_fr: 'Posez votre question en Wolof ou en Français.',
     donnees: null
   };
 }
@@ -502,9 +481,9 @@ function AssistantCore({ embedded = false, onClose = null }) {
       if (speechSeqRef.current.cancelled || speechSeqRef.current.activeId !== msg.id) return;
 
       const engineHeader = res.headers.get('x-tts-engine') || '';
-      if (engineHeader.includes('galsenai')) setActiveEngineLabel('Wolof • GalsenAI');
-      else if (engineHeader.includes('alffa')) setActiveEngineLabel('Wolof • ALFFA');
-      else if (engineHeader.includes('fallback')) setActiveEngineLabel('Repli FR');
+      if (engineHeader.includes('galsenai')) setActiveEngineLabel('Voix femme');
+      else if (engineHeader.includes('alffa')) setActiveEngineLabel('Voix homme');
+      else if (engineHeader.includes('fallback')) setActiveEngineLabel('Français');
       else setActiveEngineLabel('Français');
 
       const blob = await res.blob();
@@ -706,21 +685,6 @@ function AssistantCore({ embedded = false, onClose = null }) {
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 700, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
               <span>Sunu IA</span>
-              <span
-                className="mono"
-                style={{
-                  fontSize: '0.6rem',
-                  fontWeight: 700,
-                  letterSpacing: '0.04em',
-                  padding: '0.12rem 0.42rem',
-                  borderRadius: '9999px',
-                  background: 'rgba(16, 185, 129, 0.16)',
-                  border: '1px solid rgba(16, 185, 129, 0.35)',
-                  color: '#34D399'
-                }}
-              >
-                WOLOF
-              </span>
               {speakingId && (
                 <span style={{ color: '#34D399', display: 'inline-flex', alignItems: 'center' }}>
                   <SoundwaveEqualizer size={15} />
@@ -913,12 +877,10 @@ function AssistantCore({ embedded = false, onClose = null }) {
               return (
                 <div key={m.id} className="sunu-msg-user surface-enter">
                   <div className="sunu-msg-user-bubble">{m.text}</div>
-                  <span className="sunu-msg-time mono">{formatTime(m.ts)}</span>
                 </div>
               );
             }
 
-            const IntentIcon = INTENTION_ICON[m.intention] || Sparkles;
             const isSpeakingThis = speakingId === m.id;
             const isLoadingThis = ttsLoadingId === m.id;
 
@@ -929,54 +891,32 @@ function AssistantCore({ embedded = false, onClose = null }) {
                 </div>
                 <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                   <div className={`sunu-msg-assistant-card ${isSpeakingThis ? 'sunu-msg-assistant-card--speaking' : ''}`}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.45rem', marginBottom: '0.45rem' }}>
-                      <span
-                        className="mono"
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.28rem',
-                          fontSize: '0.64rem',
-                          fontWeight: 700,
-                          color: 'var(--primary)',
-                          background: 'rgba(16, 185, 129, 0.1)',
-                          border: '1px solid rgba(16, 185, 129, 0.24)',
-                          padding: '0.15rem 0.48rem',
-                          borderRadius: '9999px',
-                          textTransform: 'uppercase'
-                        }}
-                      >
-                        <IntentIcon size={11} aria-hidden="true" />
-                        <span>{m.intention || 'WOLOF'}</span>
-                      </span>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem' }}>
-                        {isSpeakingThis && (
-                          <button
-                            type="button"
-                            onClick={handleTogglePause}
-                            aria-label={speechPaused ? 'Reprendre' : 'Pause'}
-                            className="sunu-audio-pill"
-                            style={{ width: '44px', minWidth: '44px', padding: 0, justifyContent: 'center' }}
-                          >
-                            {speechPaused ? <Play size={11} /> : <Pause size={11} />}
-                          </button>
-                        )}
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.28rem', marginBottom: '0.45rem' }}>
+                      {isSpeakingThis && (
                         <button
                           type="button"
-                          onClick={() => handleSpeak(m)}
-                          className={`sunu-audio-pill ${isSpeakingThis ? 'sunu-audio-pill--active' : ''}`}
+                          onClick={handleTogglePause}
+                          aria-label={speechPaused ? 'Reprendre' : 'Pause'}
+                          className="sunu-audio-pill"
+                          style={{ width: '44px', minWidth: '44px', padding: 0, justifyContent: 'center' }}
                         >
-                          {isLoadingThis ? (
-                            <Loader2 size={11} className="spin-icon" />
-                          ) : isSpeakingThis ? (
-                            <VolumeX size={11} />
-                          ) : (
-                            <Volume2 size={11} />
-                          )}
-                          <span>{isLoadingThis ? 'Voix...' : isSpeakingThis ? 'Stop' : 'Déggal'}</span>
+                          {speechPaused ? <Play size={11} /> : <Pause size={11} />}
                         </button>
-                      </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleSpeak(m)}
+                        className={`sunu-audio-pill ${isSpeakingThis ? 'sunu-audio-pill--active' : ''}`}
+                      >
+                        {isLoadingThis ? (
+                          <Loader2 size={11} className="spin-icon" />
+                        ) : isSpeakingThis ? (
+                          <VolumeX size={11} />
+                        ) : (
+                          <Volume2 size={11} />
+                        )}
+                        <span>{isLoadingThis ? 'Voix...' : isSpeakingThis ? 'Stop' : 'Déggal'}</span>
+                      </button>
                     </div>
 
                     <div style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--on-surface)', lineHeight: 1.48 }}>
@@ -989,7 +929,6 @@ function AssistantCore({ embedded = false, onClose = null }) {
 
                     {isSpeakingThis && !speechPaused && <div className="sunu-msg-progress" aria-hidden="true" />}
                   </div>
-                  <span className="sunu-msg-time mono">{formatTime(m.ts)}</span>
                 </div>
               </div>
             );
@@ -1104,17 +1043,14 @@ export function WolofVoiceAssistant({ mode = 'floating' }) {
 
       {!open && (
         <div className="wolof-fab-wrap">
-          <button type="button" className="wolof-fab-label" onClick={() => setOpen(true)}>
-            <span className="pulse-dot" style={{ width: '7px', height: '7px', background: '#10B981' }} />
-            <span>Sunu IA • Wolof</span>
-          </button>
           <button
             type="button"
             className="wolof-fab-btn"
-            aria-label="Ouvrir l’assistant vocal IA en Wolof"
+            aria-label="Ouvrir l’assistant vocal Sunu IA en Wolof"
+            title="Sunu IA • Wolof"
             onClick={() => setOpen(true)}
           >
-            <Mic size={24} />
+            <Mic size={24} aria-hidden="true" />
           </button>
         </div>
       )}

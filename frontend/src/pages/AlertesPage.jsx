@@ -201,9 +201,6 @@ export function AlertesPage({ onRequireAuth }) {
       <header className="page-header" style={{ marginBottom: 0 }}>
         <div>
           <h1 className="page-title">Vigilance</h1>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.88rem', color: 'var(--on-surface-variant)' }}>
-            Dernières alertes lancées par les agriculteurs et les agents de terrain.
-          </p>
         </div>
 
         <button

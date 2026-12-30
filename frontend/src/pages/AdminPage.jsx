@@ -10,11 +10,9 @@ import {
   YAxis
 } from 'recharts';
 import {
-  Activity,
   AlertTriangle,
   Bell,
   Download,
-  FileLock2,
   Lock,
   Package,
   Pencil,
@@ -29,7 +27,7 @@ import {
 import { apiRequest } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../components/ToastProvider.jsx';
-import { RoleBadge, StatusBadge } from '../components/StatusBadge.jsx';
+import { StatusBadge } from '../components/StatusBadge.jsx';
 import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
 
 function AdminChartTooltip({ active, payload, label }) {
@@ -43,27 +41,34 @@ function AdminChartTooltip({ active, payload, label }) {
 }
 
 const ADMIN_SECTION_META = {
-  dashboard: {
-    title: 'Tableau de bord',
-    subtitle: 'Indicateurs globaux, répartition des comptes et suivi des récoltes.'
-  },
-  caisse: {
-    title: 'Boutique & Caisse',
-    subtitle: 'Chiffre d’affaires encaissé, commandes clients et état du catalogue.'
-  },
-  users: {
-    title: 'Gestion des comptes',
-    subtitle: 'Consultation, création de comptes et attribution des rôles.'
-  },
-  seuils: {
-    title: 'Seuils système',
-    subtitle: 'Paramètres d’alerte et seuils métier appliqués côté serveur.'
-  },
-  audit: {
-    title: 'Journal d’audit',
-    subtitle: 'Historique immuable en lecture seule de toutes les opérations.'
-  }
+  dashboard: { title: 'Tableau de bord' },
+  caisse: { title: 'Boutique & Caisse' },
+  users: { title: 'Gestion des comptes' },
+  seuils: { title: 'Seuils système' },
+  audit: { title: 'Journal d’audit' }
 };
+
+const ROLE_LABELS = {
+  CLIENT: 'Client',
+  AGRICULTEUR: 'Agriculteur',
+  AGENT_TERRAIN: 'Agent de terrain',
+  ADMIN: 'Administrateur',
+  VISITEUR: 'Visiteur'
+};
+
+const ENTITY_LABELS = {
+  SIGNALEMENT: 'Signalement',
+  PRODUIT: 'Produit',
+  COMMANDE: 'Commande',
+  USER: 'Utilisateur',
+  SEUIL: 'Seuil'
+};
+
+function formatAuditResult(val) {
+  if (val === 'SUCCES') return 'Succès';
+  if (val === 'ECHEC') return 'Échec';
+  return val || '—';
+}
 
 export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
   const { user, token } = useAuth();
@@ -360,9 +365,6 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
       <header className="page-header" style={{ marginBottom: 0 }}>
         <div style={{ minWidth: 0 }}>
           <h1 className="page-title">{sectionMeta.title}</h1>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.86rem', color: 'var(--on-surface-variant)' }}>
-            {sectionMeta.subtitle}
-          </p>
         </div>
       </header>
 
@@ -431,15 +433,6 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
               </div>
               <div className="kpi-value admin-kpi-value">
                 {unreadAlerts}
-              </div>
-            </div>
-
-            <div className="kpi-box">
-              <div className="kpi-label" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                <Activity size={13} color="var(--primary)" aria-hidden="true" /> Audit
-              </div>
-              <div className="kpi-value admin-kpi-value">
-                {audits.length}
               </div>
             </div>
           </section>
@@ -828,8 +821,14 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                 className="admin-seuil-row"
               >
                 <div style={{ minWidth: 0, flex: '1 1 220px' }}>
-                  <div className="mono" style={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{s.cle}</div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--on-surface-variant)' }}>{s.description}</div>
+                  <div style={{ fontWeight: 700, overflowWrap: 'anywhere', color: 'var(--on-surface)' }}>
+                    {s.description || s.cle}
+                  </div>
+                  {s.description && s.cle && (
+                    <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)', marginTop: '0.15rem' }}>
+                      {s.cle}
+                    </div>
+                  )}
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                   <input
@@ -858,23 +857,22 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                 <label htmlFor="audit-result-select">Résultat</label>
                 <select id="audit-result-select" className="input" value={auditResultFilter} onChange={(e) => setAuditResultFilter(e.target.value)}>
                   <option value="">Tous les résultats</option>
-                  <option value="SUCCES">SUCCES</option>
-                  <option value="ECHEC">ECHEC</option>
+                  <option value="SUCCES">Succès</option>
+                  <option value="ECHEC">Échec</option>
                 </select>
               </div>
               <div className="form-field" style={{ minWidth: 'min(180px, 100%)', flex: '1 1 180px', maxWidth: '240px', marginBottom: 0 }}>
                 <label htmlFor="audit-entity-select">Entité</label>
                 <select id="audit-entity-select" className="input" value={auditEntityFilter} onChange={(e) => setAuditEntityFilter(e.target.value)}>
                   <option value="">Toutes les entités</option>
-                  <option value="SIGNALEMENT">SIGNALEMENT</option>
-                  <option value="PRODUIT">PRODUIT</option>
-                  <option value="COMMANDE">COMMANDE</option>
-                  <option value="USER">USER</option>
-                  <option value="SEUIL">SEUIL</option>
+                  <option value="SIGNALEMENT">Signalement</option>
+                  <option value="PRODUIT">Produit</option>
+                  <option value="COMMANDE">Commande</option>
+                  <option value="USER">Utilisateur</option>
+                  <option value="SEUIL">Seuil</option>
                 </select>
               </div>
             </div>
-            <span className="badge mono"><FileLock2 size={13} aria-hidden="true" /> Immuable • Lecture seule ({filteredAudits.length})</span>
           </div>
 
           {filteredAudits.length === 0 ? (
@@ -885,14 +883,16 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                 {filteredAudits.map((a) => (
                   <article key={a.id} className="agent-queue-card">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      <RoleBadge role={a.acteur_role || 'VISITEUR'} />
-                      <span className={`badge mono ${a.resultat === 'SUCCES' ? 'audit-result--success' : 'audit-result--error'}`}>
-                        {a.resultat}
+                      <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--on-surface)' }}>
+                        {ROLE_LABELS[a.acteur_role] || 'Visiteur'}
+                      </span>
+                      <span className={`badge ${a.resultat === 'SUCCES' ? 'audit-result--success' : 'audit-result--error'}`}>
+                        {formatAuditResult(a.resultat)}
                       </span>
                     </div>
                     <div className="mono" style={{ fontWeight: 700, fontSize: '0.82rem', overflowWrap: 'anywhere' }}>{a.action}</div>
                     <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)' }}>
-                      {a.entite_type} • {new Date(a.created_at).toLocaleString('fr-FR')}
+                      {ENTITY_LABELS[a.entite_type] || a.entite_type} • {new Date(a.created_at).toLocaleString('fr-FR')}
                     </div>
                   </article>
                 ))}
@@ -913,12 +913,12 @@ export function AdminPage({ onRequireAuth, activeTab, onTabChange }) {
                     {filteredAudits.map((a) => (
                       <tr key={a.id}>
                         <td className="mono">{new Date(a.created_at).toLocaleString('fr-FR')}</td>
-                        <td><RoleBadge role={a.acteur_role || 'VISITEUR'} /></td>
+                        <td>{ROLE_LABELS[a.acteur_role] || 'Visiteur'}</td>
                         <td className="mono" style={{ fontWeight: 700 }}>{a.action}</td>
-                        <td className="mono">{a.entite_type}</td>
+                        <td>{ENTITY_LABELS[a.entite_type] || a.entite_type}</td>
                         <td>
-                          <span className={`badge mono ${a.resultat === 'SUCCES' ? 'audit-result--success' : 'audit-result--error'}`}>
-                            {a.resultat}
+                          <span className={`badge ${a.resultat === 'SUCCES' ? 'audit-result--success' : 'audit-result--error'}`}>
+                            {formatAuditResult(a.resultat)}
                           </span>
                         </td>
                       </tr>

@@ -9,10 +9,8 @@ import {
   Minus,
   Phone,
   Plus,
-  ShieldCheck,
   ShoppingCart,
   Trash2,
-  Truck,
   User,
   X
 } from 'lucide-react';
@@ -29,8 +27,6 @@ const PAYMENT_OPTIONS = [
   { id: 'WAVE', label: 'Wave Mobile Money' },
   { id: 'ORANGE_MONEY', label: 'Orange Money' }
 ];
-
-const FREE_DELIVERY_THRESHOLD = 10000;
 
 function isValidSenegalPhone(value) {
   const digits = String(value || '').replace(/\D/g, '');
@@ -87,10 +83,6 @@ export function CartDrawerModal({ onOrderSuccess }) {
 
   const isClient = user?.role === 'CLIENT';
   if (!isOpen || !isClient) return null;
-
-  const deliveryRemaining = Math.max(0, FREE_DELIVERY_THRESHOLD - estimatedTotal);
-  const deliveryProgress = Math.min(100, Math.round((estimatedTotal / FREE_DELIVERY_THRESHOLD) * 100));
-  const freeDeliveryUnlocked = estimatedTotal >= FREE_DELIVERY_THRESHOLD;
 
   function validateStep2() {
     const nextErrors = {};
@@ -229,26 +221,6 @@ export function CartDrawerModal({ onOrderSuccess }) {
             </div>
           ) : step === 1 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div className="cart-delivery-bar">
-                <div className="cart-delivery-bar-head">
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700 }}>
-                    <Truck size={15} color="var(--primary)" aria-hidden="true" />
-                    {freeDeliveryUnlocked
-                      ? 'Livraison offerte débloquée'
-                      : `Plus que ${deliveryRemaining.toLocaleString('fr-FR')} FCFA pour la livraison offerte`}
-                  </span>
-                  <span className="mono tabular-nums" style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 700 }}>
-                    {deliveryProgress}%
-                  </span>
-                </div>
-                <div className="cart-delivery-track" role="progressbar" aria-valuenow={deliveryProgress} aria-valuemin={0} aria-valuemax={100}>
-                  <div className="cart-delivery-fill" style={{ width: `${deliveryProgress}%` }} />
-                </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)' }}>
-                  Seuil de livraison offerte : {FREE_DELIVERY_THRESHOLD.toLocaleString('fr-FR')} FCFA
-                </div>
-              </div>
-
               {cart.map((item) => {
                 const maxStock = Number(item.produit.stock_disponible || 0);
                 const subTotal = Number(item.produit.prix_unitaire || 0) * Number(item.quantite || 0);
@@ -318,18 +290,6 @@ export function CartDrawerModal({ onOrderSuccess }) {
             </div>
           ) : step === 2 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-              <div className="cart-identity-pill">
-                <ShieldCheck size={16} color="var(--primary)" aria-hidden="true" />
-                <div>
-                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--on-surface)' }}>
-                    Compte vérifié : {user?.nom}
-                  </div>
-                  <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--on-surface-variant)' }}>
-                    {user?.email}
-                  </div>
-                </div>
-              </div>
-
               <div className="form-field">
                 <label className="form-label" htmlFor="cart-full-name">
                   <User size={14} /> Nom complet du destinataire
@@ -439,8 +399,8 @@ export function CartDrawerModal({ onOrderSuccess }) {
                   {phone} • {region}
                 </div>
                 <div style={{ fontSize: '0.82rem', color: 'var(--on-surface-variant)' }}>{address}</div>
-                <div className="badge mono" style={{ justifySelf: 'start', marginTop: '0.2rem' }}>
-                  {PAYMENT_OPTIONS.find((p) => p.id === paymentMode)?.label}
+                <div style={{ fontSize: '0.82rem', color: 'var(--on-surface-variant)', marginTop: '0.15rem' }}>
+                  Règlement : <strong style={{ color: 'var(--on-surface)' }}>{PAYMENT_OPTIONS.find((p) => p.id === paymentMode)?.label}</strong>
                 </div>
               </div>
 
@@ -458,22 +418,6 @@ export function CartDrawerModal({ onOrderSuccess }) {
                     </span>
                   </div>
                 ))}
-              </div>
-
-              <div className="cart-checklist" aria-label="Règles de commande vérifiées">
-                <div className="cart-checklist-title">Contrôles validés</div>
-                <div className="cart-checklist-item">
-                  <CheckCircle2 size={15} color="var(--primary)" aria-hidden="true" />
-                  <span>Compte Client vérifié ({user?.email})</span>
-                </div>
-                <div className="cart-checklist-item">
-                  <CheckCircle2 size={15} color="var(--primary)" aria-hidden="true" />
-                  <span>Adresse de livraison renseignée ({region})</span>
-                </div>
-                <div className="cart-checklist-item">
-                  <CheckCircle2 size={15} color="var(--primary)" aria-hidden="true" />
-                  <span>Stock vérifié côté serveur en temps réel</span>
-                </div>
               </div>
             </div>
           )}

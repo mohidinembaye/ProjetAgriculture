@@ -2,13 +2,11 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
-  CloudSun,
   Eye,
   EyeOff,
   Lock,
   Mail,
   MapPin,
-  Mic,
   ShieldCheck,
   ShoppingBag,
   Sprout,
@@ -165,21 +163,6 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
           <p style={{ margin: 0, fontSize: '0.96rem', color: '#F0F7F4' }}>
             Récoltes, météo en direct et assistant IA en Wolof.
           </p>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
-            <span className="glass-pill">
-              <CloudSun size={14} color="#10B981" aria-hidden="true" />
-              <span>6 zones live</span>
-            </span>
-            <span className="glass-pill">
-              <ShieldCheck size={14} color="#10B981" aria-hidden="true" />
-              <span>Stock ACID</span>
-            </span>
-            <span className="glass-pill">
-              <Mic size={14} color="#10B981" aria-hidden="true" />
-              <span>Aide</span>
-            </span>
-          </div>
         </div>
       </AmbientVideoBg>
 
@@ -409,7 +392,7 @@ export function LoginRegisterPage({ onSuccess, onBack }) {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--on-surface-variant)', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <span>{nom}</span>
-                    <span className="mono">{role} • {region}</span>
+                    <span>{role === 'CLIENT' ? 'Client' : 'Agriculteur'} • {region}</span>
                   </div>
 
                   <div className="field" style={{ marginBottom: 0 }}>
