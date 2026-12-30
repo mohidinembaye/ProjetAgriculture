@@ -14,7 +14,8 @@ export function createIaService({
   minioAdapter,
   imageMetaStore,
   produitStore = null,
-  auditStore = null
+  auditStore = null,
+  zoneAlertScheduler = null
 }) {
   return {
     async createYieldPrediction(input, user, { ipAddress = null } = {}) {
@@ -184,6 +185,14 @@ export function createIaService({
         });
       }
 
+      if (zoneAlertScheduler && lat !== null && lon !== null && region) {
+        setImmediate(() => {
+          zoneAlertScheduler
+            .evaluateZoneIfStale({ region, latitude: lat, longitude: lon })
+            .catch(() => {});
+        });
+      }
+
       return diagnostic;
     },
 
@@ -249,10 +258,11 @@ export function createIaService({
     },
 
     async computeIrrigationPlan(input, user, { ipAddress = null } = {}) {
-      // Valider d'abord les bornes métier (culture, humidité, superficie) puis météo/coordonnées
+      // Valider d'abord les bornes métier (culture, état/humidité, superficie) puis météo/coordonnées
       const baseCheck = optimizeIrrigation({
         culture: input?.culture,
         humidite_sol_pct: input?.humidite_sol_pct,
+        etat_sol: input?.etat_sol,
         superficie_m2: input?.superficie_m2 ?? 1000,
         pluie_prevue_mm: 0,
         temperature_max: 30
@@ -264,6 +274,7 @@ export function createIaService({
       const computed = optimizeIrrigation({
         culture: baseCheck.culture,
         humidite_sol_pct: baseCheck.humidite_sol_pct,
+        etat_sol: baseCheck.etat_sol,
         superficie_m2: baseCheck.superficie_m2,
         pluie_prevue_mm: meteoSnapshot.pluie_24h_mm ?? 0,
         temperature_max: meteoSnapshot.temp_max_c ?? meteoSnapshot.temp_moy_c ?? 30
@@ -293,13 +304,14 @@ export function createIaService({
           ipAddress,
           details: {
             culture: plan.culture,
+            etat_sol: computed.etat_sol,
             besoin_mm: plan.besoin_mm,
             volume_litres: plan.volume_litres
           }
         });
       }
 
-      return plan;
+      return { ...plan, etat_sol: computed.etat_sol };
     },
 
     async listIrrigationPlans(user) {

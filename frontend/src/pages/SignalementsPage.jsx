@@ -17,7 +17,6 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/apiClient.js';
 import { useToast } from '../components/ToastProvider.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
-import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
 import { getSignalementPrimaryImage } from '../utils/media.js';
 import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
@@ -25,12 +24,6 @@ import { humanizeError } from '../utils/humanizeError.js';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
-
-const WIZARD_STEPS = [
-  { id: 'produit', title: 'Produit' },
-  { id: 'localisation', title: 'Carte & Prix' },
-  { id: 'photo', title: 'Photo & Envoi' }
-];
 
 const CATEGORIES = [
   { value: 'FRUITS', label: 'Fruits', icon: Apple },
@@ -56,7 +49,6 @@ export function SignalementsPage({ onRequireAuth }) {
   const [loadingList, setLoadingList] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
 
-  const [step, setStep] = useState(0);
   const [titre, setTitre] = useState('');
   const [categorie, setCategorie] = useState('FRUITS');
   const [quantite, setQuantite] = useState('120');
@@ -158,33 +150,21 @@ export function SignalementsPage({ onRequireAuth }) {
     }
   }
 
-  function handleNextStep() {
-    if (step === 0) {
-      if (titre.trim().length < 2) {
-        setFieldErrors({ titre: 'Indiquez le nom du produit.' });
-        toast.warning('Renseignez le produit avant de continuer.');
-        return;
-      }
-      setFieldErrors({});
-      setStep(1);
-    } else if (step === 1) {
-      const q = Number(quantite);
-      const p = Number(prixSouhaite);
-      const errs = {};
-      if (!Number.isFinite(q) || q <= 0) errs.quantite = 'Quantité positive requise.';
-      if (!Number.isFinite(p) || p < 0) errs.prix = 'Prix valide requis.';
-      if (Object.keys(errs).length > 0) {
-        setFieldErrors(errs);
-        toast.warning('Vérifiez la quantité et le prix.');
-        return;
-      }
-      setFieldErrors({});
-      setStep(2);
-    }
-  }
-
   async function handleSubmit(e) {
     e.preventDefault();
+    const errs = {};
+    if (titre.trim().length < 2) errs.titre = 'Indiquez le nom du produit.';
+    const q = Number(quantite);
+    const p = Number(prixSouhaite);
+    if (!Number.isFinite(q) || q <= 0) errs.quantite = 'Quantité positive requise.';
+    if (!Number.isFinite(p) || p < 0) errs.prix = 'Prix valide requis.';
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      setSubmitError('Vérifiez les champs indiqués ci-dessous.');
+      return false;
+    }
+
+    setFieldErrors({});
     setSubmitError('');
     setSubmitting(true);
     try {
@@ -194,8 +174,8 @@ export function SignalementsPage({ onRequireAuth }) {
         body: {
           titre: titre.trim(),
           categorie,
-          quantite: Number(quantite),
-          prix_souhaite: Number(prixSouhaite),
+          quantite: q,
+          prix_souhaite: p,
           region,
           latitude: Number(latitude),
           longitude: Number(longitude),
@@ -206,8 +186,8 @@ export function SignalementsPage({ onRequireAuth }) {
       setTitre('');
       setUploadedKey('');
       setPreviewUrl('');
-      setStep(0);
       setSubmitError('');
+      setCreateOpen(false);
       toast.success('Signalement enregistré.', { title: 'Envoyé' });
       return true;
     } catch (err) {
@@ -262,7 +242,7 @@ export function SignalementsPage({ onRequireAuth }) {
           type="button"
           className="btn btn-primary"
           onClick={() => {
-            setStep(0);
+            setFieldErrors({});
             setSubmitError('');
             setCreateOpen(true);
           }}
@@ -380,22 +360,8 @@ export function SignalementsPage({ onRequireAuth }) {
               </div>
             )}
 
-            <MultiStepWizard
-              steps={WIZARD_STEPS}
-              currentStep={step}
-              onStepChange={(idx) => setStep(idx)}
-              onNext={handleNextStep}
-              onPrev={() => setStep((s) => Math.max(0, s - 1))}
-              onSubmit={async (e) => {
-                const ok = await handleSubmit(e);
-                if (ok) setCreateOpen(false);
-              }}
-              submitting={submitting || uploading}
-              submitLabel="Soumettre"
-              disableSubmit={uploading}
-            >
-            {step === 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
                 <div className="field" style={{ marginBottom: 0 }}>
                   <label htmlFor="sig-titre">Produit</label>
                   <input
@@ -406,7 +372,7 @@ export function SignalementsPage({ onRequireAuth }) {
                     className={fieldErrors.titre ? 'input-invalid' : ''}
                     onChange={(e) => {
                       setTitre(e.target.value);
-                      setFieldErrors({});
+                      setFieldErrors((prev) => ({ ...prev, titre: undefined }));
                     }}
                     placeholder="Ex : Mangues Kent"
                   />
@@ -441,10 +407,8 @@ export function SignalementsPage({ onRequireAuth }) {
                   </div>
                 </div>
               </div>
-            )}
 
-            {step === 1 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderTop: '1px solid var(--outline-variant)', paddingTop: '0.95rem' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.75rem', flexWrap: 'wrap' }}>
                   <div className="form-field" style={{ flex: '1 1 220px', marginBottom: 0 }}>
                     <label htmlFor="sig-region">Région</label>
@@ -475,10 +439,6 @@ export function SignalementsPage({ onRequireAuth }) {
                   </button>
                 </div>
 
-                <div style={{ fontSize: '0.84rem', color: 'var(--on-surface-variant)' }}>
-                  Zone sélectionnée : <strong style={{ color: 'var(--on-surface)' }}>{region}</strong>
-                </div>
-
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.85rem' }}>
                   <div className="field" style={{ marginBottom: 0 }}>
                     <label htmlFor="sig-qte">Quantité (kg)</label>
@@ -490,7 +450,10 @@ export function SignalementsPage({ onRequireAuth }) {
                       required
                       value={quantite}
                       className={`tabular-nums ${fieldErrors.quantite ? 'input-invalid' : ''}`}
-                      onChange={(e) => setQuantite(e.target.value)}
+                      onChange={(e) => {
+                        setQuantite(e.target.value);
+                        setFieldErrors((prev) => ({ ...prev, quantite: undefined }));
+                      }}
                     />
                     {fieldErrors.quantite && <span className="field-hint-error">{fieldErrors.quantite}</span>}
                   </div>
@@ -504,20 +467,21 @@ export function SignalementsPage({ onRequireAuth }) {
                       required
                       value={prixSouhaite}
                       className={`tabular-nums ${fieldErrors.prix ? 'input-invalid' : ''}`}
-                      onChange={(e) => setPrixSouhaite(e.target.value)}
+                      onChange={(e) => {
+                        setPrixSouhaite(e.target.value);
+                        setFieldErrors((prev) => ({ ...prev, prix: undefined }));
+                      }}
                     />
                     {fieldErrors.prix && <span className="field-hint-error">{fieldErrors.prix}</span>}
                   </div>
                 </div>
               </div>
-            )}
 
-            {step === 2 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', borderTop: '1px solid var(--outline-variant)', paddingTop: '0.95rem' }}>
                 <label htmlFor="sig-photo" className="upload-dropzone">
                   <Camera size={24} color="var(--primary)" />
                   <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-                    {uploading ? 'Envoi de la photo...' : 'Ajouter une photo (JPEG, PNG, WEBP ≤ 5 Mo)'}
+                    {uploading ? 'Envoi de la photo...' : 'Photo optionnelle (JPEG, PNG, WEBP ≤ 5 Mo)'}
                   </div>
                   <input
                     id="sig-photo"
@@ -539,25 +503,21 @@ export function SignalementsPage({ onRequireAuth }) {
                   </div>
                 )}
 
-                <div className="kpi-grid">
-                  <div className="kpi-box">
-                    <div className="kpi-label">Lot</div>
-                    <div style={{ fontWeight: 700, marginTop: '0.2rem' }}>{titre}</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+                  <div style={{ fontSize: '0.84rem', color: 'var(--on-surface-variant)' }}>
+                    Estimation : <strong className="mono" style={{ color: 'var(--primary)' }}>{estimatedRevenue.toLocaleString('fr-FR')} FCFA</strong>
                   </div>
-                  <div className="kpi-box">
-                    <div className="kpi-label">Zone</div>
-                    <div style={{ fontWeight: 700, marginTop: '0.2rem' }}>{region}</div>
-                  </div>
-                  <div className="kpi-box">
-                    <div className="kpi-label">Estimation</div>
-                    <div className="mono" style={{ fontWeight: 700, marginTop: '0.2rem', color: 'var(--primary)' }}>
-                      {estimatedRevenue.toLocaleString('fr-FR')} FCFA
-                    </div>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button type="button" className="btn btn-secondary" onClick={() => setCreateOpen(false)} disabled={submitting}>
+                      Annuler
+                    </button>
+                    <button type="submit" className="btn btn-primary" disabled={submitting || uploading}>
+                      {submitting ? 'Envoi...' : 'Soumettre'}
+                    </button>
                   </div>
                 </div>
               </div>
-            )}
-            </MultiStepWizard>
+            </form>
           </div>
         </div>
       )}

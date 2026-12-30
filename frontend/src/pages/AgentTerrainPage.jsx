@@ -20,9 +20,29 @@ import { apiRequest } from '../services/apiClient.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../components/ToastProvider.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
-import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
 import { getSignalementPrimaryImage } from '../utils/media.js';
+import { SENEGAL_ZONES } from '../utils/senegalRegions.js';
+import { humanizeError } from '../utils/humanizeError.js';
+
+const MARKET_CROPS = [
+  { id: 'MAIS', label: 'Maïs' },
+  { id: 'MIL', label: 'Mil' },
+  { id: 'RIZ', label: 'Riz' },
+  { id: 'ARACHIDE', label: 'Arachide' },
+  { id: 'TOMATE', label: 'Tomate' },
+  { id: 'OIGNON', label: 'Oignon' },
+  { id: 'MANGUE', label: 'Mangue' }
+];
+
+function getMarketCropLabel(code) {
+  if (!code) return '—';
+  return MARKET_CROPS.find((c) => c.id === String(code).toUpperCase())?.label || code;
+}
+
+function getTodayIsoDate() {
+  return new Date().toISOString().slice(0, 10);
+}
 
 const QUEUE_STATUS_OPTIONS = [
   { value: '', label: 'Tous' },
@@ -85,8 +105,8 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
 
   const [modal, setModal] = useState(null);
-  const [modalStep, setModalStep] = useState(0);
   const [modalInput, setModalInput] = useState('');
+  const [modalError, setModalError] = useState('');
   const [submittingModal, setSubmittingModal] = useState(false);
 
   const [ajustement, setAjustement] = useState({
@@ -96,18 +116,30 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
     motif: ''
   });
 
+  const [releves, setReleves] = useState([]);
+  const [releveForm, setReleveForm] = useState({
+    region: user?.region || 'Thiès',
+    culture: 'OIGNON',
+    marche: '',
+    prix_fcfa_kg: '',
+    date_releve: getTodayIsoDate()
+  });
+  const [submittingReleve, setSubmittingReleve] = useState(false);
+  const [releveFeedback, setReleveFeedback] = useState(null);
+
   const isAllowed = user?.role === 'AGENT_TERRAIN';
 
   async function loadAll() {
     if (!token || !isAllowed) return;
     try {
-      const [sigData, stkData, alrData, mvtData, audData, cmdData] = await Promise.all([
+      const [sigData, stkData, alrData, mvtData, audData, cmdData, relData] = await Promise.all([
         apiRequest('/api/signalements', { token }),
         apiRequest('/api/stock', { token }),
         apiRequest('/api/stock/alertes-seuil', { token }),
         apiRequest('/api/stock/mouvements', { token }),
         apiRequest('/api/signalements/audit/mes-collectes', { token }).catch(() => ({ audits: [] })),
-        apiRequest('/api/commandes', { token }).catch(() => ({ commandes: [] }))
+        apiRequest('/api/commandes', { token }).catch(() => ({ commandes: [] })),
+        apiRequest('/api/marches/releves', { token }).catch(() => ({ releves: [] }))
       ]);
       setSignalements(sigData.signalements || []);
       setStockProduits(stkData.produits || []);
@@ -115,6 +147,7 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
       setMouvements(mvtData.mouvements || []);
       setMesAudits(audData.audits || []);
       setCommandes(cmdData.commandes || []);
+      setReleves(relData.releves || relData.items || []);
     } catch (err) {
       toast.apiError(err);
     }
@@ -182,7 +215,7 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
 
   function openWorkflowModal(type, sig) {
     setModal({ type, sig });
-    setModalStep(0);
+    setModalError('');
     if (type === 'collecter') setModalInput(String(sig.quantite_estimee || 100));
     else if (type === 'publier') setModalInput(String(sig.prix_souhaite || 500));
     else setModalInput('');
@@ -198,17 +231,18 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
     }
   }
 
-  function handleModalNext() {
-    if (modal?.type === 'rejeter' && !modalInput.trim()) {
-      toast.warning('Indiquez un motif avant de continuer.');
-      return;
-    }
-    setModalStep(1);
-  }
-
   async function handleModalSubmit(e) {
     e.preventDefault();
     if (!modal) return;
+    if (modal.type === 'rejeter' && !modalInput.trim()) {
+      setModalError('Indiquez un motif de rejet.');
+      return;
+    }
+    if ((modal.type === 'collecter' || modal.type === 'publier') && (!Number.isFinite(Number(modalInput)) || Number(modalInput) <= 0)) {
+      setModalError('Saisissez une valeur positive.');
+      return;
+    }
+    setModalError('');
     setSubmittingModal(true);
     try {
       if (modal.type === 'collecter') {
@@ -235,12 +269,58 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
       }
       setModal(null);
       setModalInput('');
-      setModalStep(0);
+      setModalError('');
       await loadAll();
     } catch (err) {
+      setModalError(humanizeError(err).message);
       toast.apiError(err);
     } finally {
       setSubmittingModal(false);
+    }
+  }
+
+  async function handleCreateReleve(e) {
+    e.preventDefault();
+    const prix = Number(releveForm.prix_fcfa_kg);
+    if (!releveForm.marche.trim()) {
+      setReleveFeedback({ type: 'error', text: 'Indiquez le nom du marché.' });
+      return;
+    }
+    if (!Number.isFinite(prix) || prix <= 0) {
+      setReleveFeedback({ type: 'error', text: 'Prix FCFA/kg positif requis.' });
+      return;
+    }
+    setReleveFeedback(null);
+    setSubmittingReleve(true);
+    try {
+      const res = await apiRequest('/api/marches/releves', {
+        method: 'POST',
+        token,
+        body: {
+          region: releveForm.region,
+          culture: releveForm.culture,
+          marche: releveForm.marche.trim(),
+          prix_fcfa_kg: prix,
+          date_releve: releveForm.date_releve
+        }
+      });
+      const created = res.releve || res.item || {
+        id: `local-${Date.now()}`,
+        region: releveForm.region,
+        culture: releveForm.culture,
+        marche: releveForm.marche.trim(),
+        prix_fcfa_kg: prix,
+        date_releve: releveForm.date_releve
+      };
+      setReleves((prev) => [created, ...prev]);
+      setReleveForm((prev) => ({ ...prev, marche: '', prix_fcfa_kg: '' }));
+      setReleveFeedback({ type: 'success', text: 'Relevé enregistré.' });
+      toast.success('Relevé enregistré.');
+    } catch (err) {
+      setReleveFeedback({ type: 'error', text: humanizeError(err).message });
+      toast.apiError(err);
+    } finally {
+      setSubmittingReleve(false);
     }
   }
 
@@ -281,13 +361,6 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
       toast.apiError(err);
     }
   }
-
-  const wizardSteps =
-    modal?.type === 'collecter'
-      ? [{ id: 'verif', title: 'Lot' }, { id: 'pesee', title: 'Pesée' }]
-      : modal?.type === 'publier'
-      ? [{ id: 'controle', title: 'Stock' }, { id: 'tarif', title: 'Prix' }]
-      : [{ id: 'motif', title: 'Motif' }, { id: 'confirm', title: 'Confirmation' }];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
@@ -839,6 +912,144 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
             </form>
           </section>
 
+          <section className="card" aria-label="Relevé de prix marché Louma" style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+            <h2 style={{ margin: 0, fontSize: '1.12rem' }}>Relevé de prix marché (Louma)</h2>
+            <form
+              onSubmit={handleCreateReleve}
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem', alignItems: 'end' }}
+            >
+              <div className="form-field" style={{ marginBottom: 0 }}>
+                <label htmlFor="rel-region">Région</label>
+                <select
+                  id="rel-region"
+                  className="input"
+                  value={releveForm.region}
+                  onChange={(e) => setReleveForm((prev) => ({ ...prev, region: e.target.value }))}
+                >
+                  {SENEGAL_ZONES.map((z) => (
+                    <option key={z.region} value={z.region}>{z.region}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-field" style={{ marginBottom: 0 }}>
+                <label htmlFor="rel-culture">Culture</label>
+                <select
+                  id="rel-culture"
+                  className="input"
+                  value={releveForm.culture}
+                  onChange={(e) => setReleveForm((prev) => ({ ...prev, culture: e.target.value }))}
+                >
+                  {MARKET_CROPS.map((c) => (
+                    <option key={c.id} value={c.id}>{c.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-field" style={{ marginBottom: 0 }}>
+                <label htmlFor="rel-marche">Marché</label>
+                <input
+                  id="rel-marche"
+                  type="text"
+                  required
+                  className="input"
+                  placeholder="Ex : Louma Touba"
+                  value={releveForm.marche}
+                  onChange={(e) => setReleveForm((prev) => ({ ...prev, marche: e.target.value }))}
+                />
+              </div>
+              <div className="form-field" style={{ marginBottom: 0 }}>
+                <label htmlFor="rel-prix">Prix (FCFA/kg)</label>
+                <input
+                  id="rel-prix"
+                  type="number"
+                  min="1"
+                  step="1"
+                  required
+                  className="input mono"
+                  value={releveForm.prix_fcfa_kg}
+                  onChange={(e) => setReleveForm((prev) => ({ ...prev, prix_fcfa_kg: e.target.value }))}
+                />
+              </div>
+              <div className="form-field" style={{ marginBottom: 0 }}>
+                <label htmlFor="rel-date">Date</label>
+                <input
+                  id="rel-date"
+                  type="date"
+                  required
+                  className="input mono"
+                  value={releveForm.date_releve}
+                  onChange={(e) => setReleveForm((prev) => ({ ...prev, date_releve: e.target.value }))}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary" disabled={submittingReleve}>
+                {submittingReleve ? 'Envoi...' : 'Enregistrer'}
+              </button>
+            </form>
+
+            {releveFeedback && (
+              <div
+                role={releveFeedback.type === 'error' ? 'alert' : 'status'}
+                style={{
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  color: releveFeedback.type === 'error' ? 'var(--error)' : 'var(--primary)'
+                }}
+              >
+                {releveFeedback.text}
+              </div>
+            )}
+
+            {releves.length === 0 ? (
+              <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--on-surface-variant)' }}>
+                Aucun relevé enregistré pour le moment.
+              </p>
+            ) : (
+              <>
+                <div className="agent-mobile-cards">
+                  {releves.slice(0, 8).map((r, idx) => (
+                    <article key={r.id || idx} className="agent-queue-card" style={{ gap: '0.25rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                        <strong style={{ fontSize: '0.9rem' }}>{getMarketCropLabel(r.culture)} • {r.marche}</strong>
+                        <span className="mono" style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.84rem' }}>
+                          {Number(r.prix_fcfa_kg ?? r.prix_kg ?? r.prix ?? 0).toLocaleString('fr-FR')} FCFA/kg
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: 'var(--on-surface-variant)' }}>
+                        <span>{r.region}</span>
+                        <span className="mono">{r.date_releve ? new Date(r.date_releve).toLocaleDateString('fr-FR') : (r.created_at ? new Date(r.created_at).toLocaleDateString('fr-FR') : '—')}</span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+                <div className="data-table-wrap agent-desktop-table">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Région</th>
+                        <th>Marché</th>
+                        <th>Culture</th>
+                        <th style={{ textAlign: 'right' }}>Prix (FCFA/kg)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {releves.slice(0, 10).map((r, idx) => (
+                        <tr key={r.id || idx}>
+                          <td className="mono">{r.date_releve ? new Date(r.date_releve).toLocaleDateString('fr-FR') : (r.created_at ? new Date(r.created_at).toLocaleDateString('fr-FR') : '—')}</td>
+                          <td>{r.region}</td>
+                          <td style={{ fontWeight: 700 }}>{r.marche}</td>
+                          <td>{getMarketCropLabel(r.culture)}</td>
+                          <td className="mono" style={{ textAlign: 'right', fontWeight: 700, color: 'var(--primary)' }}>
+                            {Number(r.prix_fcfa_kg ?? r.prix_kg ?? r.prix ?? 0).toLocaleString('fr-FR')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
+
           <section className="card" aria-label="Registre stock immuable">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
               <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Mouvements de stock</h2>
@@ -927,105 +1138,106 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
               </button>
             </div>
 
-            <MultiStepWizard
-              steps={wizardSteps}
-              currentStep={modalStep}
-              onStepChange={(idx) => setModalStep(idx)}
-              onNext={handleModalNext}
-              onPrev={() => setModalStep(0)}
-              onSubmit={handleModalSubmit}
-              submitting={submittingModal}
-              submitLabel={
-                modal.type === 'collecter' ? 'Valider la collecte' : modal.type === 'publier' ? 'Mettre en vente' : 'Confirmer'
-              }
-            >
-              {modalStep === 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                  <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
-                    <SmartImage
-                      src={getSignalementPrimaryImage(modal.sig)}
-                      fallbackSrc="/images/signalement_parcel_photo.jpg"
-                      token={token}
-                      alt={modal.sig.titre}
-                      style={{ width: 92, height: 68, borderRadius: 10, flexShrink: 0 }}
-                    />
-                    <div style={{ fontSize: '0.86rem' }}>
-                      <div style={{ fontWeight: 700 }}>{modal.sig.region} • {modal.sig.categorie}</div>
-                      <div className="mono" style={{ color: 'var(--on-surface-variant)', marginTop: '0.2rem' }}>
-                        {modal.sig.quantite_collectee ?? modal.sig.quantite_estimee} {modal.sig.unite || 'kg'} • {modal.sig.prix_souhaite} FCFA
-                      </div>
-                    </div>
+            <form onSubmit={handleModalSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.95rem' }}>
+              <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', padding: '0.65rem', borderRadius: 'var(--radius-md)', background: 'var(--surface-container-low)' }}>
+                <SmartImage
+                  src={getSignalementPrimaryImage(modal.sig)}
+                  fallbackSrc="/images/signalement_parcel_photo.jpg"
+                  token={token}
+                  alt={modal.sig.titre}
+                  style={{ width: 72, height: 54, borderRadius: 10, flexShrink: 0 }}
+                />
+                <div style={{ fontSize: '0.84rem', minWidth: 0 }}>
+                  <div style={{ fontWeight: 700 }}>{modal.sig.region} • {modal.sig.categorie}</div>
+                  <div className="mono" style={{ color: 'var(--on-surface-variant)', marginTop: '0.18rem' }}>
+                    {modal.sig.quantite_collectee ?? modal.sig.quantite_estimee} {modal.sig.unite || 'kg'} • {modal.sig.prix_souhaite} FCFA
                   </div>
+                </div>
+              </div>
 
-                  {modal.type === 'rejeter' && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                      <div className="chip-group">
-                        {QUICK_REJECTION_MOTIFS.map((m) => (
-                          <button
-                            key={m}
-                            type="button"
-                            className={`filter-chip ${modalInput === m ? 'active-alert' : ''}`}
-                            style={{ fontSize: '0.76rem', minHeight: '32px', padding: '0.25rem 0.65rem' }}
-                            onClick={() => setModalInput(m)}
-                          >
-                            {m}
-                          </button>
-                        ))}
-                      </div>
-                      <input
-                        type="text"
-                        required
-                        value={modalInput}
-                        onChange={(e) => setModalInput(e.target.value)}
-                        placeholder="Motif du rejet..."
-                      />
-                    </div>
-                  )}
+              {modal.type === 'collecter' && (
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="modal-qte">Quantité collectée ({modal.sig.unite || 'kg'})</label>
+                  <input
+                    id="modal-qte"
+                    type="number"
+                    step="0.01"
+                    min="0.1"
+                    required
+                    className="input mono"
+                    value={modalInput}
+                    onChange={(e) => setModalInput(e.target.value)}
+                  />
                 </div>
               )}
 
-              {modalStep === 1 && (
-                <div>
-                  {modal.type === 'collecter' && (
-                    <div className="field" style={{ marginBottom: 0 }}>
-                      <label htmlFor="modal-qte">Quantité collectée ({modal.sig.unite || 'kg'})</label>
-                      <input
-                        id="modal-qte"
-                        type="number"
-                        step="0.01"
-                        min="0.1"
-                        required
-                        className="mono"
-                        value={modalInput}
-                        onChange={(e) => setModalInput(e.target.value)}
-                      />
-                    </div>
-                  )}
-
-                  {modal.type === 'publier' && (
-                    <div className="field" style={{ marginBottom: 0 }}>
-                      <label htmlFor="modal-prix">Prix boutique (FCFA / {modal.sig.unite || 'kg'})</label>
-                      <input
-                        id="modal-prix"
-                        type="number"
-                        step="1"
-                        min="1"
-                        required
-                        className="mono"
-                        value={modalInput}
-                        onChange={(e) => setModalInput(e.target.value)}
-                      />
-                    </div>
-                  )}
-
-                  {modal.type === 'rejeter' && (
-                    <div className="alert-banner alert-error" style={{ marginBottom: 0 }}>
-                      <span>Motif : {modalInput}</span>
-                    </div>
-                  )}
+              {modal.type === 'publier' && (
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="modal-prix">Prix boutique (FCFA / {modal.sig.unite || 'kg'})</label>
+                  <input
+                    id="modal-prix"
+                    type="number"
+                    step="1"
+                    min="1"
+                    required
+                    className="input mono"
+                    value={modalInput}
+                    onChange={(e) => setModalInput(e.target.value)}
+                  />
                 </div>
               )}
-            </MultiStepWizard>
+
+              {modal.type === 'rejeter' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                  <div className="chip-group">
+                    {QUICK_REJECTION_MOTIFS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`filter-chip ${modalInput === m ? 'active-alert' : ''}`}
+                        style={{ fontSize: '0.76rem', minHeight: '32px', padding: '0.25rem 0.65rem' }}
+                        onClick={() => setModalInput(m)}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="form-field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="modal-motif">Motif du rejet</label>
+                    <input
+                      id="modal-motif"
+                      type="text"
+                      required
+                      className="input"
+                      value={modalInput}
+                      onChange={(e) => setModalInput(e.target.value)}
+                      placeholder="Motif du rejet..."
+                    />
+                  </div>
+                </div>
+              )}
+
+              {modalError && (
+                <div role="alert" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--error)' }}>
+                  {modalError}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setModal(null)} disabled={submittingModal}>
+                  Annuler
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={submittingModal}>
+                  {submittingModal
+                    ? 'Validation...'
+                    : modal.type === 'collecter'
+                    ? 'Valider la collecte'
+                    : modal.type === 'publier'
+                    ? 'Mettre en vente'
+                    : 'Confirmer le rejet'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

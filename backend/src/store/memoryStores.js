@@ -34,6 +34,7 @@ export function createMemoryStores() {
   const diagnostics = new Map();
   const irrigationPlans = new Map();
   const alertes = new Map();
+  const alerteLectures = new Map(); // key: `${alerteId}:${userId}`
   const historiquePrix = [];
   const imageRecords = new Map(); // key: `${bucket}/${objectKey}`
   const seuils = new Map(
@@ -914,7 +915,8 @@ export function createMemoryStores() {
               const isZone = a.user_id === null && (!region || a.region.toLowerCase() === region.toLowerCase());
               if (!isOwn && !isZone) return false;
             }
-            if (nonLues && a.est_lue) return false;
+            const estLue = userId ? alerteLectures.has(`${a.id}:${userId}`) : false;
+            if (nonLues && estLue) return false;
             if (typeAlerte && a.type_alerte !== typeAlerte) return false;
             if (severite && a.severite !== severite) return false;
             return true;
@@ -923,20 +925,98 @@ export function createMemoryStores() {
             const diff = (severityOrder[a.severite] ?? 9) - (severityOrder[b.severite] ?? 9);
             return diff !== 0 ? diff : b.created_at.localeCompare(a.created_at);
           })
-          .map((a) => ({ ...a }));
+          .map((a) => {
+            const estLue = userId ? alerteLectures.has(`${a.id}:${userId}`) : false;
+            return { ...a, est_lue: estLue, lue: estLue };
+          });
       },
 
-      async findById(id) {
-        const a = alertes.get(id);
-        return a ? { ...a } : null;
-      },
-
-      async markAsRead(id) {
+      async findById(id, userId = null) {
         const a = alertes.get(id);
         if (!a) return null;
-        a.est_lue = true;
-        a.lue = true;
-        return { ...a };
+        const estLue = userId ? alerteLectures.has(`${a.id}:${userId}`) : false;
+        return { ...a, est_lue: estLue, lue: estLue };
+      },
+
+      async markAsRead(id, userId) {
+        const a = alertes.get(id);
+        if (!a) return null;
+        if (userId) {
+          const key = `${id}:${userId}`;
+          if (!alerteLectures.has(key)) {
+            alerteLectures.set(key, new Date().toISOString());
+          }
+        }
+        const estLue = userId ? alerteLectures.has(`${id}:${userId}`) : false;
+        return { ...a, est_lue: estLue, lue: estLue };
+      },
+
+      async existsRecentSimilar({ typeAlerte, region, maladie = null, withinHours = 6 }) {
+        const cutoff = Date.now() - Number(withinHours) * 60 * 60 * 1000;
+        const normRegion = String(region || '').toLowerCase();
+        const normMaladie = maladie ? String(maladie).toLowerCase() : null;
+        for (const a of alertes.values()) {
+          if (a.type_alerte !== typeAlerte) continue;
+          if (String(a.region || '').toLowerCase() !== normRegion) continue;
+          if (new Date(a.created_at).getTime() < cutoff) continue;
+          if (normMaladie !== null && String(a.metadata?.maladie || '').toLowerCase() !== normMaladie) continue;
+          return true;
+        }
+        return false;
+      }
+    },
+
+    marcheStore: {
+      async upsertReleve({ culture, marche, region, prixKg, dateReleve, agentId = null, commentaire = null }) {
+        const normCulture = String(culture).toUpperCase();
+        const normMarche = String(marche).trim();
+        const normRegion = String(region).trim();
+        const now = new Date().toISOString();
+
+        const existing = historiquePrix.find(
+          (h) =>
+            h.culture.toUpperCase() === normCulture &&
+            h.marche.toLowerCase() === normMarche.toLowerCase() &&
+            h.date_releve === dateReleve
+        );
+
+        if (existing) {
+          existing.region = normRegion;
+          existing.prix_kg = Number(prixKg);
+          existing.agent_id = agentId;
+          existing.commentaire = commentaire;
+          existing.updated_at = now;
+          return { ...existing };
+        }
+
+        const record = {
+          id: crypto.randomUUID(),
+          culture: normCulture,
+          marche: normMarche,
+          region: normRegion,
+          prix_kg: Number(prixKg),
+          date_releve: dateReleve,
+          agent_id: agentId,
+          commentaire,
+          created_at: now,
+          updated_at: now
+        };
+        historiquePrix.push(record);
+        return { ...record };
+      },
+
+      async listReleves({ culture = null, region = null, marche = null, limit = 100 } = {}) {
+        const maxLimit = Math.min(Math.max(Number(limit) || 100, 1), 500);
+        return historiquePrix
+          .filter((h) => !culture || h.culture.toUpperCase() === culture.toUpperCase())
+          .filter((h) => !region || h.region.toLowerCase() === region.toLowerCase())
+          .filter((h) => !marche || h.marche.toLowerCase() === marche.toLowerCase())
+          .sort((a, b) => {
+            const d = b.date_releve.localeCompare(a.date_releve);
+            return d !== 0 ? d : String(b.updated_at || b.created_at).localeCompare(String(a.updated_at || a.created_at));
+          })
+          .slice(0, maxLimit)
+          .map((h) => ({ ...h }));
       }
     }
   };

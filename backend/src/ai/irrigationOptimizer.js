@@ -1,6 +1,13 @@
 import { AppError } from '../utils/errors.js';
 import { SUPPORTED_CROPS } from './yieldPredictor.js';
 
+export const SOIL_MOISTURE_LEVELS = Object.freeze({
+  SEC: 15,
+  MODERE: 35,
+  HUMIDE: 60,
+  SATURE: 85
+});
+
 const BASE_CROP_WATER_MM = {
   TOMATE: 5.0,
   MAIS: 4.5,
@@ -27,6 +34,7 @@ function isBlankOrBoolean(val) {
 export function optimizeIrrigation({
   culture,
   humidite_sol_pct,
+  etat_sol,
   superficie_m2 = 1000,
   pluie_prevue_mm = 0,
   temperature_max = 30
@@ -40,12 +48,28 @@ export function optimizeIrrigation({
     );
   }
 
-  if (isBlankOrBoolean(humidite_sol_pct)) {
-    throw new AppError(400, 'humidite_sol_pct doit être compris entre 0 et 100', 'INVALID_SOIL_HUMIDITY');
-  }
-  const humidite = Number(humidite_sol_pct);
-  if (!Number.isFinite(humidite) || humidite < 0 || humidite > 100) {
-    throw new AppError(400, 'humidite_sol_pct doit être compris entre 0 et 100', 'INVALID_SOIL_HUMIDITY');
+  let normEtatSol = null;
+  let humidite;
+
+  if (etat_sol !== undefined && etat_sol !== null) {
+    const candidate = typeof etat_sol === 'string' ? etat_sol.trim().toUpperCase() : '';
+    if (!Object.prototype.hasOwnProperty.call(SOIL_MOISTURE_LEVELS, candidate)) {
+      throw new AppError(
+        400,
+        `etat_sol invalide (${Object.keys(SOIL_MOISTURE_LEVELS).join(', ')})`,
+        'INVALID_SOIL_STATE'
+      );
+    }
+    normEtatSol = candidate;
+    humidite = SOIL_MOISTURE_LEVELS[normEtatSol];
+  } else {
+    if (isBlankOrBoolean(humidite_sol_pct)) {
+      throw new AppError(400, 'humidite_sol_pct doit être compris entre 0 et 100', 'INVALID_SOIL_HUMIDITY');
+    }
+    humidite = Number(humidite_sol_pct);
+    if (!Number.isFinite(humidite) || humidite < 0 || humidite > 100) {
+      throw new AppError(400, 'humidite_sol_pct doit être compris entre 0 et 100', 'INVALID_SOIL_HUMIDITY');
+    }
   }
 
   if (isBlankOrBoolean(superficie_m2)) {
@@ -87,6 +111,7 @@ export function optimizeIrrigation({
 
   return {
     culture: normCulture,
+    etat_sol: normEtatSol,
     humidite_sol_pct: humidite,
     superficie_m2: areaM2,
     besoin_mm: besoinMm,

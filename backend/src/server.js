@@ -13,6 +13,7 @@ import { createCommandeStore } from './store/commandeStore.js';
 import { createConfigStore } from './store/configStore.js';
 import { createIaStore } from './store/iaStore.js';
 import { createAlerteStore } from './store/alerteStore.js';
+import { createMarcheStore } from './store/marcheStore.js';
 import { createApp } from './app.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -40,7 +41,8 @@ const stores = {
   commandeStore: createCommandeStore(pool),
   configStore: createConfigStore(pool),
   iaStore: createIaStore(pool),
-  alerteStore: createAlerteStore(pool)
+  alerteStore: createAlerteStore(pool),
+  marcheStore: createMarcheStore(pool)
 };
 
 const app = createApp({
@@ -53,6 +55,9 @@ const app = createApp({
 
 const server = app.listen(config.port, () => {
   console.log(`ProjetAgricole API démarrée sur le port ${config.port}`);
+  if (process.env.NODE_ENV !== 'test' && !process.env.NODE_TEST_CONTEXT) {
+    app.locals.zoneAlertScheduler?.start();
+  }
 });
 
 let shuttingDown = false;
@@ -60,6 +65,7 @@ function shutdown(signal) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`Signal ${signal} reçu, arrêt gracieux du serveur...`);
+  app.locals.zoneAlertScheduler?.stop();
   const forceTimer = setTimeout(() => {
     console.error('Arrêt forcé après expiration du délai.');
     process.exit(1);

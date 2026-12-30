@@ -48,7 +48,7 @@ export function createAlerteService({
         throw new AppError(400, 'Identifiant alerte invalide (UUID attendu)', 'INVALID_UUID');
       }
 
-      const alerte = await alerteStore.findById(id);
+      const alerte = await alerteStore.findById(id, user.id);
       if (!alerte) {
         throw new AppError(404, 'Alerte introuvable', 'NOT_FOUND');
       }
@@ -58,7 +58,7 @@ export function createAlerteService({
         throw new AppError(403, 'Accès interdit : cette alerte appartient à un autre utilisateur', 'FORBIDDEN');
       }
 
-      const updated = await alerteStore.markAsRead(id);
+      const updated = await alerteStore.markAsRead(id, user.id);
 
       if (auditStore) {
         await auditStore.record({
@@ -139,7 +139,7 @@ export function createAlerteService({
       return alerte;
     },
 
-    async evaluateZone(input, user, { ipAddress = null } = {}) {
+    async evaluateZone(input, user = null, { ipAddress = null } = {}) {
       const region = typeof input?.region === 'string' && input.region.trim() ? input.region.trim() : 'Thiès';
       const { lat, lon } = validateCoordinates(input?.latitude ?? 14.7886, input?.longitude ?? -16.926);
 
@@ -167,38 +167,56 @@ export function createAlerteService({
       const pluie7j = Number(meteo.pluie_7j_mm ?? 0);
       const tempMax = Number(meteo.temp_max_c ?? meteo.temperature_max ?? meteo.temp_moy_c ?? 0);
       if (pluie7j < secheressePluieMax && tempMax > secheresseTempMin) {
-        const alerte = await alerteStore.create({
-          userId: null,
-          typeAlerte: 'SECHERESSE',
-          severite: 'HAUTE',
-          region,
-          latitude: lat,
-          longitude: lon,
-          rayonKm: maladieRayonKm,
-          titre: `Alerte Sécheresse — ${region}`,
-          message: `Conditions sèches détectées sur ${region} : pluie 7j = ${pluie7j} mm (< ${secheressePluieMax} mm) et T° max = ${tempMax}°C (> ${secheresseTempMin}°C).`,
-          metadata: { pluie_7j_mm: pluie7j, temp_max_c: tempMax }
-        });
-        generated.push(alerte);
+        const exists = alerteStore.existsRecentSimilar
+          ? await alerteStore.existsRecentSimilar({
+              typeAlerte: 'SECHERESSE',
+              region,
+              withinHours: 6
+            })
+          : false;
+        if (!exists) {
+          const alerte = await alerteStore.create({
+            userId: null,
+            typeAlerte: 'SECHERESSE',
+            severite: 'HAUTE',
+            region,
+            latitude: lat,
+            longitude: lon,
+            rayonKm: maladieRayonKm,
+            titre: `Alerte Sécheresse — ${region}`,
+            message: `Conditions sèches détectées sur ${region} : pluie 7j = ${pluie7j} mm (< ${secheressePluieMax} mm) et T° max = ${tempMax}°C (> ${secheresseTempMin}°C).`,
+            metadata: { pluie_7j_mm: pluie7j, temp_max_c: tempMax }
+          });
+          generated.push(alerte);
+        }
       }
 
       // 2. Météo dangereuse (vent >= 60 km/h ou pluie 24h >= 50 mm)
       const ventKmh = Number(meteo.vent_kmh ?? 0);
       const pluie24h = Number(meteo.pluie_24h_mm ?? 0);
       if (ventKmh >= 60 || pluie24h >= 50) {
-        const alerte = await alerteStore.create({
-          userId: null,
-          typeAlerte: 'METEO_DANGEREUSE',
-          severite: 'CRITIQUE',
-          region,
-          latitude: lat,
-          longitude: lon,
-          rayonKm: maladieRayonKm,
-          titre: `Météo Dangereuse — ${region}`,
-          message: `Alerte météo sévère sur ${region} (vent ${ventKmh} km/h, pluie 24h ${pluie24h} mm). Protégez les récoltes et serres.`,
-          metadata: { vent_kmh: ventKmh, pluie_24h_mm: pluie24h }
-        });
-        generated.push(alerte);
+        const exists = alerteStore.existsRecentSimilar
+          ? await alerteStore.existsRecentSimilar({
+              typeAlerte: 'METEO_DANGEREUSE',
+              region,
+              withinHours: 6
+            })
+          : false;
+        if (!exists) {
+          const alerte = await alerteStore.create({
+            userId: null,
+            typeAlerte: 'METEO_DANGEREUSE',
+            severite: 'CRITIQUE',
+            region,
+            latitude: lat,
+            longitude: lon,
+            rayonKm: maladieRayonKm,
+            titre: `Météo Dangereuse — ${region}`,
+            message: `Alerte météo sévère sur ${region} (vent ${ventKmh} km/h, pluie 24h ${pluie24h} mm). Protégez les récoltes et serres.`,
+            metadata: { vent_kmh: ventKmh, pluie_24h_mm: pluie24h }
+          });
+          generated.push(alerte);
+        }
       }
 
       // 3. Règle Q06 Foyer Maladie : >= 3 diagnostics similaires dans 20 km sur 7 jours
@@ -215,19 +233,29 @@ export function createAlerteService({
         }
         for (const [maladie, count] of byDisease.entries()) {
           if (count >= maladieMinCas) {
-            const alerte = await alerteStore.create({
-              userId: null,
-              typeAlerte: 'MALADIE_ZONE',
-              severite: 'HAUTE',
-              region,
-              latitude: lat,
-              longitude: lon,
-              rayonKm: maladieRayonKm,
-              titre: `Foyer ${maladie} détecté (${region})`,
-              message: `${count} diagnostics de "${maladie}" signalés dans un rayon de ${maladieRayonKm} km sur les ${maladieFenetreJours} derniers jours.`,
-              metadata: { maladie, nombre_cas: count, rayon_km: maladieRayonKm, fenetre_jours: maladieFenetreJours }
-            });
-            generated.push(alerte);
+            const exists = alerteStore.existsRecentSimilar
+              ? await alerteStore.existsRecentSimilar({
+                  typeAlerte: 'MALADIE_ZONE',
+                  region,
+                  maladie,
+                  withinHours: 24
+                })
+              : false;
+            if (!exists) {
+              const alerte = await alerteStore.create({
+                userId: null,
+                typeAlerte: 'MALADIE_ZONE',
+                severite: 'HAUTE',
+                region,
+                latitude: lat,
+                longitude: lon,
+                rayonKm: maladieRayonKm,
+                titre: `Foyer ${maladie} détecté (${region})`,
+                message: `${count} diagnostics de "${maladie}" signalés dans un rayon de ${maladieRayonKm} km sur les ${maladieFenetreJours} derniers jours.`,
+                metadata: { maladie, nombre_cas: count, rayon_km: maladieRayonKm, fenetre_jours: maladieFenetreJours }
+              });
+              generated.push(alerte);
+            }
           }
         }
       }
@@ -251,8 +279,8 @@ export function createAlerteService({
 
       if (auditStore) {
         await auditStore.record({
-          acteurId: user.id,
-          acteurRole: user.role,
+          acteurId: user?.id ?? null,
+          acteurRole: user?.role ?? 'SYSTEM',
           action: 'ALERTES_ZONE_EVALUATED',
           entiteType: 'ALERTE',
           entiteId: region,

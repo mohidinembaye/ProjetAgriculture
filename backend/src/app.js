@@ -13,6 +13,8 @@ import { createCommandeService } from './services/commandeService.js';
 import { createAdminService } from './services/adminService.js';
 import { createIaService } from './services/iaService.js';
 import { createAlerteService } from './services/alerteService.js';
+import { createZoneAlertScheduler } from './services/zoneAlertScheduler.js';
+import { createMarcheService } from './services/marcheService.js';
 import { createMeteoService } from './services/meteoService.js';
 import { createWeatherAdapter } from './adapters/weatherAdapter.js';
 import { createDiseaseDetector } from './ai/diseaseDetector.js';
@@ -26,6 +28,7 @@ import { createCommandeRouter } from './routes/commandeRoutes.js';
 import { createAdminRouter } from './routes/adminRoutes.js';
 import { createIaRouter } from './routes/iaRoutes.js';
 import { createAlerteRouter } from './routes/alerteRoutes.js';
+import { createMarcheRouter } from './routes/marcheRoutes.js';
 import { createMeteoRouter } from './routes/meteoRoutes.js';
 
 export function parseCorsOrigin(corsOrigin) {
@@ -147,16 +150,6 @@ export function createApp({
     produitStore: stores.produitStore
   });
 
-  const iaService = createIaService({
-    iaStore: stores.iaStore,
-    weatherAdapter,
-    diseaseDetector,
-    minioAdapter,
-    imageMetaStore: stores.imageMetaStore,
-    produitStore: stores.produitStore,
-    auditStore: stores.auditStore
-  });
-
   const alerteService = createAlerteService({
     alerteStore: stores.alerteStore,
     configStore: stores.configStore,
@@ -164,6 +157,30 @@ export function createApp({
     iaStore: stores.iaStore,
     auditStore: stores.auditStore
   });
+
+  const zoneAlertScheduler = createZoneAlertScheduler({
+    alerteService
+  });
+  app.locals.zoneAlertScheduler = zoneAlertScheduler;
+
+  const isTestEnv = process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT);
+  const iaService = createIaService({
+    iaStore: stores.iaStore,
+    weatherAdapter,
+    diseaseDetector,
+    minioAdapter,
+    imageMetaStore: stores.imageMetaStore,
+    produitStore: stores.produitStore,
+    auditStore: stores.auditStore,
+    zoneAlertScheduler: isTestEnv ? null : zoneAlertScheduler
+  });
+
+  const marcheService = stores.marcheStore
+    ? createMarcheService({
+        marcheStore: stores.marcheStore,
+        auditStore: stores.auditStore
+      })
+    : null;
 
   const meteoService = createMeteoService({
     weatherAdapter
@@ -186,6 +203,9 @@ export function createApp({
   app.use('/api/ia/tts', ttsLimiter);
   app.use('/api/ia', createIaRouter({ iaService, authMiddleware }));
   app.use('/api/alertes', createAlerteRouter({ alerteService, authMiddleware }));
+  if (marcheService) {
+    app.use('/api/marches', createMarcheRouter({ marcheService, authMiddleware }));
+  }
   app.use('/api/meteo', createMeteoRouter({ meteoService }));
 
   // Endpoint public de configuration UI non-sensible (ne jamais exposer de mot de passe via HTTP)

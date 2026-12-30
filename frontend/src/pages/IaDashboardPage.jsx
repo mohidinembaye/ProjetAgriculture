@@ -35,10 +35,10 @@ import {
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../services/apiClient.js';
 import { useToast } from '../components/ToastProvider.jsx';
-import { MultiStepWizard } from '../components/MultiStepWizard.jsx';
 import { SmartImage } from '../components/SmartImage.jsx';
 import { SENEGAL_ZONES, normalizeSevenDayForecast } from '../utils/senegalRegions.js';
 import { getDiagnosticPrimaryImage } from '../utils/media.js';
+import { humanizeError } from '../utils/humanizeError.js';
 
 const CROPS = [
   { id: 'MAIS', label: 'Maïs' },
@@ -66,15 +66,26 @@ const TABS = [
   { id: 'maladies', label: 'Maladies', icon: Bug }
 ];
 
-const YIELD_WIZARD_STEPS = [
-  { id: 'zone', title: 'Culture & Zone' },
-  { id: 'surface', title: 'Superficie' }
+const SOIL_STATES = [
+  { id: 'SEC', label: 'Sol sec / poussiéreux' },
+  { id: 'MODERE', label: 'Sol légèrement humide' },
+  { id: 'HUMIDE', label: 'Sol frais / humide' },
+  { id: 'SATURE', label: 'Sol très humide / après forte pluie' }
 ];
 
-const IRRIG_WIZARD_STEPS = [
-  { id: 'parcelle', title: 'Culture & Zone' },
-  { id: 'humidite', title: 'Humidité & Surface' }
-];
+function getSoilStateLabel(code) {
+  if (!code) return '—';
+  return SOIL_STATES.find((s) => s.id === String(code).toUpperCase())?.label || code;
+}
+
+function formatPriceSource(source) {
+  if (!source) return null;
+  const norm = String(source).toUpperCase();
+  if (norm.includes('RELEVE') || norm.includes('TERRAIN') || norm.includes('MARCHE')) {
+    return 'Relevés terrain récents';
+  }
+  return 'Série indicative';
+}
 
 function ChartGlassTooltip({ active, payload, label, suffix = '' }) {
   if (!active || !payload?.length) return null;
@@ -90,26 +101,19 @@ function ChartGlassTooltip({ active, payload, label, suffix = '' }) {
   );
 }
 
-function getSoilMoistureMeta(pct) {
-  if (pct < 25) return { label: 'Sol sec — arrosage prioritaire', tone: '#B91C1C' };
-  if (pct < 45) return { label: 'Humidité modérée', tone: '#B45309' };
-  if (pct <= 75) return { label: 'Humidité optimale', tone: '#0F6B46' };
-  return { label: 'Sol saturé', tone: 'var(--on-surface)' };
-}
-
 export function IaDashboardPage({ onRequireAuth }) {
   const { user, token } = useAuth();
   const toast = useToast();
 
   const [activeTab, setActiveTab] = useState('rendements');
 
-  const [yieldStep, setYieldStep] = useState(0);
   const [cultureYield, setCultureYield] = useState('MAIS');
   const [superficieHa, setSuperficieHa] = useState('2.5');
   const [regionYield, setRegionYield] = useState('Thiès');
   const [latYield, setLatYield] = useState('14.7886');
   const [lonYield, setLonYield] = useState('-16.9260');
   const [submittingYield, setSubmittingYield] = useState(false);
+  const [yieldFeedback, setYieldFeedback] = useState(null);
   const [latestPrediction, setLatestPrediction] = useState(null);
   const [predictions, setPredictions] = useState([]);
 
@@ -129,14 +133,14 @@ export function IaDashboardPage({ onRequireAuth }) {
   const [submittingPrice, setSubmittingPrice] = useState(false);
   const [priceForecast, setPriceForecast] = useState(null);
 
-  const [irrigStep, setIrrigStep] = useState(0);
   const [cultureIrrig, setCultureIrrig] = useState('TOMATE');
   const [regionIrrig, setRegionIrrig] = useState('Thiès');
-  const [humiditeSol, setHumiditeSol] = useState('28');
+  const [etatSol, setEtatSol] = useState('MODERE');
   const [superficieM2, setSuperficieM2] = useState('1200');
   const [latIrrig, setLatIrrig] = useState('14.7886');
   const [lonIrrig, setLonIrrig] = useState('-16.9260');
   const [submittingIrrig, setSubmittingIrrig] = useState(false);
+  const [irrigFeedback, setIrrigFeedback] = useState(null);
   const [latestPlan, setLatestPlan] = useState(null);
   const [irrigationPlans, setIrrigationPlans] = useState([]);
 
@@ -207,9 +211,11 @@ export function IaDashboardPage({ onRequireAuth }) {
     e.preventDefault();
     const ha = Number(superficieHa);
     if (!Number.isFinite(ha) || ha <= 0) {
+      setYieldFeedback({ type: 'error', text: 'Superficie positive requise.' });
       toast.warning('Superficie positive requise.');
       return;
     }
+    setYieldFeedback(null);
     setSubmittingYield(true);
     try {
       const data = await apiRequest('/api/ia/rendements', {
@@ -225,8 +231,10 @@ export function IaDashboardPage({ onRequireAuth }) {
       });
       setLatestPrediction(data.prediction);
       setPredictions((prev) => [data.prediction, ...prev]);
+      setYieldFeedback({ type: 'success', text: `Estimation : ${data.prediction.rendement_estime_t} t.` });
       toast.success(`Estimation : ${data.prediction.rendement_estime_t} t.`);
     } catch (err) {
+      setYieldFeedback({ type: 'error', text: humanizeError(err).message });
       toast.apiError(err);
     } finally {
       setSubmittingYield(false);
@@ -253,6 +261,12 @@ export function IaDashboardPage({ onRequireAuth }) {
 
   async function handleComputeIrrigation(e) {
     e.preventDefault();
+    const area = Number(superficieM2);
+    if (!Number.isFinite(area) || area < 10) {
+      setIrrigFeedback({ type: 'error', text: 'Superficie minimale : 10 m².' });
+      return;
+    }
+    setIrrigFeedback(null);
     setSubmittingIrrig(true);
     try {
       const data = await apiRequest('/api/ia/irrigation', {
@@ -260,16 +274,18 @@ export function IaDashboardPage({ onRequireAuth }) {
         token,
         body: {
           culture: cultureIrrig,
-          humidite_sol_pct: Number(humiditeSol),
-          superficie_m2: Number(superficieM2),
+          etat_sol: etatSol,
+          superficie_m2: area,
           latitude: Number(latIrrig),
           longitude: Number(lonIrrig)
         }
       });
       setLatestPlan(data.plan);
       setIrrigationPlans((prev) => [data.plan, ...prev]);
+      setIrrigFeedback({ type: 'success', text: `Dose : ${data.plan.besoin_mm} mm (${data.plan.volume_litres} L).` });
       toast.success(`Dose : ${data.plan.besoin_mm} mm (${data.plan.volume_litres} L).`);
     } catch (err) {
+      setIrrigFeedback({ type: 'error', text: humanizeError(err).message });
       toast.apiError(err);
     } finally {
       setSubmittingIrrig(false);
@@ -370,7 +386,7 @@ export function IaDashboardPage({ onRequireAuth }) {
       }))
     : [];
 
-  const moistureMeta = getSoilMoistureMeta(Number(humiditeSol));
+  const priceSourceLabel = formatPriceSource(priceForecast?.source_donnees);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
@@ -397,90 +413,75 @@ export function IaDashboardPage({ onRequireAuth }) {
       {activeTab === 'rendements' && (
         <div id="panel-rendements" role="tabpanel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           <section className="card">
-            <MultiStepWizard
-              steps={YIELD_WIZARD_STEPS}
-              currentStep={yieldStep}
-              onStepChange={(idx) => setYieldStep(idx)}
-              onNext={() => setYieldStep(1)}
-              onPrev={() => setYieldStep(0)}
-              onSubmit={handlePredictYield}
-              submitting={submittingYield}
-              submitLabel="Calculer"
-            >
-              {yieldStep === 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div className="form-grid-2">
-                    <div className="form-field" style={{ marginBottom: 0 }}>
-                      <label htmlFor="yield-culture-select">Culture</label>
-                      <select
-                        id="yield-culture-select"
-                        className="input"
-                        value={cultureYield}
-                        onChange={(e) => setCultureYield(e.target.value)}
-                      >
-                        {CROPS.map((c) => (
-                          <option key={c.id} value={c.id}>{c.label}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="form-field" style={{ marginBottom: 0 }}>
-                      <label htmlFor="yield-region-select">Région</label>
-                      <select
-                        id="yield-region-select"
-                        className="input"
-                        value={regionYield}
-                        onChange={(e) => {
-                          const zone = SENEGAL_ZONES.find((z) => z.region === e.target.value);
-                          setRegionYield(e.target.value);
-                          if (zone) {
-                            setLatYield(String(zone.latitude));
-                            setLonYield(String(zone.longitude));
-                          }
-                        }}
-                      >
-                        {SENEGAL_ZONES.map((z) => (
-                          <option key={z.region} value={z.region}>{z.region}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+            <form onSubmit={handlePredictYield} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div className="form-grid-2">
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="yield-culture-select">Culture</label>
+                  <select
+                    id="yield-culture-select"
+                    className="input"
+                    value={cultureYield}
+                    onChange={(e) => setCultureYield(e.target.value)}
+                  >
+                    {CROPS.map((c) => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
+                  </select>
                 </div>
-              )}
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="yield-region-select">Région</label>
+                  <select
+                    id="yield-region-select"
+                    className="input"
+                    value={regionYield}
+                    onChange={(e) => {
+                      const zone = SENEGAL_ZONES.find((z) => z.region === e.target.value);
+                      setRegionYield(e.target.value);
+                      if (zone) {
+                        setLatYield(String(zone.latitude));
+                        setLonYield(String(zone.longitude));
+                      }
+                    }}
+                  >
+                    {SENEGAL_ZONES.map((z) => (
+                      <option key={z.region} value={z.region}>{z.region}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-              {yieldStep === 1 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <label htmlFor="yield-ha-slider" className="field-label">
-                      Superficie ({getCropLabel(cultureYield)} • {regionYield})
-                    </label>
-                    <span className="mono" style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--primary)' }}>
-                      {superficieHa} ha
-                    </span>
-                  </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', alignItems: 'flex-end' }}>
+                <div className="form-field" style={{ marginBottom: 0, flex: '1 1 180px', maxWidth: '240px' }}>
+                  <label htmlFor="yield-ha-input">Superficie (ha)</label>
                   <input
-                    id="yield-ha-slider"
-                    type="range"
-                    min="0.5"
-                    max="25"
-                    step="0.5"
-                    className="agri-slider"
-                    value={Math.min(25, Number(superficieHa) || 1)}
-                    onChange={(e) => setSuperficieHa(e.target.value)}
-                  />
-                  <input
+                    id="yield-ha-input"
                     type="number"
                     step="0.1"
                     min="0.1"
                     required
-                    aria-label="Superficie exacte (ha)"
                     value={superficieHa}
                     onChange={(e) => setSuperficieHa(e.target.value)}
-                    style={{ width: '140px' }}
-                    className="mono"
+                    className="input mono"
                   />
                 </div>
+                <button type="submit" className="btn btn-primary" disabled={submittingYield}>
+                  <span>{submittingYield ? 'Calcul...' : 'Calculer'}</span>
+                </button>
+              </div>
+
+              {yieldFeedback && (
+                <div
+                  role={yieldFeedback.type === 'error' ? 'alert' : 'status'}
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    color: yieldFeedback.type === 'error' ? 'var(--error)' : 'var(--primary)'
+                  }}
+                >
+                  {yieldFeedback.text}
+                </div>
               )}
-            </MultiStepWizard>
+            </form>
           </section>
 
           {latestPrediction && (
@@ -645,6 +646,11 @@ export function IaDashboardPage({ onRequireAuth }) {
                   <div className="mono" style={{ fontSize: '0.9rem', color: 'var(--on-surface-variant)', marginTop: '0.2rem' }}>
                     {priceForecast.prix_actuel_kg} → <strong style={{ color: 'var(--primary)' }}>{priceForecast.prix_projete_kg} FCFA/kg</strong>
                   </div>
+                  {priceSourceLabel && (
+                    <div style={{ fontSize: '0.78rem', color: 'var(--on-surface-variant)', marginTop: '0.22rem' }}>
+                      Source : {priceSourceLabel}
+                    </div>
+                  )}
                 </div>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.84rem', fontWeight: 700, color: 'var(--primary)' }}>
                   {priceForecast.tendance === 'HAUSSE' ? <ArrowUpRight size={15} /> : priceForecast.tendance === 'BAISSE' ? <ArrowDownRight size={15} /> : <ArrowRight size={15} />}
@@ -690,98 +696,90 @@ export function IaDashboardPage({ onRequireAuth }) {
       {activeTab === 'irrigation' && (
         <div id="panel-irrigation" role="tabpanel" style={{ display: 'grid', gap: '1.25rem' }}>
           <section className="card">
-            <MultiStepWizard
-              steps={IRRIG_WIZARD_STEPS}
-              currentStep={irrigStep}
-              onStepChange={(idx) => setIrrigStep(idx)}
-              onNext={() => setIrrigStep(1)}
-              onPrev={() => setIrrigStep(0)}
-              onSubmit={handleComputeIrrigation}
-              submitting={submittingIrrig}
-              submitLabel="Calculer le besoin"
-            >
-              {irrigStep === 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div className="form-grid-2">
-                    <div className="form-field" style={{ marginBottom: 0 }}>
-                      <label htmlFor="irrig-culture-select">Culture</label>
-                      <select
-                        id="irrig-culture-select"
-                        className="input"
-                        value={cultureIrrig}
-                        onChange={(e) => setCultureIrrig(e.target.value)}
-                      >
-                        {CROPS.map((c) => (
-                          <option key={c.id} value={c.id}>{c.label}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="form-field" style={{ marginBottom: 0 }}>
-                      <label htmlFor="irrig-region-select">Région</label>
-                      <select
-                        id="irrig-region-select"
-                        className="input"
-                        value={regionIrrig}
-                        onChange={(e) => {
-                          const zone = SENEGAL_ZONES.find((z) => z.region === e.target.value);
-                          setRegionIrrig(e.target.value);
-                          if (zone) {
-                            setLatIrrig(String(zone.latitude));
-                            setLonIrrig(String(zone.longitude));
-                          }
-                        }}
-                      >
-                        {SENEGAL_ZONES.map((z) => (
-                          <option key={z.region} value={z.region}>{z.region}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+            <form onSubmit={handleComputeIrrigation} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div className="form-grid-2">
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="irrig-culture-select">Culture</label>
+                  <select
+                    id="irrig-culture-select"
+                    className="input"
+                    value={cultureIrrig}
+                    onChange={(e) => setCultureIrrig(e.target.value)}
+                  >
+                    {CROPS.map((c) => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
+                  </select>
                 </div>
-              )}
-
-              {irrigStep === 1 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                  <div style={{ padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--outline-variant)', background: 'var(--surface-container-low)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div>
-                        <label htmlFor="irrig-humidity-slider" className="field-label">Humidité du sol</label>
-                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: moistureMeta.tone }}>
-                          {moistureMeta.label}
-                        </div>
-                      </div>
-                      <span className="mono" style={{ fontSize: '1.5rem', fontWeight: 700, color: moistureMeta.tone }}>
-                        {humiditeSol}%
-                      </span>
-                    </div>
-                    <input
-                      id="irrig-humidity-slider"
-                      type="range"
-                      min="0"
-                      max="100"
-                      className="agri-slider"
-                      style={{ marginTop: '0.85rem' }}
-                      value={humiditeSol}
-                      onChange={(e) => setHumiditeSol(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="field" style={{ marginBottom: 0 }}>
-                    <label htmlFor="irrig-area">Superficie (m²)</label>
-                    <input
-                      id="irrig-area"
-                      type="number"
-                      min="10"
-                      step="50"
-                      required
-                      value={superficieM2}
-                      onChange={(e) => setSuperficieM2(e.target.value)}
-                      className="mono"
-                    />
-                  </div>
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="irrig-region-select">Région</label>
+                  <select
+                    id="irrig-region-select"
+                    className="input"
+                    value={regionIrrig}
+                    onChange={(e) => {
+                      const zone = SENEGAL_ZONES.find((z) => z.region === e.target.value);
+                      setRegionIrrig(e.target.value);
+                      if (zone) {
+                        setLatIrrig(String(zone.latitude));
+                        setLonIrrig(String(zone.longitude));
+                      }
+                    }}
+                  >
+                    {SENEGAL_ZONES.map((z) => (
+                      <option key={z.region} value={z.region}>{z.region}</option>
+                    ))}
+                  </select>
                 </div>
-              )}
-            </MultiStepWizard>
+              </div>
+
+              <div className="form-grid-2" style={{ alignItems: 'flex-end' }}>
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="irrig-soil-state">État du sol</label>
+                  <select
+                    id="irrig-soil-state"
+                    className="input"
+                    value={etatSol}
+                    onChange={(e) => setEtatSol(e.target.value)}
+                  >
+                    {SOIL_STATES.map((s) => (
+                      <option key={s.id} value={s.id}>{s.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="irrig-area">Superficie (m²)</label>
+                  <input
+                    id="irrig-area"
+                    type="number"
+                    min="10"
+                    step="50"
+                    required
+                    value={superficieM2}
+                    onChange={(e) => setSuperficieM2(e.target.value)}
+                    className="input mono"
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
+                <button type="submit" className="btn btn-primary" disabled={submittingIrrig}>
+                  <span>{submittingIrrig ? 'Calcul...' : 'Calculer le besoin'}</span>
+                </button>
+                {irrigFeedback && (
+                  <span
+                    role={irrigFeedback.type === 'error' ? 'alert' : 'status'}
+                    style={{
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                      color: irrigFeedback.type === 'error' ? 'var(--error)' : 'var(--primary)'
+                    }}
+                  >
+                    {irrigFeedback.text}
+                  </span>
+                )}
+              </div>
+            </form>
           </section>
 
           {latestPlan && (
@@ -827,7 +825,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                   <thead>
                     <tr>
                       <th>Culture</th>
-                      <th style={{ textAlign: 'right' }}>Humidité</th>
+                      <th style={{ textAlign: 'right' }}>État du sol</th>
                       <th style={{ textAlign: 'right' }}>Dose</th>
                       <th style={{ textAlign: 'right' }}>Volume</th>
                       <th>Créneau</th>
@@ -837,7 +835,9 @@ export function IaDashboardPage({ onRequireAuth }) {
                     {irrigationPlans.map((p) => (
                       <tr key={p.id}>
                         <td style={{ fontWeight: 700 }}>{getCropLabel(p.culture)}</td>
-                        <td className="mono" style={{ textAlign: 'right' }}>{p.humidite_sol_pct}%</td>
+                        <td style={{ textAlign: 'right' }}>
+                          {p.etat_sol ? getSoilStateLabel(p.etat_sol) : (p.humidite_sol_pct != null ? `${p.humidite_sol_pct}%` : '—')}
+                        </td>
                         <td className="mono" style={{ textAlign: 'right' }}><strong>{p.besoin_mm} mm</strong></td>
                         <td className="mono" style={{ textAlign: 'right' }}>{p.volume_litres} L</td>
                         <td>{p.creneau_conseille}</td>
@@ -854,7 +854,7 @@ export function IaDashboardPage({ onRequireAuth }) {
                       <span className="mono" style={{ fontWeight: 700, color: 'var(--primary)', flexShrink: 0 }}>{p.besoin_mm} mm</span>
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.3rem', fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
-                      <span className="mono">Humidité : {p.humidite_sol_pct}%</span>
+                      <span>Sol : {p.etat_sol ? getSoilStateLabel(p.etat_sol) : (p.humidite_sol_pct != null ? `${p.humidite_sol_pct}%` : '—')}</span>
                       <span className="mono" style={{ textAlign: 'right' }}>{p.volume_litres} L</span>
                     </div>
                     <div style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
