@@ -298,33 +298,137 @@ export function AgentTerrainPage({ onRequireAuth, activeTab, onTabChange }) {
       </header>
 
       {tab === 'dashboard' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
-          <section className="kpi-grid" aria-label="Tableau de bord agent">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <section className="kpi-grid admin-kpi-grid" aria-label="Tableau de bord agent">
             <div className="kpi-box">
               <div className="kpi-label">À collecter</div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
+              <div className="font-headline tabular-nums admin-kpi-value">
                 {signalements.filter((s) => s.statut === 'SIGNALE').length}
               </div>
             </div>
             <div className="kpi-box">
-              <div className="kpi-label">En cours (assignées)</div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
+              <div className="kpi-label">Collectes en cours</div>
+              <div className="font-headline tabular-nums admin-kpi-value">
                 {signalements.filter((s) => s.statut === 'ASSIGNE').length}
               </div>
             </div>
             <div className="kpi-box">
-              <div className="kpi-label">Collectées en stock</div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem' }}>
-                {signalements.filter((s) => s.statut === 'COLLECTE_STOCKEE').length}
+              <div className="kpi-label">En stock / publiées</div>
+              <div className="font-headline tabular-nums admin-kpi-value" style={{ color: 'var(--primary)' }}>
+                {signalements.filter((s) => s.statut === 'COLLECTE_STOCKEE' || s.statut === 'EN_VENTE').length}
               </div>
             </div>
             <div className="kpi-box">
-              <div className="kpi-label">Publiées</div>
-              <div className="font-headline tabular-nums" style={{ fontSize: '1.7rem', marginTop: '0.2rem', color: 'var(--primary)' }}>
-                {signalements.filter((s) => s.statut === 'EN_VENTE').length}
+              <div className="kpi-label">Livraisons actives</div>
+              <div className="font-headline tabular-nums admin-kpi-value">
+                {commandes.filter((c) => ['CONFIRMEE', 'EN_PREPARATION', 'EXPEDIEE'].includes(c.statut)).length}
+              </div>
+            </div>
+            <div className="kpi-box">
+              <div className="kpi-label">Livraisons terminées</div>
+              <div className="font-headline tabular-nums admin-kpi-value" style={{ color: 'var(--primary)' }}>
+                {commandes.filter((c) => c.statut === 'LIVREE' || c.statut === 'RECEPTION_CONFIRMEE').length}
+              </div>
+            </div>
+            <div className="kpi-box">
+              <div className="kpi-label">Alertes stock bas</div>
+              <div className="font-headline tabular-nums admin-kpi-value" style={{ color: alertesSeuil.length > 0 ? 'var(--error)' : 'var(--on-surface)' }}>
+                {alertesSeuil.length}
               </div>
             </div>
           </section>
+
+          <div className="bento-grid">
+            <section className="card bento-6" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', minWidth: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <h2 style={{ margin: 0, fontSize: '1.02rem' }}>Récoltes prioritaires</h2>
+                <button type="button" className="btn btn-secondary" style={{ minHeight: '34px', padding: '0.2rem 0.7rem', fontSize: '0.8rem' }} onClick={() => setTab('file')}>
+                  Voir tout
+                </button>
+              </div>
+              {signalements.filter((s) => s.statut === 'SIGNALE' || s.statut === 'ASSIGNE').length === 0 ? (
+                <p style={{ margin: 0, color: 'var(--on-surface-variant)', fontSize: '0.88rem' }}>Aucune récolte en attente.</p>
+              ) : (
+                <div style={{ display: 'grid', gap: '0.6rem' }}>
+                  {signalements
+                    .filter((s) => s.statut === 'SIGNALE' || s.statut === 'ASSIGNE')
+                    .slice(0, 4)
+                    .map((sig) => (
+                      <div
+                        key={sig.id}
+                        className="agent-queue-card"
+                        style={{ padding: '0.7rem 0.85rem', gap: '0.25rem' }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                          <strong style={{ overflowWrap: 'anywhere', fontSize: '0.9rem' }}>{sig.titre}</strong>
+                          <StatusBadge status={sig.statut} />
+                        </div>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)' }}>
+                          {sig.region} • {sig.quantite_estimee} {sig.unite || 'kg'}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </section>
+
+            <section className="card bento-6" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', minWidth: 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <h2 style={{ margin: 0, fontSize: '1.02rem' }}>Livraisons à traiter</h2>
+                <button type="button" className="btn btn-secondary" style={{ minHeight: '34px', padding: '0.2rem 0.7rem', fontSize: '0.8rem' }} onClick={() => setTab('livraisons')}>
+                  Voir tout
+                </button>
+              </div>
+              {commandes.filter((c) => ['CONFIRMEE', 'EN_PREPARATION', 'EXPEDIEE'].includes(c.statut)).length === 0 ? (
+                <p style={{ margin: 0, color: 'var(--on-surface-variant)', fontSize: '0.88rem' }}>Aucune livraison en cours.</p>
+              ) : (
+                <div style={{ display: 'grid', gap: '0.6rem' }}>
+                  {commandes
+                    .filter((c) => ['CONFIRMEE', 'EN_PREPARATION', 'EXPEDIEE'].includes(c.statut))
+                    .slice(0, 4)
+                    .map((cmd) => (
+                      <div
+                        key={cmd.id}
+                        className="agent-queue-card"
+                        style={{ padding: '0.7rem 0.85rem', gap: '0.25rem' }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                          <strong style={{ overflowWrap: 'anywhere', fontSize: '0.9rem' }}>
+                            {cmd.destinataire_nom || cmd.client_nom || 'Client'}
+                          </strong>
+                          <StatusBadge status={cmd.statut} />
+                        </div>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)', display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                          <span>{cmd.region || '—'}</span>
+                          <span className="mono">{Number(cmd.montant_total || 0).toLocaleString('fr-FR')} FCFA</span>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          {alertesSeuil.length > 0 && (
+            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <h2 style={{ margin: 0, fontSize: '1.02rem' }}>Produits sous seuil</h2>
+                <button type="button" className="btn btn-secondary" style={{ minHeight: '34px', padding: '0.2rem 0.7rem', fontSize: '0.8rem' }} onClick={() => setTab('stock')}>
+                  Gérer le stock
+                </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))', gap: '0.6rem' }}>
+                {alertesSeuil.slice(0, 4).map((p) => (
+                  <div key={p.id} className="agent-queue-card" style={{ padding: '0.65rem 0.85rem', gap: '0.2rem' }}>
+                    <strong style={{ fontSize: '0.88rem', overflowWrap: 'anywhere' }}>{p.titre}</strong>
+                    <span className="mono" style={{ fontSize: '0.8rem', color: 'var(--error)', fontWeight: 700 }}>
+                      Reste {p.stock_disponible} {p.unite || 'kg'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       ) : tab === 'livraisons' ? (
         <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>

@@ -26,7 +26,7 @@ import { useCart } from '../context/CartContext.jsx';
 import { NotificationsBell } from './NotificationsPopover.jsx';
 
 export const ADMIN_NAV_ITEMS = [
-  { id: 'admin-dashboard', adminTab: 'dashboard', label: 'Synthèse', desktopLabel: 'Tableau de bord', icon: BarChart3 },
+  { id: 'admin-dashboard', adminTab: 'dashboard', label: 'Accueil', desktopLabel: 'Tableau de bord', icon: BarChart3 },
   { id: 'admin-caisse', adminTab: 'caisse', label: 'Caisse', desktopLabel: 'Caisse', icon: Wallet },
   { id: 'admin-users', adminTab: 'users', label: 'Comptes', desktopLabel: 'Comptes', icon: Users },
   { id: 'admin-seuils', adminTab: 'seuils', label: 'Seuils', desktopLabel: 'Seuils', icon: Sliders },
@@ -34,7 +34,7 @@ export const ADMIN_NAV_ITEMS = [
 ];
 
 export const AGENT_NAV_ITEMS = [
-  { id: 'agent-dashboard', agentTab: 'dashboard', label: 'Synthèse', desktopLabel: 'Tableau de bord', icon: BarChart3 },
+  { id: 'agent-dashboard', agentTab: 'dashboard', label: 'Accueil', desktopLabel: 'Tableau de bord', icon: BarChart3 },
   { id: 'agent-file', agentTab: 'file', label: 'Collecte', desktopLabel: 'Collectes', icon: Sprout },
   { id: 'agent-livraisons', agentTab: 'livraisons', label: 'Livrer', desktopLabel: 'Livraisons', icon: Truck },
   { id: 'agent-stock', agentTab: 'stock', label: 'Stock', desktopLabel: 'Stock', icon: Package },
