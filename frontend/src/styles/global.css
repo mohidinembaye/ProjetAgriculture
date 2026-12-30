@@ -267,10 +267,13 @@ select {
     display: flex;
     justify-self: center;
     justify-content: center;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
   }
   .top-nav-links .nav-btn {
-    padding: 0.38rem 0.62rem;
-    font-size: 0.82rem;
+    padding: 0.36rem 0.56rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
   }
   .nav-actions {
     justify-self: end;
@@ -411,15 +414,16 @@ select {
   width: 100%;
   flex-direction: column;
   justify-content: center;
-  gap: 0.15rem;
-  padding: 0.35rem 0.15rem;
-  font-size: 0.65rem;
+  align-items: center;
+  gap: 0.14rem;
+  padding: 0.35rem 0.08rem;
+  font-size: 0.62rem;
   line-height: 1.15;
   min-height: 46px;
   min-width: 0;
   border-radius: var(--radius-default);
   overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: center;
 }
 
 .main-shell {

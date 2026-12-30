@@ -37,9 +37,10 @@ export const ADMIN_NAV_ITEMS = [
 
 export const AGENT_NAV_ITEMS = [
   { id: 'agent-dashboard', agentTab: 'dashboard', label: 'Bord', desktopLabel: 'Tableau de bord', icon: BarChart3 },
-  { id: 'agent-file', agentTab: 'file', label: 'Collectes', desktopLabel: 'Collectes', icon: Sprout },
-  { id: 'agent-livraisons', agentTab: 'livraisons', label: 'Livraisons', desktopLabel: 'Livraisons', icon: Truck },
+  { id: 'agent-file', agentTab: 'file', label: 'Collecte', desktopLabel: 'Collectes', icon: Sprout },
+  { id: 'agent-livraisons', agentTab: 'livraisons', label: 'Livrer', desktopLabel: 'Livraisons', icon: Truck },
   { id: 'agent-stock', agentTab: 'stock', label: 'Stock', desktopLabel: 'Stock', icon: Package },
+  { id: 'alertes', label: 'Alertes', desktopLabel: 'Vigilance', icon: Bell },
   { id: 'agent-audit', agentTab: 'audit', label: 'Audit', desktopLabel: 'Mon audit', icon: FileLock2 }
 ];
 
